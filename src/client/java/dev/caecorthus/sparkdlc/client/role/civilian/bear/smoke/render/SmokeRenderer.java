@@ -3,7 +3,10 @@ package dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.render;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.client.compat.iris.IrisShaderPacks;
+import dev.caecorthus.sparkdlc.client.config.SparkDlcClientSettings;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeClientState;
+import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeDeviceProfile;
+import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeGlErrors;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeVolumes;
 import dev.caecorthus.sparkdlc.client.render.entity.SecondaryWorldPass;
 import dev.caecorthus.sparkdlc.role.civilian.bear.smoke.SmokeCloudSnapshot;
@@ -55,7 +58,9 @@ import java.util.Map;
  * and no depth copy. Under an Iris shader pack the pack's final pass would overwrite the world target, so the pass
  * waits for {@link #renderAfterShaderPack} ({@code shaderpack.SmokeShaderPackBridge}, right after that final pass).
  * Every GL state the passes touch is saved and restored ({@link SmokeGlState}). A failure logs once, frees everything
- * and retries after {@link #RETRY_NANOS}. Client-only presentation; reads {@link SmokeClientState} only.
+ * and retries after {@link #RETRY_NANOS}; until one frame is {@link #proven()} every pass is also checked for GL
+ * errors ({@link SmokeGlErrors}), and with {@link #simpleSmoke()} the march does not run at all. Client-only
+ * presentation; reads {@link SmokeClientState} only.
  * BEAR 可见烟雾：对 {@link SmokeVolumes} 浓度体做 GPU 光线步进，由每一次 {@code WorldRenderer#render} 调用（主画面、
  * 搜寻者摄像头画面，以及 USEC 瞄具画中画等第二次世界渲染）各自用本次调用的相机、视角旋转与投影绘制，不缓存主画面的任何值。
  * 1）{@link #beginWorldPass} 于 {@code WorldRenderEvents.START}：判断本次世界渲染是否有烟要画（{@link SmokeClientState}
@@ -70,7 +75,8 @@ import java.util.Map;
  * 8 次；可证明读不到浓度的步省去噪声与浓度采样（{@link SmokeOccupancy}）。深度纹理只经不挂载它们的帧缓冲采样，因此没有
  * 反馈回路也无需拷贝深度。开着 Iris 光影包时光影包的最终处理会覆盖世界目标，因此本次渲染改由 {@link #renderAfterShaderPack}
  * （{@code shaderpack.SmokeShaderPackBridge}，紧接最终处理之后）完成。各步骤改动的 GL 状态全部保存并恢复
- * （{@link SmokeGlState}）。失败时记录一次日志、释放全部资源，{@link #RETRY_NANOS} 后重试。
+ * （{@link SmokeGlState}）。失败时记录一次日志、释放全部资源，{@link #RETRY_NANOS} 后重试；在有一帧被证明可用
+ * （{@link #proven()}）之前，每个步骤还会检查 GL 错误（{@link SmokeGlErrors}）；{@link #simpleSmoke()} 时完全不运行步进。
  * 纯客户端展示；只读取 {@link SmokeClientState}。
  */
 public final class SmokeRenderer {
@@ -118,6 +124,12 @@ public final class SmokeRenderer {
     private static SmokeProgram composite;
     private static int vertexArray;
     private static boolean failed;
+    /**
+     * A march and composite finished with no exception and no GL error since the last reset or failure (either path). Until then the billboard fallback also draws ({@code shaderpack.SmokeShaderPackWiring}).
+     * 未开光影包时：自上次重置或失败以来，已有一次步进与合成在无异常、无 GL 错误的情况下完成。在此之前公告板兜底同时绘制
+     * （{@code shaderpack.SmokeShaderPackWiring}）。
+     */
+    private static boolean proven;
     private static long retryAtNanos;
     private static long lastActiveNanos;
     private static boolean targetsHeld;
@@ -153,7 +165,7 @@ public final class SmokeRenderer {
         smokeOnScreen = false;
         passContext = null;
         ClientWorld world = context.world();
-        if (world == null || SmokeClientState.isEmpty()) {
+        if (world == null || SmokeClientState.isEmpty() || simpleSmoke()) {
             idle();
             return;
         }
@@ -229,8 +241,11 @@ public final class SmokeRenderer {
         }
         GL_STATE.save();
         try {
+            drainUntilProven();
             compositePass(TARGETS[passSlot], target.getColorAttachment(), finalDepth,
                     target.textureWidth, target.textureHeight);
+            checkUntilProven("composite");
+            proven = true;
         } catch (RuntimeException exception) {
             fail(exception);
         } finally {
@@ -262,7 +277,9 @@ public final class SmokeRenderer {
         int marchDepth = 0;
         GL_STATE.save();
         try {
+            drainUntilProven();
             marchDepth = SmokePackDepth.merge(depthAll, depthOpaque, depthBeforeHand, width, height);
+            checkUntilProven("shader-pack depth merge");
         } catch (RuntimeException | IOException exception) {
             fail(exception);
         } finally {
@@ -282,7 +299,10 @@ public final class SmokeRenderer {
         if (smokeOnScreen && !failed) {
             GL_STATE.save();
             try {
+                drainUntilProven();
                 compositePass(TARGETS[passSlot], target.getColorAttachment(), marchDepth, width, height);
+                checkUntilProven("shader-pack composite");
+                proven = true;
             } catch (RuntimeException exception) {
                 fail(exception);
             } finally {
@@ -300,6 +320,49 @@ public final class SmokeRenderer {
     /** In the failure backoff: no smoke is drawn until the retry. / 处于失败退避中：重试前不画烟。 */
     public static boolean isFailing() {
         return failed;
+    }
+
+    /**
+     * Without a shader pack: true once the ray march has drawn a frame with no exception and no GL error, until the
+     * next failure or reset, and never while {@link #simpleSmoke()} is on. False means the billboard fallback draws.
+     * 未开光影包时：光线步进已无异常、无 GL 错误地画完一帧后为 true，直到下一次失败或重置；{@link #simpleSmoke()} 开启时
+     * 永远为 false。为 false 时由公告板兜底绘制。
+     */
+    public static boolean proven() {
+        return proven && !failed && !simpleSmoke();
+    }
+
+    /**
+     * The player's smoke setting resolved: {@code SIMPLE}, or {@code AUTO} on a phone or a GLES translation layer
+     * ({@link SmokeDeviceProfile}). The ray march (and its shader-pack variant) is then skipped and the billboard
+     * fallback draws instead.
+     * 解析后的玩家烟雾设置：{@code SIMPLE}，或在手机、GLES 转译层上的 {@code AUTO}（{@link SmokeDeviceProfile}）。此时跳过
+     * 光线步进（及其光影包版本），改由公告板兜底绘制。
+     */
+    public static boolean simpleSmoke() {
+        return switch (SparkDlcClientSettings.smokeRendering()) {
+            case SIMPLE -> true;
+            case VOLUMETRIC -> false;
+            case AUTO -> SmokeDeviceProfile.mobileGl();
+        };
+    }
+
+    /**
+     * GL error checks run only until the march is {@link #proven}: after one clean frame they would only cost a
+     * {@code glGetError} round trip (a sync on threaded drivers) per pass.
+     * GL 错误检查只在步进被证明可用（{@link #proven}）之前进行：干净地画完一帧之后，它们每次只会多一次 {@code glGetError}
+     * 往返（在多线程驱动上会同步）。
+     */
+    private static void drainUntilProven() {
+        if (!proven) {
+            SmokeGlErrors.drain();
+        }
+    }
+
+    private static void checkUntilProven(String stage) {
+        if (!proven) {
+            SmokeGlErrors.check(stage);
+        }
     }
 
     private static void capturePassFog() {
@@ -344,11 +407,16 @@ public final class SmokeRenderer {
         }
         GL_STATE.save();
         try {
+            if (SmokeVolumes.uploadFailed()) {
+                throw new IllegalStateException("BEAR smoke density volumes failed to upload");
+            }
+            drainUntilProven();
             ensurePrograms(SmokeMarchRules.cloudSlotVariant(SELECTED.size()));
             SmokeViewTargets targets = TARGETS[passSlot];
             targets.ensureLow(width, height);
             targetsHeld = true;
             marchPass(context, world, camera, targets, depthTexture, width, height);
+            checkUntilProven("march");
             smokeOnScreen = true;
         } catch (RuntimeException | IOException exception) {
             fail(exception);
@@ -362,6 +430,7 @@ public final class SmokeRenderer {
         RenderSystem.assertOnRenderThread();
         releaseAll();
         failed = false;
+        proven = false;
     }
 
     private static void releaseAll() {
@@ -647,6 +716,7 @@ public final class SmokeRenderer {
         // 调用时 GL 状态已保存；对象删除后由调用方恢复。
         releaseAll();
         failed = true;
+        proven = false;
         retryAtNanos = Util.getMeasuringTimeNano() + RETRY_NANOS;
     }
 }

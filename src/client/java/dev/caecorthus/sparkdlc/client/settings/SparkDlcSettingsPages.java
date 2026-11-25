@@ -7,6 +7,7 @@ import dev.caecorthus.sparkdlc.config.BloodAppearance;
 import dev.caecorthus.sparkdlc.config.ChargeIndicatorStyle;
 import dev.caecorthus.sparkdlc.config.SparkDlcClientConfig.GuidebookDecor;
 import dev.caecorthus.sparkdlc.config.SparkDlcClientConfig.InstinctKeyMode;
+import dev.caecorthus.sparkdlc.config.SparkDlcClientConfig.SmokeRendering;
 import dev.caecorthus.sparkdlc.sound.EventSoundGroup;
 import dev.doctor4t.wathe.WatheConfig.SnowModeConfig;
 import java.util.ArrayList;
@@ -280,11 +281,25 @@ public final class SparkDlcSettingsPages {
                 SparkDlcClientSettings::suppressScavengerBlood,
                 SparkDlcClientSettings::setSuppressScavengerBlood,
                 true);
+        ChoiceOption<SmokeRendering> smoke = new ChoiceOption<>(
+                "smoke_rendering",
+                Text.translatable("option.sparkdlc.smoke_rendering"),
+                Text.translatable("option.sparkdlc.smoke_rendering.description"),
+                OWN,
+                SparkDlcClientSettings.STORE,
+                List.of(SmokeRendering.values()),
+                SparkDlcClientSettings::smokeRendering,
+                SparkDlcClientSettings::setSmokeRendering,
+                SmokeRendering.AUTO,
+                mode -> Text.translatable(mode.getTranslationKey()))
+                .describeValues(mode -> Text.translatable(mode.getTranslationKey() + ".description"));
         List<SettingsPage.Group> groups = new ArrayList<>();
         groups.add(new SettingsPage.Group("snow", Text.translatable("screen.sparkdlc.settings.group.train_effects"),
                 List.of(snowMode, snowflakes)));
         groups.add(new SettingsPage.Group("combat", Text.translatable("screen.sparkdlc.settings.group.combat"),
                 List.of(charge)));
+        groups.add(new SettingsPage.Group("smoke", Text.translatable("screen.sparkdlc.settings.group.smoke"),
+                List.of(smoke)));
         // The row files NoellesRoles' items into the creative tabs; NoellesRoles is a hard dependency, so it is always
         // shown. 这一行把 NoellesRoles 的物品收进创造模式标签页；NoellesRoles 是硬依赖，因此始终显示。
         groups.add(new SettingsPage.Group("creative",

@@ -1,8 +1,10 @@
 package dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.shaderpack;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeClientState;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeOcclusion;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeVolumes;
+import dev.doctor4t.wathe.entity.PlayerBodyEntity;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.ints.IntSets;
@@ -10,31 +12,47 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
 
 /**
- * Per-entity outline veto under an Iris shader pack (defense in depth next to the per-pixel {@code SmokeOutlineMask}):
- * an entity behind BEAR smoke gets no outline at all ({@code SmokeOutlineVetoMixin} answers {@code hasOutline} false),
- * which covers every producer that asks {@code hasOutline}: Wathe instinct and its faction colours, vanilla glowing,
- * corpses and the mod's highlights, including anything a pack would draw from that flag. "Behind" is decided on the
- * client thread once per client tick, from the camera to five points of the entity's box (centre, head, feet, both
- * sides across the view) with {@link SmokeVolumes#opticalDepth}; a point is hidden at
- * {@link SmokeOcclusion#HIDDEN_OPTICAL_DEPTH}. While the after-final-pass smoke works the per-pixel mask already
- * trims partly covered bodies, so only an entity with every point hidden is vetoed; while the billboard fallback runs,
- * a majority (3 of 5) is enough (fail closed). Results are published as immutable id sets through a volatile field and
- * only read by {@link #hides}, because {@code hasOutline} is also called off-thread (Entity Culling's CullThread).
- * Without a pack, or without smoke, the sets are empty and nothing changes. Client-only presentation.
- * Iris 光影包下的逐实体描边否决（与逐像素 {@code SmokeOutlineMask} 互为纵深防御）：BEAR 烟后面的实体完全没有描边
+ * CPU per-entity smoke occlusion, independent of what the GPU drew, so a device that cannot render the BEAR smoke
+ * (a phone's GL translation layer, 2026-11-24) gains nothing from it. Two rules:
+ * <ul>
+ *   <li>Outline veto, with or without a shader pack (defense in depth next to the per-pixel {@code SmokeOutlineMask}):
+ *   an entity behind smoke gets no outline at all ({@code SmokeOutlineVetoMixin} answers {@code hasOutline} false),
+ *   which covers every producer that asks {@code hasOutline}: Wathe instinct and its faction colours, vanilla
+ *   glowing, corpses and the mod's highlights, including anything a pack would draw from that flag. "Behind" is
+ *   decided on the client thread once per client tick, from the camera to five points of the entity's box (centre,
+ *   head, feet, both sides across the view) with {@link SmokeVolumes#opticalDepth}; a point is hidden at
+ *   {@link SmokeOcclusion#HIDDEN_OPTICAL_DEPTH}. While the ray-marched smoke works the per-pixel mask already trims
+ *   partly covered bodies, so only an entity with every point hidden is vetoed; while the billboard fallback runs, a
+ *   majority (3 of 5) is enough (fail closed). Results are published as immutable id sets through a volatile field
+ *   and only read by {@link #hides}, because {@code hasOutline} is also called off-thread (Entity Culling's
+ *   CullThread). Without smoke the sets are empty and nothing changes.</li>
+ *   <li>Body culling ({@link #hidesBody}, {@code SmokeBodyCullMixin}), only while the billboard fallback runs: a
+ *   living entity or corpse with all five points at {@link #BODY_HIDDEN_OPTICAL_DEPTH} or more from the camera of the
+ *   world render asking is not drawn at all, so a device whose billboards do not show either still cannot see a
+ *   player standing deep in smoke. The billboards are opaque well before that depth, so nothing visibly changes. It
+ *   never runs beside the ray march: the CPU depth ignores the march's noise erosion, so thin, eroded smoke could
+ *   cull a body that is still visible there.</li>
+ * </ul>
+ * Client-only presentation; never asked for a shot, a stab, a packet or the server's line of sight.
+ * 不依赖 GPU 画了什么的 CPU 逐实体烟雾遮挡，因此画不出 BEAR 烟雾的设备（手机的 GL 转译层，2026-11-24）也占不到便宜。两条规则：
+ * 1）描边否决，有无光影包皆然（与逐像素 {@code SmokeOutlineMask} 互为纵深防御）：BEAR 烟后面的实体完全没有描边
  * （{@code SmokeOutlineVetoMixin} 让 {@code hasOutline} 返回 false），从而覆盖所有询问 {@code hasOutline} 的来源：Wathe 本能及其阵营
  * 颜色、原版发光、尸体与本模组的高亮，也包括光影包可能依据该标志绘制的内容。“在烟后”在客户端线程每个客户端 tick 判定
  * 一次：用 {@link SmokeVolumes#opticalDepth} 计算相机到实体碰撞箱五个点（中心、头、脚、垂直于视线的两侧）的光学厚度，达到
- * {@link SmokeOcclusion#HIDDEN_OPTICAL_DEPTH} 的点视为被挡住。最终处理之后的烟雾正常时，逐像素遮罩已裁掉部分被挡的身体，
+ * {@link SmokeOcclusion#HIDDEN_OPTICAL_DEPTH} 的点视为被挡住。射线步进烟雾正常时，逐像素遮罩已裁掉部分被挡的身体，
  * 因此只否决五点全被挡的实体；公告板兜底运行时，多数（五点中三点）即可（失败即遮挡）。结果以不可变 id 集合经 volatile 字段
- * 发布，{@link #hides} 只读取，因为 {@code hasOutline} 也会在其他线程被调用（Entity Culling 的 CullThread）。没有光影包或没有烟时
- * 集合为空，一切照旧。纯客户端展示。
+ * 发布，{@link #hides} 只读取，因为 {@code hasOutline} 也会在其他线程被调用（Entity Culling 的 CullThread）。没有烟时集合为空，
+ * 一切照旧。2）身体剔除（{@link #hidesBody}，{@code SmokeBodyCullMixin}），只在公告板兜底运行时生效：从发起询问的那次世界渲染的
+ * 相机看，五个点的光学厚度都达到 {@link #BODY_HIDDEN_OPTICAL_DEPTH} 的生物或尸体完全不绘制，因此连公告板也显示不出的设备
+ * 同样看不到站在烟深处的玩家。公告板早在这个厚度之前就已不透明，所以看不出任何变化。它从不与光线步进同时运行：CPU 厚度
+ * 不计步进的噪声侵蚀，稀薄、被侵蚀的烟可能剔除掉在那里仍然可见的身体。纯客户端展示；从不用于开枪、刺击、数据包或服务端视线判定。
  */
 public final class SmokeEntityOcclusion {
     /** Hidden points needed while the billboard fallback runs. / 公告板兜底运行时需要被挡住的点数。 */
@@ -43,6 +61,14 @@ public final class SmokeEntityOcclusion {
     /** Entities farther than this from the camera are never vetoed. / 距相机超过此值的实体不做否决。 */
     private static final double RANGE = 96.0;
     private static final double INSET = 0.1;
+    /**
+     * Optical depth at which a body is not drawn while the billboards run: transmittance e^-4, under 2%, where the
+     * puffs (about one block of full smoke opaque) have long covered it.
+     * 公告板运行时不绘制身体的光学厚度：透射率 e^-4，低于 2%，烟团（约一格满浓度烟即不透明）早已把它盖住。
+     */
+    static final float BODY_HIDDEN_OPTICAL_DEPTH = 4.0F;
+    /** Body-culling sample points, render thread only. / 身体剔除的采样点，仅渲染线程。 */
+    private static final double[] BODY_POINTS = new double[POINTS * 3];
 
     private static volatile IntSet fullyHidden = IntSets.EMPTY_SET;
     private static volatile IntSet mostlyHidden = IntSets.EMPTY_SET;
@@ -61,14 +87,14 @@ public final class SmokeEntityOcclusion {
     }
 
     /**
-     * Client thread, end of every client tick: recomputes the sets (empty without a pack or smoke).
-     * 客户端线程，每个客户端 tick 结束时：重新计算集合（没有光影包或没有烟时为空）。
+     * Client thread, end of every client tick: recomputes the sets (empty without smoke).
+     * 客户端线程，每个客户端 tick 结束时：重新计算集合（没有烟时为空）。
      */
-    static void tick(MinecraftClient client, boolean shaderPack, boolean fallbackActive) {
+    static void tick(MinecraftClient client, boolean fallbackActive) {
         fallback = fallbackActive;
         ClientWorld world = client.world;
         Camera camera = client.gameRenderer.getCamera();
-        if (!shaderPack || world == null || SmokeClientState.isEmpty() || camera == null || !camera.isReady()) {
+        if (world == null || SmokeClientState.isEmpty() || camera == null || !camera.isReady()) {
             clear();
             return;
         }
@@ -112,6 +138,45 @@ public final class SmokeEntityOcclusion {
         }
         fullyHidden = fully == null ? IntSets.EMPTY_SET : fully;
         mostlyHidden = mostly == null ? IntSets.EMPTY_SET : mostly;
+    }
+
+    /**
+     * Render thread, from {@code EntityRenderDispatcher#shouldRender} of each world render with that render's camera
+     * position, after vanilla decided to draw it: true when {@code entity} (a living entity or a corpse) stands so deep
+     * in smoke that it must not be drawn. False unless the billboard fallback runs, without smoke, off the render
+     * thread, for the camera's own entity, for other entity kinds and beyond {@link #RANGE}.
+     * 渲染线程，由每次世界渲染的 {@code EntityRenderDispatcher#shouldRender} 以该次渲染的相机位置调用：{@code entity} 深陷烟中、
+     * 不得绘制时为 true（在原版已决定绘制之后；仅限生物或尸体）。公告板兜底未运行、没有烟、不在渲染线程、相机自身的实体、
+     * 其他种类的实体以及超出 {@link #RANGE} 时为 false。
+     */
+    public static boolean hidesBody(Entity entity, double cameraX, double cameraY, double cameraZ) {
+        if (!fallback || !(entity instanceof LivingEntity || entity instanceof PlayerBodyEntity)
+                || SmokeClientState.isEmpty() || !RenderSystem.isOnRenderThread()) {
+            return false;
+        }
+        MinecraftClient client = MinecraftClient.getInstance();
+        ClientWorld world = client.world;
+        if (world == null || entity == client.getCameraEntity()) {
+            return false;
+        }
+        List<SmokeVolumes.Volume> volumes = SmokeVolumes.prepare(world);
+        if (volumes.isEmpty()) {
+            return false;
+        }
+        Vec3d eye = new Vec3d(cameraX, cameraY, cameraZ);
+        Box box = entity.getBoundingBox();
+        if (box.getCenter().squaredDistanceTo(eye) > RANGE * RANGE || !crossesSmoke(eye, box, volumes)) {
+            return false;
+        }
+        samplePoints(eye, box, BODY_POINTS);
+        // The centre first: a visible body usually leaves on the first ray. / 先测中心：可见的身体通常第一条射线就能放行。
+        for (int i = 0; i < POINTS; i++) {
+            if (!SmokeVolumes.opticalDepthAtLeast(cameraX, cameraY, cameraZ, BODY_POINTS[i * 3],
+                    BODY_POINTS[i * 3 + 1], BODY_POINTS[i * 3 + 2], BODY_HIDDEN_OPTICAL_DEPTH)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static void clear() {

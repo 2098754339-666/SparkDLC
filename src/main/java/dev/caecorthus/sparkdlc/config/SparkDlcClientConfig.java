@@ -26,6 +26,7 @@ public final class SparkDlcClientConfig {
     private static final String BLOOD_APPEARANCE = "bloodAppearance";
     private static final String SUPPRESS_SCAVENGER_BLOOD = "suppressScavengerBlood";
     private static final String ROLE_CARD = "roleCard";
+    private static final String SMOKE_RENDERING = "smokeRendering";
     /**
      * Every key of the settings file this model reads or writes, the retired single {@code eventSoundVolume}
      * included (read, never written back). The file's other keys belong to other client features
@@ -35,7 +36,8 @@ public final class SparkDlcClientConfig {
      */
     public static final Set<String> KEYS = Set.of(INSTINCT_KEY_MODE, EVENT_SOUND_VOLUME, EVENT_SOUND_VOLUMES,
             GUIDEBOOK_DECOR, GUIDEBOOK_FOLIAGE, EVENT_SOUND_MASTER_VOLUME, COLLAPSED_SETTINGS_GROUPS,
-            CHARGE_INDICATOR_STYLE, NOELLES_CREATIVE_ENTRIES, BLOOD_APPEARANCE, SUPPRESS_SCAVENGER_BLOOD, ROLE_CARD);
+            CHARGE_INDICATOR_STYLE, NOELLES_CREATIVE_ENTRIES, BLOOD_APPEARANCE, SUPPRESS_SCAVENGER_BLOOD, ROLE_CARD,
+            SMOKE_RENDERING);
 
     private InstinctKeyMode instinctKeyMode = InstinctKeyMode.HOLD;
     private GuidebookDecor guidebookDecor = GuidebookDecor.MEDIUM;
@@ -49,6 +51,8 @@ public final class SparkDlcClientConfig {
     private boolean suppressScavengerBlood = true;
     /** The round-start role card (client.hud.rolecard). / 开局身份卡（client.hud.rolecard）。 */
     private boolean roleCard = true;
+    /** How the BEAR smoke is drawn (client.role.civilian.bear.smoke). / BEAR 烟雾的绘制方式（client.role.civilian.bear.smoke）。 */
+    private SmokeRendering smokeRendering = SmokeRendering.AUTO;
 
     private SparkDlcClientConfig() {
         setAllEventSoundVolumes(1.0D);
@@ -94,6 +98,9 @@ public final class SparkDlcClientConfig {
                 && json.get(ROLE_CARD).getAsJsonPrimitive().isBoolean()) {
             config.setRoleCard(json.get(ROLE_CARD).getAsBoolean());
         }
+        if (json.has(SMOKE_RENDERING) && json.get(SMOKE_RENDERING).isJsonPrimitive()) {
+            config.setSmokeRendering(SmokeRendering.fromSerialized(json.get(SMOKE_RENDERING).getAsString()));
+        }
         if (json.has(GUIDEBOOK_FOLIAGE) && json.get(GUIDEBOOK_FOLIAGE).isJsonPrimitive()
                 && json.get(GUIDEBOOK_FOLIAGE).getAsJsonPrimitive().isBoolean()) {
             config.setGuidebookFoliage(json.get(GUIDEBOOK_FOLIAGE).getAsBoolean());
@@ -138,6 +145,7 @@ public final class SparkDlcClientConfig {
         json.addProperty(BLOOD_APPEARANCE, bloodAppearance.id());
         json.addProperty(SUPPRESS_SCAVENGER_BLOOD, suppressScavengerBlood);
         json.addProperty(ROLE_CARD, roleCard);
+        json.addProperty(SMOKE_RENDERING, smokeRendering.serializedName());
         JsonArray collapsed = new JsonArray();
         collapsedSettingsGroups.forEach(collapsed::add);
         json.add(COLLAPSED_SETTINGS_GROUPS, collapsed);
@@ -166,6 +174,14 @@ public final class SparkDlcClientConfig {
 
     public void setRoleCard(boolean roleCard) {
         this.roleCard = roleCard;
+    }
+
+    public SmokeRendering smokeRendering() {
+        return smokeRendering;
+    }
+
+    public void setSmokeRendering(SmokeRendering smokeRendering) {
+        this.smokeRendering = smokeRendering == null ? SmokeRendering.AUTO : smokeRendering;
     }
 
     public InstinctKeyMode instinctKeyMode() {
@@ -269,6 +285,51 @@ public final class SparkDlcClientConfig {
 
         public int density() {
             return density;
+        }
+
+        @Override
+        public int getId() {
+            return id;
+        }
+
+        @Override
+        public String getTranslationKey() {
+            return translationKey;
+        }
+    }
+
+    /**
+     * How the BEAR smoke is drawn: {@link #AUTO} picks {@link #SIMPLE} on a phone or a GL ES translation layer (where
+     * the GPU ray march may silently draw nothing) and {@link #VOLUMETRIC} elsewhere.
+     * BEAR 烟雾的绘制方式：{@link #AUTO} 在手机或 GL ES 转译层上（GPU 光线步进可能静默地什么都不画）选 {@link #SIMPLE}，
+     * 其他情况选 {@link #VOLUMETRIC}。
+     */
+    public enum SmokeRendering implements TranslatableOption {
+        AUTO(0, "auto", "option.sparkdlc.smoke_rendering.auto"),
+        VOLUMETRIC(1, "volumetric", "option.sparkdlc.smoke_rendering.volumetric"),
+        SIMPLE(2, "simple", "option.sparkdlc.smoke_rendering.simple");
+
+        private final int id;
+        private final String serializedName;
+        private final String translationKey;
+
+        SmokeRendering(int id, String serializedName, String translationKey) {
+            this.id = id;
+            this.serializedName = serializedName;
+            this.translationKey = translationKey;
+        }
+
+        public static SmokeRendering fromSerialized(String serializedName) {
+            for (SmokeRendering value : values()) {
+                if (value.serializedName.equals(serializedName)) {
+                    return value;
+                }
+            }
+            return AUTO;
+        }
+
+        public String serializedName() {
+            return serializedName;
         }
 
         @Override

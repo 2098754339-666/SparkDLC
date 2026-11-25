@@ -25,21 +25,24 @@ import org.joml.Vector3f;
 import java.util.List;
 
 /**
- * Fail-closed BEAR smoke under an Iris shader pack when the after-final-pass smoke is not proven to work
- * ({@link SmokeShaderPackBridge#primaryHealthy()} false): soft, camera-facing puffs, one per block of
+ * Fail-closed BEAR smoke whenever the ray-marched smoke is not proven to work ({@code SmokeShaderPackWiring}: under an
+ * Iris shader pack while {@link SmokeShaderPackBridge#primaryHealthy()} is false, without a pack until
+ * {@code SmokeRenderer#proven()}, and always with the "simple smoke" setting): soft, camera-facing puffs, one per block of
  * {@link SmokeVolumes} smoke, emitted at {@code WorldRenderEvents.AFTER_ENTITIES} into the world's entity buffers through
- * the vanilla {@code entity_translucent} layer, which Iris draws with the pack's own entity program. The pack therefore
- * lights, fogs and depth-tests the puffs itself; nothing here depends on Iris internals. Puffs overlap, are sorted far
+ * the vanilla {@code entity_translucent} layer, which any GL the game runs on can draw (a pack draws it with its own
+ * entity program, and then lights, fogs and depth-tests the puffs itself); nothing here depends on Iris internals. Puffs overlap, are sorted far
  * to near, and their alpha follows the density, so about one block of full smoke is opaque (a little denser than the
  * ray march, to stay closed). With the camera inside smoke, puffs around the eye would be cut by the near plane and
  * leave holes, so they are left out and a camera-facing veil just in front of the eye stands for the local density; it
  * lies beyond Iris's compressed hand depth, so the first-person hand stays in front of it. Positions, light and alpha
  * are rebuilt once per world tick; only orientation and order change per frame. Render thread only; client-only
  * presentation.
- * Iris 光影包下最终处理之后的烟雾未被证明可用时（{@link SmokeShaderPackBridge#primaryHealthy()} 为 false）失败即遮挡的 BEAR 烟雾：
+ * 光线步进烟雾未被证明可用时失败即遮挡的 BEAR 烟雾（{@code SmokeShaderPackWiring}：开 Iris 光影包时为
+ * {@link SmokeShaderPackBridge#primaryHealthy()} 为 false，未开光影包时为 {@code SmokeRenderer#proven()} 之前，开启“简易烟雾”
+ * 设置时则始终如此）：
  * {@link SmokeVolumes} 中每格烟放一个柔和、朝向相机的烟团，在 {@code WorldRenderEvents.AFTER_ENTITIES} 通过原版
- * {@code entity_translucent} 图层写入世界实体缓冲，由 Iris 用光影包自己的实体程序绘制。因此烟团的光照、雾与深度测试都由光影包
- * 完成，这里不依赖 Iris 内部实现。烟团彼此重叠、由远到近排序，alpha 随浓度变化，约一格满浓度烟即不透明（比光线步进略浓，以保持
+ * {@code entity_translucent} 图层写入世界实体缓冲，游戏所用的任何 GL 都能绘制（开光影包时由光影包自己的实体程序绘制，烟团的
+ * 光照、雾与深度测试也由光影包完成），这里不依赖 Iris 内部实现。烟团彼此重叠、由远到近排序，alpha 随浓度变化，约一格满浓度烟即不透明（比光线步进略浓，以保持
  * 遮挡）。相机在烟内时，眼睛周围的烟团会被近平面裁掉而留下空洞，因此不画它们，改在眼前放一层朝向相机的薄幕代表所在处的浓度；
  * 薄幕位于 Iris 压缩后的手部深度之外，第一人称手部仍在其前方。位置、光照与 alpha 每个世界 tick 重建一次；每帧只更新朝向与顺序。
  * 仅限渲染线程；纯客户端展示。
@@ -48,8 +51,9 @@ final class SmokeBillboards {
     /** Most puffs per frame; denser clouds are thinned with larger puffs. / 每帧烟团上限；更多时以更大的烟团稀疏放置。 */
     static final int MAX_PUFFS = 3000;
     /**
-     * Texels per puff along each axis: one puff per block keeps the overdraw (each puff runs the pack's entity
-     * program) affordable. / 每个烟团沿各轴覆盖的纹素数：每格一个烟团，使过度绘制（每个烟团都运行光影包的实体程序）可以承受。
+     * Texels per puff along each axis: one puff per block keeps the overdraw (each puff runs the entity program, the
+     * pack's under a pack) affordable. / 每个烟团沿各轴覆盖的纹素数：每格一个烟团，使过度绘制（每个烟团都运行实体程序，开光影包时
+     * 为光影包的）可以承受。
      */
     static final int GROUP = 2;
     /** Puff half-size in blocks for one group. / 单个纹素组烟团的半边长（格）。 */
@@ -59,8 +63,9 @@ final class SmokeBillboards {
     private static final float MIN_DENSITY = 0.03F;
     /**
      * Veil distance in front of the eye: beyond Iris's hand depth (which reads as at most 0.114 blocks), so the hand
-     * stays in front. Half-size covers about 150 degrees. / 薄幕距眼睛的距离：在 Iris 手部深度（至多相当于 0.114 格）之外，
-     * 手部仍在前方。半边长覆盖约 150 度。
+     * stays in front; without a pack it is past the 0.05 near plane and vanilla draws the hand over a cleared depth.
+     * Half-size covers about 150 degrees. / 薄幕距眼睛的距离：在 Iris 手部深度（至多相当于 0.114 格）之外，手部仍在前方；
+     * 未开光影包时它在 0.05 的近平面之外，而原版在清空深度后才画手。半边长覆盖约 150 度。
      */
     private static final float VEIL_DISTANCE = 0.13F;
     private static final float VEIL_HALF_SIZE = 0.5F;
