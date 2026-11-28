@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc;
 
 import dev.caecorthus.sparkdlc.entity.AromaOrbEntity;
+import dev.caecorthus.sparkdlc.entity.BananaPeelEntity;
 import dev.caecorthus.sparkdlc.entity.CapsuleEntity;
 import dev.caecorthus.sparkdlc.entity.CaptureDeviceEntity;
 import dev.caecorthus.sparkdlc.entity.CoolingOilEntity;
@@ -261,11 +262,13 @@ public final class SparkDlcEntities {
     public static final Identifier MAGICIAN_PLAYBACK_ID = SparkDLC.id("magician_playback");
     public static final Identifier NINJA_GRAPPLING_HOOK_ID = SparkDLC.id("ninja_grappling_hook");
     public static final Identifier SPHINX_HAO_FIST_ID = SphinxHaoRules.FIST_ENTITY_ID;
+    public static final Identifier BANANA_PEEL_ID = SparkDLC.id("banana_peel");
 
     private static EntityType<NinjaShurikenEntity> ninjaShuriken;
     private static EntityType<MagicianPlaybackEntity> magicianPlayback;
     private static EntityType<NinjaGrapplingHookEntity> ninjaGrapplingHook;
     private static EntityType<SphinxHaoFistEntity> sphinxHaoFist;
+    private static EntityType<BananaPeelEntity> bananaPeel;
     private static boolean roleEntitiesRegistered;
 
     public static synchronized void registerRoleEntities() {
@@ -337,6 +340,20 @@ public final class SparkDlcEntities {
                         .makeFireImmune()
                         .build(SPHINX_HAO_FIST_ID.toString())
         );
+        // The Fruit Vendor's banana peel on the floor (owner 2026-11-28, PR #16), appended last so every earlier raw
+        // id keeps its place. A flat decal that does not move: a round sweeps its peels, so it is never saved.
+        // 水果贩丢在地上的香蕉皮（所有者 2026-11-28，PR #16），追加在最后以保持既有 id。不会移动的贴地薄片：对局会清掉
+        // 自己的果皮，因此从不存盘。
+        bananaPeel = Registry.register(
+                Registries.ENTITY_TYPE,
+                BANANA_PEEL_ID,
+                EntityType.Builder.<BananaPeelEntity>create(BananaPeelEntity::new, SpawnGroup.MISC)
+                        .dimensions(0.6F, 0.06F)
+                        .maxTrackingRange(8)
+                        .trackingTickInterval(20)
+                        .disableSaving()
+                        .build(BANANA_PEEL_ID.toString())
+        );
         roleEntitiesRegistered = true;
     }
 
@@ -364,5 +381,12 @@ public final class SparkDlcEntities {
             throw new IllegalStateException("SparkDLC role entities are not registered yet");
         }
         return sphinxHaoFist;
+    }
+
+    public static EntityType<BananaPeelEntity> bananaPeel() {
+        if (bananaPeel == null) {
+            throw new IllegalStateException("SparkDLC role entities are not registered yet");
+        }
+        return bananaPeel;
     }
 }

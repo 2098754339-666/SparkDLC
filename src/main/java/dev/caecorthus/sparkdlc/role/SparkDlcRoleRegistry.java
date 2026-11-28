@@ -6,6 +6,7 @@ import dev.caecorthus.sparkdlc.faction.api.FactionIds;
 import dev.caecorthus.sparkdlc.faction.api.FactionRoleDefinition;
 import dev.caecorthus.sparkdlc.faction.api.PoliceRoles;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.role.civilian.fruitvendor.FruitVendorRules;
 import dev.caecorthus.sparkdlc.round.settlement.SettlementExclusions;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcFactions;
@@ -150,6 +151,7 @@ public final class SparkDlcRoleRegistry {
     public static final Identifier KOKO_ID = KokoRules.ROLE_ID;
     public static final Identifier PLANNER_MASTER_ID = PlannerRules.ROLE_ID;
     public static final Identifier SPHINX_HAO_ID = SphinxHaoRules.ROLE_ID;
+    public static final Identifier FRUIT_VENDOR_ID = FruitVendorRules.ROLE_ID;
 
     private static Role emma;
     private static Role grandWitch;
@@ -212,6 +214,7 @@ public final class SparkDlcRoleRegistry {
     private static Role nikaidoHiro;
     private static Role koko;
     private static Role plannerMaster;
+    private static Role fruitVendor;
     private static Role sphinxHao;
     private static boolean registered;
 
@@ -596,6 +599,11 @@ public final class SparkDlcRoleRegistry {
     public static Role plannerMaster() {
         ensureRegistered();
         return plannerMaster;
+    }
+
+    public static Role fruitVendor() {
+        ensureRegistered();
+        return fruitVendor;
     }
 
     public static Role sphinxHao() {
@@ -1336,6 +1344,24 @@ public final class SparkDlcRoleRegistry {
                 .canSeeTime(true)
                 .appearanceCondition(context -> false)
                 .build());
+        // 水果贩 Fruit Vendor (owner 2026-11-28, PR #16): registered right after the Sniper and right before the Insider,
+        // which stays last (InsiderRegistrationContractTest), so only the Insider's own index shifts. An ordinary task
+        // civilian with the Master Planner's profile (native Wathe CIVILIAN, so she counts as an innocent for Wathe's
+        // win check; REAL mood, passenger stamina, no round clock, no appearance condition) drawn by Wathe's civilian
+        // pass; never a police variant, never a Witch-skill role (kept out of isRegisteredSkillRole). Shop, coins and
+        // the banana peel live in role/civilian/fruitvendor.
+        // 水果贩（所有者 2026-11-28，PR #16）：注册在狙击手之后、紧挨内应之前（内应仍为最后一个，
+        // InsiderRegistrationContractTest），因此只有内应自身的下标改变。普通任务平民，参数与规划大师相同（原生 Wathe
+        // CIVILIAN，因此在 Wathe 的胜负判定中算作好人；真实理智、乘客体力、不可见回合时间、无出现条件），由 Wathe 平民分配
+        // 抽取；不是警察变体，不是魔女技能职业（不加入 isRegisteredSkillRole）。商店、金币与香蕉皮位于
+        // role/civilian/fruitvendor。
+        fruitVendor = SparkFactionApi.registerRole(FactionRoleDefinition.builder(FRUIT_VENDOR_ID, FactionIds.CIVILIAN)
+                .color(FruitVendorRules.COLOR)
+                .moodType(Role.MoodType.REAL)
+                .maxSprintTime(GameConstants.getInTicks(0, 10))
+                .canSeeTime(false)
+                .nativeWatheFaction(Faction.CIVILIAN)
+                .build());
         // Appended last so existing registration order stays unchanged; a Team Jiahao member (native Wathe JIAHAO) with
         // the Corrupt Cop's profile (FAKE mood with tasks, civilian stamina, round clock). Never drawn by a Wathe pass:
         // the third-faction draw deals it beside the Corrupt Cop when Team Jiahao has a second slot
@@ -1413,6 +1439,9 @@ public final class SparkDlcRoleRegistry {
                 // 规划大师 (PR #219) follows 橘雪莉, before the Pig God; the promotion identities stay the tail.
                 // 规划大师（PR #219）排在橘雪莉之后、猪神之前；晋升身份仍位于末尾。
                 plannerMaster,
+                // 水果贩 (PR #16) follows 规划大师, before the Pig God; the promotion identities stay the tail.
+                // 水果贩（PR #16）排在规划大师之后、猪神之前；晋升身份仍位于末尾。
+                fruitVendor,
                 pigGod,
                 tarotReader,
                 fisher,
