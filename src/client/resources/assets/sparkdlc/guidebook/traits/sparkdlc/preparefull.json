@@ -1,0 +1,62 @@
+{
+  "entries": [
+    {
+      "id": "sparkdlc:preparefull",
+      "tab": "TRAIT",
+      "sourceModId": "sparkdlc",
+      "nameKey": "trait.sparkdlc.preparefull.name",
+      "summaryKey": "trait.sparkdlc.preparefull.description",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "站定蓄力，再一口气冲出去。通用词条，任何阵营都可能抽到。"
+            },
+            {
+              "type": "section",
+              "text": "效果",
+              "tone": "info"
+            },
+            {
+              "type": "bullet",
+              "text": "原地静止 10 秒完成蓄力，屏幕左下角会显示蓄力百分比。"
+            },
+            {
+              "type": "bullet",
+              "text": "蓄满后，下一次移动时获得 3 秒速度 III。"
+            },
+            {
+              "type": "bullet",
+              "text": "触发后 15 秒内无法重新蓄力，所以两次触发至少相隔 25 秒。"
+            },
+            {
+              "type": "section",
+              "text": "需要注意",
+              "tone": "danger"
+            },
+            {
+              "type": "bullet",
+              "text": "蓄满之前一移动，进度就会清零重来。只看水平位置：转动视角、原地跳跃不会打断蓄力。"
+            },
+            {
+              "type": "section",
+              "text": "建议",
+              "tone": "good"
+            },
+            {
+              "type": "bullet",
+              "text": "提前在门口或拐角站定蓄满，要逃跑或追人时再起步。"
+            }
+          ]
+        }
+      ],
+      "ownerRoleIds": [],
+      "requiredModIds": [
+        "sparkdlc"
+      ],
+      "color": "#E0C060",
+      "order": 797
+    }
+  ]
+}

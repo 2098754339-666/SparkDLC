@@ -1,0 +1,120 @@
+{
+  "entries": [
+    {
+      "id": "sparkdlc:lost_soul",
+      "tab": "ROLE",
+      "sourceModId": "sparkdlc",
+      "nameKey": "announcement.role.lost_soul",
+      "summaryKey": "guidebook.sparkdlc.content.role.overview",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "中立阵营，只会在卡戎发动亡魂时刻时出现，开局不会抽到。卡戎摆渡过你的遗体，等他花 250 金币发动亡魂时刻，你就会在他身边复活成迷失的灵魂，和他一起杀光其他所有人。"
+            },
+            {
+              "type": "section",
+              "text": "如何成为迷失的灵魂",
+              "tone": "info"
+            },
+            {
+              "type": "bullet",
+              "text": "你死后 60 秒内，卡戎摆渡了你的遗体，给它挂上「怜悯」。"
+            },
+            {
+              "type": "bullet",
+              "text": "卡戎买下亡魂时刻时，你仍在线、仍处于死亡状态，并被随机选中：本局每 6 名玩家 1 名，至少 1 名。"
+            },
+            {
+              "type": "bullet",
+              "text": "遗体被裹尸袋收走或被秃鹫吃掉后就失去「怜悯」，不会再被选中；已经变成冤魂的平民也不会被选中。"
+            },
+            {
+              "type": "section",
+              "text": "胜利条件",
+              "tone": "money"
+            },
+            {
+              "type": "bullet",
+              "text": "杀光亡魂时刻之外的所有人，你和卡戎以及其他仍活着的迷失的灵魂共同获胜。死去的迷失的灵魂不算获胜。"
+            },
+            {
+              "type": "bullet",
+              "text": "时刻进行期间其他阵营都无法获胜；列车时间耗尽时对局照常结算，你们不算获胜。"
+            },
+            {
+              "type": "bullet",
+              "text": "本来就不计入存活的身份（例如偷渡客、未转化的薛定谔之猫、休眠的魔人）不用杀。"
+            },
+            {
+              "type": "section",
+              "text": "复活之后",
+              "tone": "info"
+            },
+            {
+              "type": "bullet",
+              "text": "你在卡戎身边起身，满血，生前物品全部清空，只有一把空膛的【德林加手枪】、【撬棍】和【刀】。德林加在你击杀一名玩家后装填。"
+            },
+            {
+              "type": "bullet",
+              "text": "屏幕中央出现“为我所用吧亡魂”，左侧一直显示“杀光他们”。"
+            },
+            {
+              "type": "bullet",
+              "text": "你周身一直冒着蓝色魂火，所有人都看得见。"
+            },
+            {
+              "type": "bullet",
+              "text": "你能隔墙看到所有活着的玩家，不限距离：其他迷失的灵魂是青色，卡戎是灰色，其余所有人是红色。"
+            },
+            {
+              "type": "bullet",
+              "text": "卡戎和其他迷失的灵魂会在你的名牌下看到“亡魂队友”，你也能在其他灵魂的名牌下看到。"
+            },
+            {
+              "type": "bullet",
+              "text": "冲刺体力无限，只有假任务；看不到剩余时间。复活后你会离开死者的语音分组。"
+            },
+            {
+              "type": "section",
+              "text": "同生共死",
+              "tone": "danger"
+            },
+            {
+              "type": "bullet",
+              "text": "卡戎死去或离开，所有迷失的灵魂随他而去；迷失的灵魂全部倒下，卡戎也随之死亡。这两种死亡任何保护都挡不住。"
+            },
+            {
+              "type": "bullet",
+              "text": "你只有这一次复活：再被杀死就真的出局了。"
+            },
+            {
+              "type": "section",
+              "text": "玩法建议",
+              "tone": "good"
+            },
+            {
+              "type": "bullet",
+              "text": "德林加一开始打不响，先用刀拿下一杀，枪就会装填。"
+            },
+            {
+              "type": "bullet",
+              "text": "魂火会暴露你的位置，别指望偷袭太久：和其他灵魂一起行动，速战速决。"
+            },
+            {
+              "type": "bullet",
+              "text": "护好卡戎：他一死，你们全部跟着消亡。"
+            }
+          ]
+        }
+      ],
+      "ownerRoleIds": [],
+      "requiredModIds": [
+        "sparkdlc"
+      ],
+      "color": "#7FB2C9",
+      "order": 664
+    }
+  ]
+}
