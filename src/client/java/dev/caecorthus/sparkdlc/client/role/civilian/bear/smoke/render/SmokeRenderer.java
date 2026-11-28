@@ -4,8 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.client.compat.iris.IrisShaderPacks;
 import dev.caecorthus.sparkdlc.client.config.SparkDlcClientSettings;
+import dev.caecorthus.sparkdlc.client.render.MobileGlProfile;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeClientState;
-import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeDeviceProfile;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeGlErrors;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeVolumes;
 import dev.caecorthus.sparkdlc.client.render.entity.SecondaryWorldPass;
@@ -334,16 +334,16 @@ public final class SmokeRenderer {
 
     /**
      * The player's smoke setting resolved: {@code SIMPLE}, or {@code AUTO} on a phone or a GLES translation layer
-     * ({@link SmokeDeviceProfile}). The ray march (and its shader-pack variant) is then skipped and the billboard
+     * ({@link MobileGlProfile}). The ray march (and its shader-pack variant) is then skipped and the billboard
      * fallback draws instead.
-     * 解析后的玩家烟雾设置：{@code SIMPLE}，或在手机、GLES 转译层上的 {@code AUTO}（{@link SmokeDeviceProfile}）。此时跳过
+     * 解析后的玩家烟雾设置：{@code SIMPLE}，或在手机、GLES 转译层上的 {@code AUTO}（{@link MobileGlProfile}）。此时跳过
      * 光线步进（及其光影包版本），改由公告板兜底绘制。
      */
     public static boolean simpleSmoke() {
         return switch (SparkDlcClientSettings.smokeRendering()) {
             case SIMPLE -> true;
             case VOLUMETRIC -> false;
-            case AUTO -> SmokeDeviceProfile.mobileGl();
+            case AUTO -> MobileGlProfile.mobileGl();
         };
     }
 

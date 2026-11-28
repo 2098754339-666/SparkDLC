@@ -51,6 +51,9 @@ public final class RoleCardRules {
     public static final int BOTTOM_PAD = 6;
     public static final int PREFERRED_LINES = 5;
     public static final int MAX_LINES = 7;
+    /** The large name is drawn at exactly this scale, after a gem this wide. / 大号职业名的精确倍数，及其前方宝石占的宽度。 */
+    public static final int NAME_SCALE = 2;
+    public static final int NAME_INSET = 14;
 
     private RoleCardRules() {
     }
@@ -106,6 +109,17 @@ public final class RoleCardRules {
             }
         }
         return null;
+    }
+
+    /**
+     * Whether the name is written large (2x, by scaling the matrix): it has to fit beside the gem, and the device has
+     * to draw scaled text at all. On a phone or a GLES translation layer ({@code mobileGl}) the scaled name can come
+     * out blank with no error while every unscaled line of the card is drawn, so the name stays at normal size there.
+     * 职业名是否用大号（缩放矩阵得到的 2 倍）书写：既要在宝石旁放得下，设备也要画得出缩放文字。在手机或 GLES 转译层
+     * （{@code mobileGl}）上，缩放的名字可能不报任何错误就一片空白，而卡片上未缩放的每一行都正常，因此那里保持正常字号。
+     */
+    public static boolean largeName(int nameWidth, int textWidth, boolean mobileGl) {
+        return !mobileGl && nameWidth * NAME_SCALE <= textWidth - NAME_INSET;
     }
 
     /** One candidate width on this screen. / 本屏幕上的一个候选宽度。 */

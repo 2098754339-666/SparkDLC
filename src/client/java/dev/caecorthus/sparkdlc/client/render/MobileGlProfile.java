@@ -1,4 +1,4 @@
-package dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke;
+package dev.caecorthus.sparkdlc.client.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.caecorthus.sparkdlc.SparkDLC;
@@ -9,17 +9,21 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Whether this game runs where the GPU ray-marched BEAR smoke cannot be trusted: an Android launcher, or a GL
- * translation layer over OpenGL ES. There the march can draw nothing without one exception or GL error (Sodium asks
- * for a no-error GL context; a float texture can be silently incomplete), so error checks cannot catch it and the
- * smoke setting's {@code AUTO} picks the billboards (2026-11-24, a phone player saw through smoke). Decided once, on
- * the render thread, from the process environment and the {@code GL_RENDERER} / {@code GL_VERSION} strings.
- * 判断本游戏是否运行在 GPU 光线步进 BEAR 烟雾不可信的环境：安卓启动器，或 OpenGL ES 上的 GL 转译层。在那里步进可能一个
- * 异常、一个 GL 错误都不产生就什么也不画（Sodium 会申请无错误 GL 上下文；浮点纹理可能静默地不完整），错误检查抓不到，
- * 因此烟雾设置的 {@code AUTO} 改用公告板（2026-11-24，一位手机玩家能看穿烟雾）。在渲染线程上依据进程环境以及
- * {@code GL_RENDERER} / {@code GL_VERSION} 字符串判定一次。
+ * Whether this game runs where drawing beyond the plain GUI path cannot be trusted: an Android launcher, or a GL
+ * translation layer over OpenGL ES. There a pass can draw nothing without one exception or GL error (Sodium asks for
+ * a no-error GL context; a texture can be silently incomplete), so error checks cannot catch it and a feature has to
+ * choose its simple drawing up front. Two features ask: the BEAR smoke setting's {@code AUTO} picks the billboards
+ * over the GPU ray march (2026-11-24, a phone player saw through smoke), and the round-start role card writes the role
+ * name at normal size instead of matrix-scaled (2026-11-27, a phone drew every line of the card but the 2x name).
+ * Decided once, on the render thread, from the process environment and the {@code GL_RENDERER} / {@code GL_VERSION}
+ * strings.
+ * 判断本游戏是否运行在「普通 GUI 绘制之外的画法不可信」的环境：安卓启动器，或 OpenGL ES 上的 GL 转译层。在那里一次绘制
+ * 可能一个异常、一个 GL 错误都不产生就什么也不画（Sodium 会申请无错误 GL 上下文；纹理可能静默地不完整），错误检查抓不到，
+ * 功能只能事先选用简单画法。有两处使用：BEAR 烟雾设置的 {@code AUTO} 改用公告板而不是 GPU 光线步进（2026-11-24，一位手机
+ * 玩家能看穿烟雾）；开局身份卡用正常字号而不是矩阵放大来写职业名（2026-11-27，一台手机画出了卡片上的每一行，唯独没有 2 倍
+ * 的名字）。在渲染线程上依据进程环境以及 {@code GL_RENDERER} / {@code GL_VERSION} 字符串判定一次。
  */
-public final class SmokeDeviceProfile {
+public final class MobileGlProfile {
     /**
      * Lower-case markers of GLES translation layers and mobile GPUs in {@code GL_RENDERER} / {@code GL_VERSION}.
      * {@code GL_RENDERER} / {@code GL_VERSION} 中 GLES 转译层与移动 GPU 的小写标记。
@@ -29,7 +33,7 @@ public final class SmokeDeviceProfile {
 
     private static Boolean translated;
 
-    private SmokeDeviceProfile() {
+    private MobileGlProfile() {
     }
 
     /**
@@ -47,8 +51,9 @@ public final class SmokeDeviceProfile {
         boolean android = android();
         boolean mobile = android || matches(renderer) || matches(version);
         translated = mobile;
-        SparkDLC.LOGGER.info("BEAR smoke device profile: android={}, renderer='{}', version='{}' -> {} smoke by default",
-                android, renderer, version, mobile ? "simple" : "volumetric");
+        SparkDLC.LOGGER.info("GL device profile: android={}, renderer='{}', version='{}' -> {} "
+                        + "(BEAR smoke 'auto' and the role card's name size follow this)",
+                android, renderer, version, mobile ? "mobile / GLES, simple drawing" : "desktop GL");
         return mobile;
     }
 

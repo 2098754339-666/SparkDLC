@@ -2921,7 +2921,7 @@ Current build baseline:
     outline mask, without one exception, so they saw through smoke, instinct included). Detection, in order:
     the Display-page setting `smokeRendering` (`SparkDlcClientConfig.SmokeRendering`: `auto` default, `volumetric`,
     `simple`); `auto` resolves to simple smoke on Android (`ANDROID_ROOT` or `/system/build.prop`) or when
-    `GL_RENDERER` / `GL_VERSION` name a GLES layer or mobile GPU (`SmokeDeviceProfile.MOBILE_GL_MARKERS`), because
+    `GL_RENDERER` / `GL_VERSION` name a GLES layer or mobile GPU (`client.render.MobileGlProfile`), because
     there the march can fail with no GL error at all (Sodium requests a no-error context; an R32F `GL_LINEAR` target is
     silently incomplete without `OES_texture_float_linear`). Simple smoke skips the ray march, pack or not. Elsewhere
     every GPU smoke pass is bracketed by `SmokeGlErrors.drain()` / `check(stage)` until its first clean pass, and a
