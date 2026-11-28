@@ -141,8 +141,10 @@ import dev.caecorthus.sparkdlc.role.witch.riftwalker.RiftwalkerRules;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.gate.RiftGateItem;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.gate.RiftGateRemoverItem;
 import dev.doctor4t.wathe.api.event.AllowPlayerPunching;
+import dev.doctor4t.wathe.item.CocktailItem;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.component.ComponentType;
+import net.minecraft.component.type.FoodComponents;
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ArmorMaterial;
 import net.minecraft.item.Item;
@@ -894,6 +896,15 @@ public final class SparkDlcItems {
     public static final Identifier AMMO_3006_ID = SparkDLC.id("ammo_3006");
     /** The M16A4 burst rifle, appended last so every earlier raw id keeps its place. / M16A4 点射步枪，追加在最后以保持既有 id。 */
     public static final Identifier M16A4_ID = SparkDLC.id("m16a4");
+    /**
+     * The five house drinks (owner 2026-11-28), appended last so every earlier raw id keeps its place.
+     * 五种自调饮料（所有者 2026-11-28），追加在最后以保持既有 id。
+     */
+    public static final Identifier ABYSS_CHAMPAGNE_ID = SparkDLC.id("abyss_champagne");
+    public static final Identifier CRIMSON_MARTINI_ID = SparkDLC.id("crimson_martini");
+    public static final Identifier SUNSET_WHISKEY_ID = SparkDLC.id("sunset_whiskey");
+    public static final Identifier POLAR_MINT_ID = SparkDLC.id("polar_mint");
+    public static final Identifier BLACKBERRY_DREAM_ID = SparkDLC.id("blackberry_dream");
     private static Item ceremonialSword;
     private static Item crossSword;
     private static Item firePoker;
@@ -976,7 +987,6 @@ public final class SparkDlcItems {
     private static boolean roleItemsRegistered;
 
     public static synchronized void registerRoleItems() {
-        dev.caecorthus.sparkdlc.item.drink.SparkDrinks.register();
         if (roleItemsRegistered) {
             return;
         }
@@ -1443,9 +1453,34 @@ public final class SparkDlcItems {
                 M16A4_ID,
                 new M16A4Item(M16A4Item.createSettings())
         );
+        // The five house drinks (owner 2026-11-28), appended after every existing item and block so earlier raw ids
+        // keep their order.
+        // 五种自调饮料（所有者 2026-11-28），追加在所有既有物品与方块之后，保持既有 id 顺序不变。
+        registerHouseDrink(ABYSS_CHAMPAGNE_ID);
+        registerHouseDrink(CRIMSON_MARTINI_ID);
+        registerHouseDrink(SUNSET_WHISKEY_ID);
+        registerHouseDrink(POLAR_MINT_ID);
+        registerHouseDrink(BLACKBERRY_DREAM_ID);
         registerMeleeSuppression();
         VendettaKnifeLoadoutService.register();
         roleItemsRegistered = true;
+    }
+
+    /**
+     * A house drink is a Wathe {@code CocktailItem} with the settings Wathe gives its own cocktails (one per stack,
+     * the honey bottle's food values, no status effect), not a look-alike class: the food component is what empties
+     * the glass when it is drunk, and the type is what Wathe, NoellesRoles and this mod ask to tell a drink from food
+     * (the drink task instead of the eat task, the Waiter's serving reward, the consume records).
+     * 自调饮料就是 Wathe 的 {@code CocktailItem}，使用 Wathe 自家鸡尾酒的设置（每组一个、蜂蜜瓶的食物数值、无状态效果），
+     * 而不是外观相似的另一个类：食物组件负责在喝完时清空杯子，而 Wathe、NoellesRoles 与本模组都按这个类型区分饮品与食物
+     * （完成饮酒任务而非进食任务、服务员的上菜奖励、饮食记录）。
+     */
+    private static void registerHouseDrink(Identifier id) {
+        Registry.register(
+                Registries.ITEM,
+                id,
+                new CocktailItem(new Item.Settings().maxCount(1).food(FoodComponents.HONEY_BOTTLE))
+        );
     }
 
     public static Item ceremonialSword() {

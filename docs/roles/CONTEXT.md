@@ -1899,6 +1899,12 @@ Current build baseline:
     `M16A4AimPoseMixin` holds the main-hand rifle in the M1903A4's charged first-person frame at all times;
     `M16A4ArmPoseMixin` (priority 1600, the M32A1's wrapper) answers `BOW_AND_ARROW` for the shown main-hand rifle;
     `M16A4EquipMixin` skips the equip animation on a pull, as Wathe does for its guns.
+- The five house drinks (`sparkdlc:abyss_champagne`, `crimson_martini`, `sunset_whiskey`, `polar_mint`,
+  `blackberry_dream`, PR #17), of no role: only the creative tab or a command gives them, for map makers to put on
+  drink trays. They have no class of their own: `SparkDlcItems.registerHouseDrink` registers each as a Wathe
+  `CocktailItem` with Wathe's cocktail settings (`maxCount(1)`, the honey bottle's food component), last in
+  `registerRoleItems`. So they behave exactly like a martini (40 ticks, emptied when drunk, drink task, no status
+  effect) and every `instanceof CocktailItem` rule of Wathe, NoellesRoles and this mod covers them.
 - `role/witch/`: rules shared by Grand Witch and Accomplice.
   - Other-witch roles (owner 2026-11-13): `OtherWitchRoles` is the one list of roles the Grand Witch's instinct
     specially recognises, by role id: the Apprentice Witch, the Murderous Witch and the Witch Trial girls (魔裁,
