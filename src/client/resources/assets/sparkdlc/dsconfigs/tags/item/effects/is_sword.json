@@ -35,6 +35,10 @@
     {
       "id": "sparkdlc:white_cane",
       "required": false
+    },
+    {
+      "id": "sparkdlc:peachwood_sword",
+      "required": false
     }
   ]
 }

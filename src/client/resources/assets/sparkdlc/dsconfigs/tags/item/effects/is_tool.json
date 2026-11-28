@@ -103,6 +103,14 @@
     {
       "id": "sparkdlc:seeker_camera",
       "required": false
+    },
+    {
+      "id": "sparkdlc:hunter_trap",
+      "required": false
+    },
+    {
+      "id": "sparkdlc:schedule_watch",
+      "required": false
     }
   ]
 }

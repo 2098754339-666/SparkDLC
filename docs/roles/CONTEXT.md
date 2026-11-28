@@ -1899,6 +1899,54 @@ Current build baseline:
     `M16A4AimPoseMixin` holds the main-hand rifle in the M1903A4's charged first-person frame at all times;
     `M16A4ArmPoseMixin` (priority 1600, the M32A1's wrapper) answers `BOW_AND_ARROW` for the shown main-hand rifle;
     `M16A4EquipMixin` skips the equip animation on a pull, as Wathe does for its guns.
+- The five house drinks (`sparkdlc:abyss_champagne`, `crimson_martini`, `sunset_whiskey`, `polar_mint`,
+  `blackberry_dream`, PR #17), of no role: only the creative tab or a command gives them, for map makers to put on
+  drink trays. They have no class of their own: `SparkDlcItems.registerHouseDrink` registers each as a Wathe
+  `CocktailItem` with Wathe's cocktail settings (`maxCount(1)`, the honey bottle's food component), last in
+  `registerRoleItems`. So they behave exactly like a martini (40 ticks, emptied when drunk, drink task, no status
+  effect) and every `instanceof CocktailItem` rule of Wathe, NoellesRoles and this mod covers them.
+- `role/civilian/fruitvendor/`: the Fruit Vendor (`sparkdlc:fruit_vendor`, 水果贩, color `0xBCFF7B`), contributed in
+  PR #16 by Rins_ZeroX and reworked in review (2026-11-28); every number lives in `FruitVendorRules`.
+  - Registration: a SparkFactionAPI civilian role with the Master Planner's profile (Wathe-native civilian, REAL
+    mood, 10 s `maxSprintTime`, no round clock, no appearance condition), drawn by Wathe's civilian pass, registered
+    after the Sniper and right before the Insider. Never a police variant or a Witch-skill role. No payload, no
+    component, no skill key. `FruitVendorFeatureService` (from `RoleEvents`, after the Sniper's hub, before USEC)
+    registers `FruitVendorService`, then `BananaPeelService`.
+  - Shop and coins (`FruitVendorService`, the Planner's pattern): `BuildShopEntries` for a living Fruit Vendor only,
+    every row through the Charisma discount: a random fruit (`sparkdlc:fruit_crate`, 75, 60 s cooldown; a fixed apple
+    display stack named by `shop.sparkdlc.fruit_vendor.random_fruit`, the real fruit, apple / sweet berries / melon
+    slice / glow berries, rolled by the server in `onBuy`, because Wathe builds the list on both sides), banana 125,
+    orange 75, enlightenment berry 100. `CanSeeMoney`: ALLOW while playing and alive, DENY otherwise, no answer for
+    any other role. +50 per task (`TaskComplete`; not for an Impostor holder, whose trait pays the task income) and
+    +100 per kill (`KillPlayer.AFTER`, a killer other than the victim), both through `addToBalance` and both only in
+    an ACTIVE round for a living, survival, not Wraith-restricted Fruit Vendor. The kill reward does not look at the
+    victim's faction, and an Impostor holder also keeps the trait's own kill coins.
+  - Fruit (`item/fruit/`, registered last in `SparkDlcItems.registerRoleItems`): banana (4 / 0.4), orange (3 / 0.3),
+    enlightenment berry (2 / 0.2), all always edible. They are real food, so for anyone who eats one Wathe's
+    `eatFood` hook completes the eat task, as platter food does. `BananaItem` hands the eater a banana peel (inventory,
+    else dropped); `EffectFruitItem` adds Speed II for 8 s (orange) or vanilla Glowing for 12 s (berry), which every
+    client draws through walls.
+  - Banana peel: `BananaPeelItem.use` (its own raycast and the Hunter trap's floor search, no cooldown) drops a
+    `BananaPeelEntity` (`sparkdlc:banana_peel`, registered last in `registerRoleEntities`, never saved, 0.6 x 0.06, no
+    collision) on the block top under the crosshair, refused where a peel already lies. The entity is server logic
+    only: inert for its first 20 ticks (`PEEL_ARM_TICKS`), gone after five minutes, and otherwise each tick the first
+    player overlapping it who passes `BananaPeelService.canSlip` (playing and alive in the running game, survival or
+    adventure, not an active Wraith: the Hunter trap's gates plus the round gate) slips and uses the peel up. The
+    Fruit Vendor herself and her faction are not exempt.
+  - Slip (`BananaPeelService`, per-player map keyed by UUID, server tick clock): a random horizontal direction, a
+    0.85 shove damped by 0.82 a tick (sent only while the player is on the ground, and no more once it has died
+    down, so a fall is never held up), and Slowness 255 for a random 20 to 170 ticks in steps of 10, so the player
+    cannot steer. It ends early, and takes that Slowness back, when the player stops passing `canSlip` (Wathe's kill
+    makes the victim a spectator), on `ResetPlayer`, on a disconnect, on server stop and at both edges of a round
+    (`ON_FINISH_INITIALIZE` / `ON_FINISH_FINALIZE`), which also discard every peel of that world. Damage does not
+    end it.
+  - Client: `client/render/entity/BananaPeelRenderer` draws the peel item flat on the floor. Lang: the role's
+    announcement, letter and `role.desc` keys, the four items, the entity, the shop row and
+    `message.sparkdlc.fruit_vendor.slipped`.
+  - Open (owner calls, left as contributed): the fruit is not in the hidden-equipment list, so fruit in hand shows; a
+    peel is not removed when its support block goes; neither the peel nor the slip writes a replay line; no guidebook
+    page. The contributed `FruitPlatterService` (fruit onto Wathe platters) was never registered and is removed: a
+    platter hands out copies for ever, so one banana would have become an endless supply.
 - `role/witch/`: rules shared by Grand Witch and Accomplice.
   - Other-witch roles (owner 2026-11-13): `OtherWitchRoles` is the one list of roles the Grand Witch's instinct
     specially recognises, by role id: the Apprentice Witch, the Murderous Witch and the Witch Trial girls (魔裁,
