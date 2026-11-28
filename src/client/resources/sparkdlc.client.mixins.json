@@ -423,6 +423,7 @@
     "role.civilian.bear.SmokeCrosshairHintMixin",
     "role.civilian.bear.SmokeIrisFinalPassMixin",
     "role.civilian.bear.SmokeOutlineVetoMixin",
+    "role.civilian.bear.SmokeBodyCullMixin",
     "role.civilian.bear.RysTVisorHudMixin",
     "role.civilian.bear.RysTHeadFeatureMixin",
     "role.civilian.bear.RicochetDazeCameraMixin",

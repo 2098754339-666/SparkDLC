@@ -2,6 +2,7 @@ package dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.role.civilian.bear.smoke.SmokeCloudSnapshot;
 import dev.caecorthus.sparkdlc.role.civilian.bear.smoke.SmokeHole;
 import dev.caecorthus.sparkdlc.role.civilian.bear.smoke.SmokeTimeline;
@@ -111,8 +112,17 @@ public final class SmokeVolumes {
     private static long preparedTime = Long.MIN_VALUE;
     private static long preparedRevision = Long.MIN_VALUE;
     private static long preparedDensityRevision = Long.MIN_VALUE;
-    /** False while the shader-pack billboard fallback draws the smoke ({@link #showTunnels}). / 公告板兜底期间为 false。 */
+    /** False while the billboard fallback draws the smoke ({@link #showTunnels}). / 公告板兜底期间为 false。 */
     private static boolean tunnelsShown = true;
+    /**
+     * A density upload raised a GL error since the last {@link #releaseAll} (the device lacks {@code GL_TEXTURE_3D} or
+     * {@code GL_R8}, see {@link SmokeGlErrors}): the GPU volumes cannot be trusted, so every GPU pass reading them
+     * fails closed. The CPU densities ({@link #opticalDepth}, {@link #texelDensity}) are unaffected.
+     * 自上次 {@link #releaseAll} 以来有浓度上传产生过 GL 错误（设备不支持 {@code GL_TEXTURE_3D} 或 {@code GL_R8}，见
+     * {@link SmokeGlErrors}）：GPU 浓度体不可信，读取它们的 GPU 步骤一律失败即遮挡。CPU 浓度（{@link #opticalDepth}、
+     * {@link #texelDensity}）不受影响。
+     */
+    private static boolean uploadFailed;
 
     /**
      * Optical depth per block of density-1 smoke. The visible smoke and the outline occlusion both use it, so an
@@ -140,6 +150,32 @@ public final class SmokeVolumes {
         if (length <= 1.0E-6 || ACTIVE.isEmpty()) {
             return 0.0F;
         }
+        return (float) depthSum(x0, y0, z0, x1, y1, z1, length, Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * Whether the CPU optical depth between two world points reaches {@code threshold}; stops marching once it does.
+     * 两个世界坐标之间的 CPU 光学厚度是否达到 {@code threshold}；一旦达到即停止步进。
+     */
+    public static boolean opticalDepthAtLeast(double x0, double y0, double z0, double x1, double y1, double z1,
+                                              float threshold) {
+        double dx = x1 - x0;
+        double dy = y1 - y0;
+        double dz = z1 - z0;
+        double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (length <= 1.0E-6 || ACTIVE.isEmpty()) {
+            return threshold <= 0.0F;
+        }
+        return depthSum(x0, y0, z0, x1, y1, z1, length, threshold) >= threshold;
+    }
+
+    /** Optical depth of the segment, stopping early once it reaches {@code stopAt}. / 线段的光学厚度，达到 {@code stopAt} 即提前停止。 */
+    private static double depthSum(double x0, double y0, double z0, double x1, double y1, double z1, double length,
+                                   double stopAt) {
+        double dx = x1 - x0;
+        double dy = y1 - y0;
+        double dz = z1 - z0;
+        double stopSum = stopAt / EXTINCTION_PER_BLOCK;
         Tunnel[] near = tunnelsNear(x0, y0, z0, x1, y1, z1);
         double sum = 0.0;
         for (Volume volume : ACTIVE) {
@@ -163,9 +199,12 @@ public final class SmokeVolumes {
                     density *= tunnelFactor(near, x, y, z);
                 }
                 sum += density * CPU_STEP;
+                if (sum >= stopSum) {
+                    return sum * EXTINCTION_PER_BLOCK;
+                }
             }
         }
-        return (float) (sum * EXTINCTION_PER_BLOCK);
+        return sum * EXTINCTION_PER_BLOCK;
     }
 
     /**
@@ -201,10 +240,10 @@ public final class SmokeVolumes {
     }
 
     /**
-     * Whether bullet tunnels open the smoke. The shader-pack billboard fallback ({@code shaderpack.SmokeBillboards}, one
-     * puff per block) cannot show a tunnel, so while it runs tunnels are dropped here and the outline mask and
+     * Whether bullet tunnels open the smoke. The billboard fallback ({@code shaderpack.SmokeBillboards}, one puff per
+     * block, with or without a shader pack) cannot show a tunnel, so while it runs tunnels are dropped here and the outline mask and
      * {@link #opticalDepth} stay as closed as the smoke looks (fail closed); blast holes are unaffected.
-     * 子弹通道是否打开烟雾。光影包公告板兜底（{@code shaderpack.SmokeBillboards}，每格一个烟团）显示不了通道，因此其运行期间在此
+     * 子弹通道是否打开烟雾。公告板兜底（{@code shaderpack.SmokeBillboards}，每格一个烟团，有无光影包皆然）显示不了通道，因此其运行期间在此
      * 丢弃通道，使描边遮罩与 {@link #opticalDepth} 与烟看上去一样闭合（失败即遮挡）；爆炸空洞不受影响。
      */
     public static void showTunnels(boolean shown) {
@@ -253,10 +292,10 @@ public final class SmokeVolumes {
 
     /**
      * CPU density (0..1) of texel {@code (x, y, z)} of {@code volume} (border texels included; they are 0) from the last
-     * {@link #prepare}; 0 when the volume is gone or the texel is out of range. Used by the shader-pack billboard
-     * fallback, which places one puff per texel.
+     * {@link #prepare}; 0 when the volume is gone or the texel is out of range. Used by the billboard fallback
+     * (with or without a shader pack), which places one puff per texel group.
      * {@code volume} 第 {@code (x, y, z)} 个纹素的 CPU 浓度（0..1，含外圈纹素，其值为 0），取最近一次 {@link #prepare}；浓度体已不存在
-     * 或纹素越界时为 0。供光影包公告板兜底使用，每个纹素放一个烟团。
+     * 或纹素越界时为 0。供公告板兜底使用（有无光影包皆然），每个纹素组放一个烟团。
      */
     public static float texelDensity(Volume volume, int x, int y, int z) {
         Entry entry = ENTRIES.get(volume.cloudId());
@@ -418,6 +457,15 @@ public final class SmokeVolumes {
         preparedTime = Long.MIN_VALUE;
         preparedRevision = Long.MIN_VALUE;
         preparedDensityRevision = Long.MIN_VALUE;
+        uploadFailed = false;
+    }
+
+    /**
+     * True when a density upload raised a GL error since the last {@link #releaseAll}; GPU passes must then fail
+     * closed. / 自上次 {@link #releaseAll} 以来浓度上传产生过 GL 错误时为 true；此时 GPU 步骤必须失败即遮挡。
+     */
+    public static boolean uploadFailed() {
+        return uploadFailed;
     }
 
     private static boolean fill(Entry entry, long now, List<SmokeHole> holes) {
@@ -462,6 +510,7 @@ public final class SmokeVolumes {
         entry.upload.clear();
         entry.upload.put(entry.densities).flip();
 
+        SmokeGlErrors.drain();
         int previousUnit = GlStateManager._getActiveTexture();
         int previousAlignment = GlStateManager._getInteger(GL11.GL_UNPACK_ALIGNMENT);
         GlStateManager._activeTexture(GL13.GL_TEXTURE0);
@@ -498,6 +547,12 @@ public final class SmokeVolumes {
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, previousAlignment);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, previous3d);
         GlStateManager._activeTexture(previousUnit);
+        int error = SmokeGlErrors.take();
+        if (error != GL11.GL_NO_ERROR && !uploadFailed) {
+            uploadFailed = true;
+            SparkDLC.LOGGER.error("BEAR smoke density upload raised GL error 0x{}; the smoke falls back to billboards",
+                    Integer.toHexString(error));
+        }
     }
 
     private static Volume toVolume(Entry entry) {

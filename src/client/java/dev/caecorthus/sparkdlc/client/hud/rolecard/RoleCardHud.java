@@ -10,6 +10,7 @@ import dev.caecorthus.sparkdlc.client.config.SparkDlcClientSettings;
 import dev.caecorthus.sparkdlc.client.gui.card.InventoryCardPaint;
 import dev.caecorthus.sparkdlc.client.gui.card.InventoryInfoCard;
 import dev.caecorthus.sparkdlc.client.guidebook.ui.ExpressPaint;
+import dev.caecorthus.sparkdlc.client.render.MobileGlProfile;
 import dev.caecorthus.sparkdlc.client.text.HudFontOptions;
 import dev.caecorthus.sparkdlc.client.text.RoleDisplayTexts;
 import dev.caecorthus.sparkdlc.faction.api.FactionDefinition;
@@ -43,15 +44,17 @@ import org.jetbrains.annotations.Nullable;
  * rises, so a role reassigned in between is the one shown): a stub in the role colour with its gem, a caption, the
  * role name, the effective faction as a chip (the same faction the trait-adjusted welcome goal speaks for) and the
  * one-line description {@code role.desc.*}. A role without a description gets no card. Display only, own player only;
- * drawn on a confirmed SparkDLC server and switched off by the {@code role_card} setting.
+ * drawn on a confirmed SparkDLC server and switched off by the {@code role_card} setting. The name is 2x where it
+ * fits, and normal size on a phone or a GLES translation layer, which may draw no scaled text
+ * ({@link RoleCardRules#largeName}).
  * 开局身份卡：一张纸质车票，在 Wathe 欢迎词进行到目标行时从快捷栏上方升起，停留 10 秒后落下（{@link RoleCardRules}）。显示
  * 玩家自己已同步的职业（在卡片升起时读取，因此期间被重新分配的职业以新职业为准）：身份色票根与宝石、标题、职业名、作为徽记的
  * 有效阵营（与词条调整后的欢迎目标所指的阵营一致），以及一句话简介 {@code role.desc.*}。没有简介的职业不显示卡片。仅用于
- * 展示、仅本人可见；只在已确认的 SparkDLC 服务器上绘制，可由 {@code role_card} 设置关闭。
+ * 展示、仅本人可见；只在已确认的 SparkDLC 服务器上绘制，可由 {@code role_card} 设置关闭。职业名放得下时为 2 倍；在手机或
+ * GLES 转译层上用正常字号，因为那里可能画不出缩放文字（{@link RoleCardRules#largeName}）。
  */
 public final class RoleCardHud {
     private static final String CAPTION_KEY = "hud.sparkdlc.role_card.caption";
-    private static final int NAME_SCALE = 2;
     private static final int CHIP_HEIGHT = 11;
     private static final int CHIP_PAD = 4;
 
@@ -175,7 +178,7 @@ public final class RoleCardHud {
         }
         // The name has its own row under the caption and the chip, after the gem.
         // 名字独占标题与徽记下方的一行，位于宝石之后。
-        boolean large = renderer.getWidth(shown.name()) * NAME_SCALE <= textWidth - 14;
+        boolean large = RoleCardRules.largeName(renderer.getWidth(shown.name()), textWidth, MobileGlProfile.mobileGl());
         Layout laid = new Layout(shown, screenWidth, language, renderer, fontOptions, cardWidth, List.copyOf(lines),
                 large);
         layout = laid;
@@ -209,12 +212,13 @@ public final class RoleCardHud {
             drawChip(c, f, shown.faction(), shown.factionColor(), right, y + 5);
         }
         // The identity gem leads the name. / 身份宝石在名字前。
-        int nameLeft = left + 14;
+        int nameLeft = left + RoleCardRules.NAME_INSET;
         if (laid.nameFitsLarge()) {
             ExpressPaint.gem2x(c, left, y + 22, shown.roleColor());
             c.getMatrices().push();
             c.getMatrices().translate(nameLeft, y + 19, 0.0F);
-            c.getMatrices().scale(NAME_SCALE, NAME_SCALE, 1.0F); // exact 2x only / 仅允许精确 2 倍
+            // exact 2x only / 仅允许精确 2 倍
+            c.getMatrices().scale(RoleCardRules.NAME_SCALE, RoleCardRules.NAME_SCALE, 1.0F);
             c.drawText(f, shown.name(), 0, 0, INK, false);
             c.getMatrices().pop();
         } else {

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeClientState;
+import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeGlErrors;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeOcclusion;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeVolumes;
 import net.minecraft.client.MinecraftClient;
@@ -53,6 +54,11 @@ public final class SmokeOcclusionMarch {
 
     private static SmokeGlProgram program;
     private static boolean broken;
+    /**
+     * One march finished with no GL error ({@link SmokeGlErrors}); later ones skip the check.
+     * 已有一次步进无 GL 错误地完成（{@link SmokeGlErrors}）；之后不再检查。
+     */
+    private static boolean glVerified;
     /**
      * Two targets, so the main view and the scope lens (different sizes, same frame) never reallocate each other's.
      * 两个目标，使主画面与瞄具镜内（同一帧、尺寸不同）不会互相触发重新分配。
@@ -181,12 +187,21 @@ public final class SmokeOcclusionMarch {
         ready = false;
         marchedCoverage = null;
         failedRect = null;
-        if (broken) {
+        // A failed density upload fails this pass closed without breaking the pipeline: the next cloud uploads anew.
+        // 浓度上传失败时本次渲染失败即遮挡，但不判定管线损坏：下一团烟会重新上传。
+        if (broken || SmokeVolumes.uploadFailed()) {
             failedRect = coverage.pixelRect();
             return false;
         }
         try {
+            if (!glVerified) {
+                SmokeGlErrors.drain();
+            }
             march(coverage, regions, width, height);
+            if (!glVerified) {
+                SmokeGlErrors.check("outline occlusion march");
+                glVerified = true;
+            }
         } catch (RuntimeException exception) {
             broken = true;
             failedRect = coverage.pixelRect();

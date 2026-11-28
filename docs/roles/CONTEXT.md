@@ -3134,8 +3134,8 @@ Current build baseline:
     backblast) lives like a blast hole. Client: tunnels are never baked into the volumes (too thin for half-block
     cells, and no re-upload); `SmokeVolumes.tunnels()` hands the newest 16 live ones of the prepared tick to the visible
     march (applied at the unwarped sample point), the outline occlusion march (identical GLSL block, pinned by tests)
-    and the CPU `opticalDepth`, each culling them per pixel or per query. While the shader-pack billboard fallback runs
-    the client drops tunnels (`SmokeVolumes.showTunnels`), so outlines stay as closed as the puffs look. Whole-tick hole
+    and the CPU `opticalDepth`, each culling them per pixel or per query. While the billboard fallback runs (with or
+    without a shader pack) the client drops tunnels (`SmokeVolumes.showTunnels`), so outlines stay as closed as the puffs look. Whole-tick hole
     ages are taken in `long` (`SmokeTimeline` long overloads), exact at any world time. Each volume cycles through 3
     textures so a per-tick upload never writes a texture an in-flight frame still reads. `SmokeCloudService.tunnelReach`
     (read-only) is the distance along a ray after which no live cloud can be carved. A cap eviction keeps every cell
@@ -3155,6 +3155,26 @@ Current build baseline:
     1100, after the puppet widening. Presentation only: never ask it from a selector a shot, stab or packet is built
     from. SparkStrength's own HEAD-cancelled crosshairs (Serial Killer pistol, Morphling reagent, Professor serum) are
     not covered.
+  - Smoke a device cannot draw (2026-11-24: a phone player's GL translation layer over OpenGL ES drew no smoke and no
+    outline mask, without one exception, so they saw through smoke, instinct included). Detection, in order:
+    the Display-page setting `smokeRendering` (`SparkDlcClientConfig.SmokeRendering`: `auto` default, `volumetric`,
+    `simple`); `auto` resolves to simple smoke on Android (`ANDROID_ROOT` or `/system/build.prop`) or when
+    `GL_RENDERER` / `GL_VERSION` name a GLES layer or mobile GPU (`client.render.MobileGlProfile`), because
+    there the march can fail with no GL error at all (Sodium requests a no-error context; an R32F `GL_LINEAR` target is
+    silently incomplete without `OES_texture_float_linear`). Simple smoke skips the ray march, pack or not. Elsewhere
+    every GPU smoke pass is bracketed by `SmokeGlErrors.drain()` / `check(stage)` until its first clean pass, and a
+    density upload's GL error makes `SmokeVolumes.uploadFailed()` true until `releaseAll` (the ray march fails into its
+    backoff; the outline occlusion fails that pass closed without marking itself broken). The billboard fallback
+    (`shaderpack.SmokeBillboards`, vanilla `entity_translucent`) now also runs without a pack: `SmokeShaderPackWiring`
+    latches it at each main-view START while simple smoke is on, under a pack while
+    `SmokeShaderPackBridge.primaryHealthy()` is false, and without a pack until `SmokeRenderer.proven()` (a march and
+    composite finished with no exception and no GL error since the last reset or failure; the first smoke frame of a
+    session draws both). `SmokeEntityOcclusion` now runs with or without a pack: the per-tick `hasOutline` veto (all 5
+    points at `HIDDEN_OPTICAL_DEPTH`, 3 of 5 while the fallback runs), and, only while the fallback runs, `hidesBody`
+    (`SmokeBodyCullMixin` at `EntityRenderDispatcher#shouldRender` RETURN when vanilla said true, with the asking
+    render's camera): a living entity or corpse whose 5 points are all at optical depth 4 or more
+    (`SmokeVolumes.opticalDepthAtLeast`, early exit) is not drawn. Never beside the ray march, because the CPU depth
+    ignores the march's noise erosion. CPU only; never asked for a shot, stab, packet or the server's line of sight.
   - Thermal heat mask (WP5, for SparkStrength's Undercover thermal, S4/Q6): `SmokeHeatMask` (the entries of the dissolved `client.api.BearSmokeViewApi`; called by `UndercoverThermalSmoke`)
     `maskHeatTarget(color, depth, w, h)`, `drawHeatHaze(color, depth, w, h, heat)` (`DEFAULT_HEAT_HAZE` 1.0: owner Q6 "一坨亮白", smoke as hot as a body) and
     `heatSmokeRect(w, h)`, called right after SS draws its bodies (body depth makes it exact, world depth fails

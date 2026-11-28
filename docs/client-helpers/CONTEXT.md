@@ -30,7 +30,10 @@ with the guidebook's paper and ink (`ExpressPaint`, `ExpressPalette`), wrapped b
 (`InventoryInfoCard.wrapParagraph`). `client.mixin.hud.rolecard` observes `RoundTextRenderer.startWelcome`, so the
 card follows Wathe's timing and also introduces a role announced later the same way (a player who becomes a Wraith):
 it rises above the hotbar as the welcome's goal line appears (220 ticks in), stays 10 s and sinks back
-(`RoleCardRules`). It widens 248 / 288 / 328 px until the text fits five lines (seven at most). Drawn only on a
+(`RoleCardRules`). It widens 248 / 288 / 328 px until the text fits five lines (seven at most). The name is 2x
+(a scaled matrix) where it fits, and normal size on a phone or a GLES translation layer
+(`client.render.MobileGlProfile`, shared with the BEAR smoke's `auto`): on 2026-11-27 a phone drew every unscaled
+line of the card and left the 2x name blank, with no error. Drawn only on a
 confirmed SparkDLC server, in a running round past its fade, for a living player, outside Loose Ends and Discovery,
 with F1 off; the `roleCard` setting (General, "Role card") turns it off. It reads the synced role when it rises,
 predicts nothing and sends nothing.
