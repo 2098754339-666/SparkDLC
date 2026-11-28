@@ -64,11 +64,6 @@ public final class FruitVendorRules {
      * 滑倒施加的缓慢等级：255 使玩家完全无法转向。提前结束时只移除恰为此等级的缓慢。
      */
     public static final int SLIP_SLOWNESS_AMPLIFIER = 255;
-    /**
-     * A dropped peel slips nobody during its first second, so it is neither a point-and-click stun nor a self-trip.
-     * 刚放下的果皮在第一秒内不会滑倒任何人，因此既不是指哪滑哪的定身，也不会绊倒放置者自己。
-     */
-    public static final int PEEL_ARM_TICKS = 20;
 
     // ---- Economy ----
 
