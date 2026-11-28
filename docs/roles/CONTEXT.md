@@ -1929,10 +1929,11 @@ Current build baseline:
   - Banana peel: `BananaPeelItem.use` (its own raycast and the Hunter trap's floor search, no cooldown) drops a
     `BananaPeelEntity` (`sparkdlc:banana_peel`, registered last in `registerRoleEntities`, never saved, 0.6 x 0.06, no
     collision) on the block top under the crosshair, refused where a peel already lies. The entity is server logic
-    only: inert for its first 20 ticks (`PEEL_ARM_TICKS`), gone after five minutes, and otherwise each tick the first
-    player overlapping it who passes `BananaPeelService.canSlip` (playing and alive in the running game, survival or
-    adventure, not an active Wraith: the Hunter trap's gates plus the round gate) slips and uses the peel up. The
-    Fruit Vendor herself and her faction are not exempt.
+    only: gone after five minutes, and until then each tick the first player overlapping it who passes
+    `BananaPeelService.canSlip` (playing and alive in the running game, survival or adventure, not an active Wraith:
+    the Hunter trap's gates plus the round gate) slips and uses the peel up. There is no arming delay (owner
+    2026-11-28): a peel is live from the tick it lands, so one dropped under a player's feet, the Fruit Vendor's own
+    included, slips them at once. The Fruit Vendor herself and her faction are not exempt.
   - Slip (`BananaPeelService`, per-player map keyed by UUID, server tick clock): a random horizontal direction, a
     0.85 shove damped by 0.82 a tick (sent only while the player is on the ground, and no more once it has died
     down, so a fall is never held up), and Slowness 255 for a random 20 to 170 ticks in steps of 10, so the player

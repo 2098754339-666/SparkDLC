@@ -4845,7 +4845,7 @@
   "announcement.goals.sparkdlc.fruit_vendor": "Sell your fruit, and watch who steps on a peel.",
   "announcement.win.fruit_vendor": "The passengers survived.",
   "announcement.win.sparkdlc.fruit_vendor": "The passengers survived.",
-  "tip.letter.fruit_vendor.tooltip1": "Tasks pay you 50 coins and kills 100. Your shop sells a random fruit (75, one per minute), a banana (125) that leaves a peel when eaten, an orange (75, Speed II for 8 seconds) and an enlightenment berry (100, glowing for 12 seconds). Use a peel to drop it on the floor: a second later it is live, and the first player to step on it slips for 1 to 8.5 seconds.",
+  "tip.letter.fruit_vendor.tooltip1": "Tasks pay you 50 coins and kills 100. Your shop sells a random fruit (75, one per minute), a banana (125) that leaves a peel when eaten, an orange (75, Speed II for 8 seconds) and an enlightenment berry (100, glowing for 12 seconds). Use a peel to drop it on the floor: the first player to step on it, you included, slips for 1 to 8.5 seconds.",
   "role.desc.fruit_vendor": "Buy fruit from the shop: a random fruit for 75, a banana for 125 that leaves a slipping peel, an orange for 75 that grants eight seconds of speed, and an enlightenment berry for 100 that makes you glow for twelve seconds. Tasks pay 50, kills pay 100.",
   "item.sparkdlc.banana": "Banana",
   "item.sparkdlc.banana_peel": "Banana Peel",

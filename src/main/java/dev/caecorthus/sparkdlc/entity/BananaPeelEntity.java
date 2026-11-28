@@ -1,7 +1,6 @@
 package dev.caecorthus.sparkdlc.entity;
 
 import dev.caecorthus.sparkdlc.role.civilian.fruitvendor.BananaPeelService;
-import dev.caecorthus.sparkdlc.role.civilian.fruitvendor.FruitVendorRules;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.data.DataTracker;
@@ -40,13 +39,8 @@ public class BananaPeelEntity extends Entity {
             this.discard();
             return;
         }
-        // Arming delay, the Hunter trap's idea: a fresh peel catches nobody, the player who dropped it at their own feet
-        // included. The entity's age is the timer: it starts at zero on every spawn and the peel is never reloaded.
-        // 生效延迟，与猎人捕兽夹同一思路：刚放下的果皮不会滑倒任何人，包括把它放在自己脚下的人。直接用实体的 age 计时：
-        // 每次生成都从零开始，而果皮从不重新加载。
-        if (this.age < FruitVendorRules.PEEL_ARM_TICKS) {
-            return;
-        }
+        // No arming delay (owner 2026-11-28): a peel is live from the tick it lands, for the player who dropped it too.
+        // 没有生效延迟（所有者 2026-11-28）：果皮落地即生效，对放下它的人同样如此。
         if (!(this.getWorld() instanceof ServerWorld world)) {
             return;
         }
