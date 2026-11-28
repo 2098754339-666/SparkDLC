@@ -85,9 +85,9 @@ public final class BodyHealthGameTest implements FabricGameTest {
 
     /**
      * The switch is read the same way through the world and through the server scoreboard, {@code on} / {@code off}
-     * change it, and a save without the key reads as on. {@code set} checks the part and the part's own range before
+     * change it, and a save without the key reads as off. {@code set} checks the part and the part's own range before
      * it resolves the selector; with nobody online a valid {@code set} or {@code reset} stops at the empty selector.
-     * 开关经由世界读取与经由服务器计分板读取的结果一致，{@code on} / {@code off} 会修改它，没有该键的存档按开启读取。
+     * 开关经由世界读取与经由服务器计分板读取的结果一致，{@code on} / {@code off} 会修改它，没有该键的存档按关闭读取。
      * {@code set} 在解析选择器之前先校验部位以及该部位自身的范围；没有玩家在线时，合法的 {@code set} 或 {@code reset}
      * 会停在空选择器上。
      */
@@ -108,11 +108,15 @@ public final class BodyHealthGameTest implements FabricGameTest {
             check(saved.contains("Enabled") && !saved.getBoolean("Enabled"), "the switch is saved as Enabled: " + saved);
             check(failureOf(dispatcher, "sparkdlc:healthMode on", source) == null, "healthMode on runs");
             check(mode.isEnabled() && HealthModeComponent.isEnabled(world), "healthMode on turns the mode on");
+            NbtCompound savedOn = new NbtCompound();
+            mode.writeToNbt(savedOn, registries);
             check(failureOf(dispatcher, "sparkdlc:healthMode", source) == null, "healthMode reports its state");
             mode.readFromNbt(saved, registries);
             check(!mode.isEnabled(), "a saved off switch loads as off");
+            mode.readFromNbt(savedOn, registries);
+            check(mode.isEnabled(), "a saved on switch loads as on");
             mode.readFromNbt(new NbtCompound(), registries);
-            check(mode.isEnabled(), "a save without the key reads as on");
+            check(!mode.isEnabled(), "a save without the key reads as off");
         } finally {
             mode.setEnabled(before);
         }
