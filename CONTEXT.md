@@ -22,7 +22,7 @@ tests and the start-up / client audits in `src/gametest`. Packages under `dev.ca
 | Replay | `replay` (contract `replay.api`) | Round replay and its formatters. |
 | Networking | `net` (`SparkDlcPackets` + feature registrars), `net.version` (handshake), `net.policy` (`GeneratedPayloadPolicy`), `client.net` | One packet hub, one version handshake; the payload policy is generated from `config/payload-policy/actions.tsv` by `tools/payload_policy.py`. |
 | Commands | `command` (`SparkDlcCommands`, `SparkDlcPermissions`) | Every command is registered from `SparkDlcCommands`. |
-| Glue to other mods | `compat.noellesroles`, `client.compat.iris`, `mixin.wathe`, `mixin.minecraft`, `mixin.compat`, `voice` | Real compatibility code toward Wathe, NoellesRoles and optional mods. |
+| Glue to other mods | `compat.noellesroles`, `client.compat.iris`, `mixin.wathe`, `mixin.minecraft`, `mixin.compat`, `voice` | Real compatibility code toward Wathe, NoellesRoles and optional mods. Resources only for Dynamic Surroundings: `src/client/resources/assets/sparkdlc/dsconfigs/tags/item/effects/is_{sword,axe,tool}.json` add items of the mod, Wathe and NoellesRoles to its client tags `dsurround:effects/is_*`, which choose its equip and swing sounds (it reads `assets/<id of a loaded mod>/dsconfigs/tags/...` and merges every file; the file name must be the tag's). |
 | Old names | `legacy`, `client.legacy`, `mixin.legacy`, `client.mixin.legacy`; `tools/unify/legacy-ids.tsv` | The only place that knows the names of the five former mods (see below). |
 
 ## Contracts of the one mod
