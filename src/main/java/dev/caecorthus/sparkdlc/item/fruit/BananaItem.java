@@ -1,5 +1,6 @@
 package dev.caecorthus.sparkdlc.item.fruit;
 
+import dev.caecorthus.sparkdlc.SparkDlcItems;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -20,7 +21,7 @@ public class BananaItem extends Item {
     public ItemStack finishUsing(ItemStack stack, World world, LivingEntity user) {
         ItemStack result = super.finishUsing(stack, world, user);
         if (!world.isClient && user instanceof ServerPlayerEntity player) {
-            ItemStack peel = new ItemStack(FruitItems.bananaPeel());
+            ItemStack peel = new ItemStack(SparkDlcItems.bananaPeel());
             if (!player.getInventory().insertStack(peel)) {
                 player.dropItem(peel, false);
             }

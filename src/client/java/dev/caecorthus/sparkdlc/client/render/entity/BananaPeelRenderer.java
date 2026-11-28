@@ -1,7 +1,7 @@
 package dev.caecorthus.sparkdlc.client.render.entity;
 
+import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.entity.BananaPeelEntity;
-import dev.caecorthus.sparkdlc.item.fruit.FruitItems;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRenderer;
@@ -21,10 +21,13 @@ import net.minecraft.util.math.RotationAxis;
 public class BananaPeelRenderer extends EntityRenderer<BananaPeelEntity> {
 
     private final ItemRenderer itemRenderer;
+    /** One stack for every peel and every frame; it is only ever read. / 所有果皮、每一帧共用的同一个物品堆；只读不改。 */
+    private final ItemStack peelStack;
 
     public BananaPeelRenderer(EntityRendererFactory.Context context) {
         super(context);
         this.itemRenderer = context.getItemRenderer();
+        this.peelStack = new ItemStack(SparkDlcItems.bananaPeel());
     }
 
     @Override
@@ -35,7 +38,7 @@ public class BananaPeelRenderer extends EntityRenderer<BananaPeelEntity> {
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(peel.getYaw()));
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90.0F));
         matrices.scale(0.5F, 0.5F, 0.5F);
-        this.itemRenderer.renderItem(new ItemStack(FruitItems.bananaPeel()), ModelTransformationMode.FIXED, light,
+        this.itemRenderer.renderItem(this.peelStack, ModelTransformationMode.FIXED, light,
                 OverlayTexture.DEFAULT_UV, matrices, vertexConsumers, peel.getWorld(), peel.getId());
         matrices.pop();
         super.render(peel, yaw, tickDelta, matrices, vertexConsumers, light);

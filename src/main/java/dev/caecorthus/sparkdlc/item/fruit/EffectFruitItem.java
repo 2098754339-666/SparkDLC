@@ -9,9 +9,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 /**
- * Orange and Enlightenment Berry: ordinary food that also applies one effect, whether eaten from the hand or taken off
- * a platter — the effect lives here, so both routes get it.
- * 橙子与启明浆果：普通食物，额外附带一个效果；无论是手上吃还是从托盘取走，效果都在这里，两条路都会生效。
+ * Orange and Enlightenment Berry: ordinary food that also applies one effect to whoever finishes eating it.
+ * 橙子与启明浆果：普通食物，吃完时额外给食用者一个效果。
  */
 public class EffectFruitItem extends Item {
 

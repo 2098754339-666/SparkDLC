@@ -41,6 +41,9 @@ import dev.caecorthus.sparkdlc.item.ZephyrPerfumeItem;
 import dev.caecorthus.sparkdlc.item.ceremonialsword.CeremonialSwordItem;
 import dev.caecorthus.sparkdlc.item.defense.DefenseVialItem;
 import dev.caecorthus.sparkdlc.item.defense.DefenseVialRules;
+import dev.caecorthus.sparkdlc.item.fruit.BananaItem;
+import dev.caecorthus.sparkdlc.item.fruit.BananaPeelItem;
+import dev.caecorthus.sparkdlc.item.fruit.EffectFruitItem;
 import dev.caecorthus.sparkdlc.item.m1903a4.Ammo3006Item;
 import dev.caecorthus.sparkdlc.item.m1903a4.M1903A4Item;
 import dev.caecorthus.sparkdlc.item.m16a4.M16A4Item;
@@ -144,6 +147,7 @@ import dev.doctor4t.wathe.api.event.AllowPlayerPunching;
 import dev.doctor4t.wathe.item.CocktailItem;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.component.ComponentType;
+import net.minecraft.component.type.FoodComponent;
 import net.minecraft.component.type.FoodComponents;
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ArmorMaterial;
@@ -905,6 +909,15 @@ public final class SparkDlcItems {
     public static final Identifier SUNSET_WHISKEY_ID = SparkDLC.id("sunset_whiskey");
     public static final Identifier POLAR_MINT_ID = SparkDLC.id("polar_mint");
     public static final Identifier BLACKBERRY_DREAM_ID = SparkDLC.id("blackberry_dream");
+    /**
+     * The Fruit Vendor's fruit and the peel her banana leaves (owner 2026-11-28, PR #16), appended last so every
+     * earlier raw id keeps its place.
+     * 水果贩的水果与香蕉留下的果皮（所有者 2026-11-28，PR #16），追加在最后以保持既有 id。
+     */
+    public static final Identifier BANANA_ID = SparkDLC.id("banana");
+    public static final Identifier BANANA_PEEL_ID = SparkDLC.id("banana_peel");
+    public static final Identifier ORANGE_ID = SparkDLC.id("orange");
+    public static final Identifier ENLIGHTENMENT_BERRY_ID = SparkDLC.id("enlightenment_berry");
     private static Item ceremonialSword;
     private static Item crossSword;
     private static Item firePoker;
@@ -983,6 +996,10 @@ public final class SparkDlcItems {
     private static Item m1903a4;
     private static Item ammo3006;
     private static Item m16a4;
+    private static Item banana;
+    private static Item bananaPeel;
+    private static Item orange;
+    private static Item enlightenmentBerry;
 
     private static boolean roleItemsRegistered;
 
@@ -1461,6 +1478,40 @@ public final class SparkDlcItems {
         registerHouseDrink(SUNSET_WHISKEY_ID);
         registerHouseDrink(POLAR_MINT_ID);
         registerHouseDrink(BLACKBERRY_DREAM_ID);
+        // The Fruit Vendor's shop fruit (owner 2026-11-28, PR #16), appended after every existing item and block so
+        // earlier raw ids keep their order. They are real food (always edible, like every food in a round), so
+        // Wathe's eatFood hook treats them like platter food: eating one completes the eat task. Hunger and
+        // saturation sit between a carrot (3 / 0.6) and a golden carrot (6 / 1.2). The banana hands back a peel, the
+        // orange and the berry add their effect (EffectFruitItem); the peel is no food and no block: using it drops a
+        // BananaPeelEntity.
+        // 水果贩的商店水果（所有者 2026-11-28，PR #16），追加在所有既有物品与方块之后，保持既有 id 顺序不变。它们是真正的
+        // 食物（与局内所有食物一样随时可吃），因此 Wathe 的 eatFood 钩子把它们当作餐盘食物：吃下即完成进食任务。饥饿值与
+        // 饱和度介于胡萝卜（3 / 0.6）与金胡萝卜（6 / 1.2）之间。香蕉吃完返还果皮，橙子与启明浆果附带各自的效果
+        // （EffectFruitItem）；果皮既不是食物也不是方块：使用它会放下一个 BananaPeelEntity。
+        banana = Registry.register(
+                Registries.ITEM,
+                BANANA_ID,
+                new BananaItem(new Item.Settings().food(new FoodComponent.Builder()
+                        .nutrition(4).saturationModifier(0.4F).alwaysEdible().build()))
+        );
+        bananaPeel = Registry.register(
+                Registries.ITEM,
+                BANANA_PEEL_ID,
+                new BananaPeelItem(new Item.Settings())
+        );
+        orange = Registry.register(
+                Registries.ITEM,
+                ORANGE_ID,
+                new EffectFruitItem(new Item.Settings().food(new FoodComponent.Builder()
+                        .nutrition(3).saturationModifier(0.3F).alwaysEdible().build()), EffectFruitItem.Kind.ORANGE)
+        );
+        enlightenmentBerry = Registry.register(
+                Registries.ITEM,
+                ENLIGHTENMENT_BERRY_ID,
+                new EffectFruitItem(new Item.Settings().food(new FoodComponent.Builder()
+                        .nutrition(2).saturationModifier(0.2F).alwaysEdible().build()),
+                        EffectFruitItem.Kind.ENLIGHTENMENT_BERRY)
+        );
         registerMeleeSuppression();
         VendettaKnifeLoadoutService.register();
         roleItemsRegistered = true;
@@ -2069,5 +2120,33 @@ public final class SparkDlcItems {
             throw new IllegalStateException("SparkDLC role items are not registered yet");
         }
         return m16a4;
+    }
+
+    public static Item banana() {
+        if (banana == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return banana;
+    }
+
+    public static Item bananaPeel() {
+        if (bananaPeel == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return bananaPeel;
+    }
+
+    public static Item orange() {
+        if (orange == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return orange;
+    }
+
+    public static Item enlightenmentBerry() {
+        if (enlightenmentBerry == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return enlightenmentBerry;
     }
 }

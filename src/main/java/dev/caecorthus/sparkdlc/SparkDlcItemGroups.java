@@ -202,6 +202,11 @@ public final class SparkDlcItemGroups {
                 SparkDlcItems.sherryNote(),
                 // 规划大师's task slip (civilian) / 规划大师的任务单（平民）
                 SparkDlcItems.plannerTaskSlip(),
+                // The Fruit Vendor's fruit and banana peel (civilian) / 水果贩的水果与香蕉皮（平民）
+                SparkDlcItems.banana(),
+                SparkDlcItems.bananaPeel(),
+                SparkDlcItems.orange(),
+                SparkDlcItems.enlightenmentBerry(),
                 // Defense Vial (any holder, PR #240) / 防御药剂（任何持有者，PR #240）
                 SparkDlcItems.defenseVial(),
                 // Savior (civilian police) / 救世主（平民警察）

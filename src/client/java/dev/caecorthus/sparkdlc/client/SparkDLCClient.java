@@ -42,6 +42,7 @@ import dev.caecorthus.sparkdlc.client.record.MatchRecordClient;
 import dev.caecorthus.sparkdlc.client.render.ClientFrame;
 import dev.caecorthus.sparkdlc.client.render.LocalViewerSnapshot;
 import dev.caecorthus.sparkdlc.client.render.WraithClientState;
+import dev.caecorthus.sparkdlc.client.render.entity.BananaPeelRenderer;
 import dev.caecorthus.sparkdlc.client.render.entity.HunterTrapEntityRenderer;
 import dev.caecorthus.sparkdlc.client.render.entity.NinjaGrapplingHookEntityRenderer;
 import dev.caecorthus.sparkdlc.client.replay.ReplayClient;
@@ -1077,8 +1078,9 @@ public final class SparkDLCClient implements ClientModInitializer {
         NinjaGrapplingHookEntityRenderer.registerHeadModel();
         EntityRendererRegistry.register(SparkDlcEntities.ninjaGrapplingHook(), NinjaGrapplingHookEntityRenderer::new);
         EntityRendererRegistry.register(HunterEntities.hunterTrap(), HunterTrapEntityRenderer::new);
-        EntityRendererRegistry.register(SparkDlcEntities.bananaPeel(),
-                dev.caecorthus.sparkdlc.client.render.entity.BananaPeelRenderer::new);
+        // The Fruit Vendor's banana peel is drawn as its item lying flat on the floor.
+        // 水果贩的香蕉皮按物品平放在地上绘制。
+        EntityRendererRegistry.register(SparkDlcEntities.bananaPeel(), BananaPeelRenderer::new);
         // The thrown Shock Device renders its synced item stack like vanilla thrown items.
         // 投出的电击装置与原版投掷物一样渲染其同步的物品。
         EntityRendererRegistry.register(ControlExpertEntities.shockDevice(), FlyingItemEntityRenderer::new);

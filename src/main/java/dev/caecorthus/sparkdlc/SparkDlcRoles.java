@@ -67,6 +67,7 @@ public final class SparkDlcRoles {
     public static final Identifier CRIMINAL_REASONER_ID = SparkDlcRoleRegistry.CRIMINAL_REASONER_ID;
     public static final Identifier PLANNER_MASTER_ID = SparkDlcRoleRegistry.PLANNER_MASTER_ID;
     public static final Identifier SPHINX_HAO_ID = SparkDlcRoleRegistry.SPHINX_HAO_ID;
+    public static final Identifier FRUIT_VENDOR_ID = SparkDlcRoleRegistry.FRUIT_VENDOR_ID;
 
     private SparkDlcRoles() {
     }
@@ -319,6 +320,10 @@ public final class SparkDlcRoles {
 
     public static Role sphinxHao() {
         return SparkDlcRoleRegistry.sphinxHao();
+    }
+
+    public static Role fruitVendor() {
+        return SparkDlcRoleRegistry.fruitVendor();
     }
 
     public static List<Role> assassinGuessRoles() {

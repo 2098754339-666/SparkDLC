@@ -2,6 +2,7 @@ package dev.caecorthus.sparkdlc.event;
 
 import dev.caecorthus.sparkdlc.role.civilian.accountant.AccountantFeatureService;
 import dev.caecorthus.sparkdlc.role.civilian.athlete.AthleteFeatureService;
+import dev.caecorthus.sparkdlc.role.civilian.fruitvendor.FruitVendorFeatureService;
 import dev.caecorthus.sparkdlc.role.killer.witchmaiden.wither.MiniWitherFeatureService;
 import dev.caecorthus.sparkdlc.role.civilian.usec.UsecFeatureService;
 import dev.caecorthus.sparkdlc.role.witch.potiongunner.PotionGunnerFeatureService;
@@ -153,8 +154,6 @@ public final class RoleEvents {
         registered = true;
 
         JudgeRuntime.register();
-        dev.caecorthus.sparkdlc.role.civilian.fruitvendor.FruitVendorService.register();
-        dev.caecorthus.sparkdlc.role.civilian.fruitvendor.BananaPeelService.register();
         CeremonialSwordCombatService.register();
         CeremonialSwordDashService.register();
         GrandWitchFeatureService.register();
@@ -500,6 +499,11 @@ public final class RoleEvents {
         // last. / 狙击手（嘉豪阵营）：各服务端服务（开局物品、金钱与商店、M1903A4 音效与回放文本、开枪惩罚豁免）的顺序由其
         // 注册中心固定；注册在狮身豪之后、USEC 之前，USEC 保持最后。
         SniperFeatureService.register();
+        // The Fruit Vendor (PR #16): her hub fixes the order of her services (shop and coins, then the banana peel);
+        // registered after the Sniper and before USEC, which stays last, so every existing listener keeps its order.
+        // 水果贩（PR #16）：各服务（商店与金币，然后是香蕉皮）的顺序由其注册中心固定；注册在狙击手之后、USEC 之前，USEC
+        // 保持最后，所有既有监听器的顺序不变。
+        FruitVendorFeatureService.register();
         // USEC (police variant): appended last so every existing listener keeps its order; the hub fixes the order of
         // the USEC services. / USEC（警察变体）：追加在最后，使所有既有监听器保持顺序；USEC 各服务的顺序由注册中心固定。
         UsecFeatureService.register();

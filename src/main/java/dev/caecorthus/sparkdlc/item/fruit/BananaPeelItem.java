@@ -22,7 +22,7 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 
 /**
- * Drops a peel onto the ground as an entity. Uses {@code use} (not {@code useOnBlock}) with our own raycast, the way
+ * Drops a peel onto the ground as an entity. Uses {@code use} (not {@code useOnBlock}) with its own raycast, the way
  * the hunter's trap does: in a round you often look straight down at the floor, and a missing block hit would make
  * {@code useOnBlock} never fire. 把果皮作为实体放到地上。用 {@code use}（不是 {@code useOnBlock}）自己做射线，和猎人
  * 捕兽夹同一做法：局内常常低头看地板，方块命中失败会导致 useOnBlock 根本不触发。
@@ -46,6 +46,13 @@ public class BananaPeelItem extends Item {
         if (placement == null) {
             return TypedActionResult.pass(stack);
         }
+        // One peel per spot: peels snap to the block centre, so without this any number of them could be stacked into
+        // one place. Checked on both sides (the client tracks peels too), so a refused drop does not swing the hand.
+        // 每个位置只放一张果皮：果皮会吸附到方块中心，不加限制就能在同一处叠放任意多张。两端都检查（客户端同样跟踪果皮），
+        // 因此被拒绝的放置不会挥手。
+        if (isOccupied(world, placement.spawn())) {
+            return TypedActionResult.pass(stack);
+        }
         if (world.isClient) {
             return TypedActionResult.success(stack, true);
         }
@@ -60,11 +67,22 @@ public class BananaPeelItem extends Item {
         serverWorld.spawnEntity(peel);
         serverWorld.playSound(null, placement.support(), SoundEvents.BLOCK_GRASS_PLACE, SoundCategory.PLAYERS,
                 0.8F, 1.2F);
-        stack.decrement(1);
+        stack.decrementUnlessCreative(1, user);
         return TypedActionResult.success(stack, false);
     }
 
-    /** Same shape as HunterTrapItem#findPlacement: scan down for the nearest solid top under the cursor. / 与猎人捕兽夹相同的找面逻辑。 */
+    /** Whether a peel already lies where this one would go. / 这张果皮要放的位置是否已有果皮。 */
+    private static boolean isOccupied(World world, Vec3d spawn) {
+        Box box = SparkDlcEntities.bananaPeel().getDimensions().getBoxAt(spawn.x, spawn.y, spawn.z);
+        return !world.getEntitiesByClass(BananaPeelEntity.class, box, peel -> !peel.isRemoved()).isEmpty();
+    }
+
+    /**
+     * Same search as HunterTrapItem#findPlacement: scan down for the nearest solid top under the cursor that has room
+     * for the entity. The one difference is the spawn height, a hair above the surface instead of on it.
+     * 与 HunterTrapItem#findPlacement 相同的找面逻辑：向下扫描光标下方最近且容得下实体的实心顶面。唯一的差别是生成高度：
+     * 略高于表面，而不是贴在表面上。
+     */
     private static Placement findPlacement(World world, Vec3d hitPos) {
         int minBlockY = MathHelper.floor(hitPos.y - MAX_SURFACE_SEARCH_DEPTH);
         int maxBlockY = MathHelper.floor(hitPos.y);
