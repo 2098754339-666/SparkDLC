@@ -67,11 +67,13 @@ public final class ReplayClient {
         ClientPlayNetworking.registerGlobalReceiver(ReplaySnapshotPayload.ID,
                 (payload, context) -> onSnapshot(context.client(), payload.snapshot()));
 
+        // Listed under Wathe's own key category (" SPARK 谋杀之谜"), beside the other match keys, not a category of its own.
+        // 放在 Wathe 自己的按键分类（" SPARK 谋杀之谜"）里，与其他对局按键在一起，不另立分类。
         openReplayKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.sparkdlc.open_replay",
                 InputUtil.Type.KEYSYM,
                 InputUtil.UNKNOWN_KEY.getCode(),
-                "key.categories.sparkdlc"
+                "category.wathe.keybinds"
         ));
 
         ClientTickEvents.START_CLIENT_TICK.register(ReplayClient::onStartTick);
