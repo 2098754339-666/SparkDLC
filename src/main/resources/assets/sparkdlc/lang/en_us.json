@@ -50,7 +50,6 @@
   "screen.sparkdlc.replay.close": "Close",
   "gui.sparkdlc.replay.open": "View replay",
   "key.sparkdlc.open_replay": "Open last match replay",
-  "key.categories.sparkdlc": "Spark",
   "replay.sparkdlc.summary.title": "Match replay is ready",
   "replay.sparkdlc.summary.stats": "%s players · %s died · %s role changes · %s long",
   "replay.sparkdlc.summary.open": "[Open replay]",
