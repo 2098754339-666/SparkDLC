@@ -41,29 +41,33 @@ public final class GuidebookNavigation {
                 "orthopedist", "saint", "pig_god", "apprentice_witch", "perfumer", "tarot_reader",
                 "prophet", "wind_spirit", "guardian_angel", "vendetta", "emma", "judge", "control_expert",
                 "seeker", "usec", "black_raven", "fisher", "blind", "ragpicker", "bear", "hanna", "sherry",
-                "planner_master");
+                "planner_master", "knight", "savior", "athlete", "discoverer", "accountant", "medium", "noa",
+                "recruit");
         assign(ROLE_GROUPS, "roles.killer", "wathe", "killer", "secret_killer");
         assign(ROLE_GROUPS, "roles.killer", "noellesroles",
                 "phantom", "swapper", "the_insane_damned_paranoid_killer", "morphling", "assassin",
                 "scavenger", "bomber", "serial_killer", "silencer", "party_animal", "poisoner", "bandit");
         assign(ROLE_GROUPS, "roles.killer", "sparkdlc",
                 "hunter", "ninja", "kidnapper", "witch_maiden", "saboteur", "bell_ringer", "time_stealer",
-                "magician", "nikaido_hiro");
+                "magician", "nikaido_hiro", "dominator", "natsume_anan", "specter");
         assign(ROLE_GROUPS, "roles.witch", "sparkdlc", "grand_witch", "bewitched", "accomplice",
                 "abyss_listener", "riftwalker", "potion_gunner", "curser");
         assign(ROLE_GROUPS, "roles.neutral", "wathe", "loose_end");
-        assign(ROLE_GROUPS, "roles.neutral", "sparkdlc", "murderous_witch", "fiend", "koko");
+        assign(ROLE_GROUPS, "roles.neutral", "sparkdlc", "murderous_witch", "fiend", "koko", "charon",
+                "lost_soul", "criminal_reasoner", "schrodingers_cat", "stowaway");
         assign(ROLE_GROUPS, "roles.neutral", "noellesroles",
                 "taotie", "pathogen", "vulture", "jester", "shadow_jester");
         // Team Jiahao is its own Wathe faction since 2026-11-04; the Corrupt Cop is on it in every round, with the
         // Insider or (since 2026-11-17) the Sphinx Hao as the optional second seat.
         // 嘉豪阵营自 2026-11-04 起是独立的 Wathe 阵营；黑警每局都属于它，第二个名额是内应或（自 2026-11-17 起）狮身豪。
         assign(ROLE_GROUPS, "roles.jiahao", "noellesroles", "corrupt_cop");
-        assign(ROLE_GROUPS, "roles.jiahao", "sparkdlc", "insider", "sphinx_hao");
+        assign(ROLE_GROUPS, "roles.jiahao", "sparkdlc", "insider", "sphinx_hao", "sniper");
         assign(TRAIT_GROUPS, "traits.global", "sparkdlc", "cautious", "task_master", "fast_hands",
-                "childish", "pig", "steady", "excellent_physique", "spirit_sleuth", "snowball", "well_supplied");
+                "childish", "pig", "steady", "excellent_physique", "spirit_sleuth", "snowball", "well_supplied",
+                "economy", "preparefull", "sensitive", "stands_firm");
         assign(TRAIT_GROUPS, "traits.civilian", "sparkdlc", "last_stand", "impostor", "extroverted",
-                "introverted", "money_tree", "focus", "depression");
+                "introverted", "money_tree", "focus", "depression", "anxiety", "dopamine", "minimalism",
+                "self_esteem", "jester");
         assign(TRAIT_GROUPS, "traits.police", "sparkdlc", "marksman", "fast_reload", "heavy_artillery",
                 "niko", "well_trained", "going_dark");
         assign(TRAIT_GROUPS, "traits.killer", "sparkdlc", "conscience", "bloodthirsty", "the_showman",

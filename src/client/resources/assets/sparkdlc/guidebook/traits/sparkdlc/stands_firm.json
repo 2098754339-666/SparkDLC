@@ -1,0 +1,53 @@
+{
+  "entries": [
+    {
+      "id": "sparkdlc:stands_firm",
+      "tab": "TRAIT",
+      "sourceModId": "sparkdlc",
+      "nameKey": "trait.sparkdlc.stands_firm.name",
+      "summaryKey": "trait.sparkdlc.stands_firm.description",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "自己人伤不到你。隐藏词条，开局时连你自己都看不到，也不占词条名额。通用词条，任何阵营都可能抽到；每局最多一个。"
+            },
+            {
+              "type": "section",
+              "text": "效果",
+              "tone": "info"
+            },
+            {
+              "type": "bullet",
+              "text": "和你同阵营的玩家无法杀死你：同阵营的人开枪、用刀等方式杀你时，这次击杀直接作废。"
+            },
+            {
+              "type": "bullet",
+              "text": "阵营按实际阵营算：有【内鬼】的好人算杀手阵营，有【善良】的杀手算好人阵营。中立身份之间也算同阵营。"
+            },
+            {
+              "type": "section",
+              "text": "需要注意",
+              "tone": "danger"
+            },
+            {
+              "type": "bullet",
+              "text": "只挡同阵营玩家的击杀。没有凶手的死亡（例如巫毒、掉出列车、精神崩溃）照常生效；敲钟人的丧钟、窃时者的时光耗尽、被派对狂的派对客吃掉这类终结判定也拦不住。"
+            },
+            {
+              "type": "bullet",
+              "text": "其他阵营的人杀你时，它完全不起作用。"
+            }
+          ]
+        }
+      ],
+      "ownerRoleIds": [],
+      "requiredModIds": [
+        "sparkdlc"
+      ],
+      "color": "#E0D8B0",
+      "order": 799
+    }
+  ]
+}

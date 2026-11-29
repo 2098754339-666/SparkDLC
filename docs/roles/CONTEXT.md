@@ -2394,8 +2394,8 @@ Current build baseline:
     shop and the `gui.sparkdlc.skills` panel) through `closeHandledScreen`, so the server returns a cursor stack to the
     inventory, and `client/mixin/role/civilian/knight/KnightDuelInventoryLockMixin` cancels every `MinecraftClient.setScreen` of those
     screens while the synced duel state marks the local player as a duelist, so E is unavailable until the duel ends.
-    The lock is client presentation, not a server check, and needs no unlock packet. SparkAssist has no guidebook page
-    yet.
+    The lock is client presentation, not a server check, and needs no unlock packet. Guide page:
+    `guidebook/roles/sparkdlc/knight.json` (no plate yet).
 - `role/civilian/savior/`: the Savior (`sparkdlc:savior`, 救世主, color `0x55FFFF`), contributed in PR #200 by
   ray7245 and fixed in review (2026-11-09); every number lives in `SaviorRules`.
   - Registration: a SparkFactionAPI civilian role (Wathe-native civilian, REAL mood, 10 s `maxSprintTime`, no
@@ -2490,7 +2490,7 @@ Current build baseline:
     `wathe:bat_hit` still ignore them (SparkTraits PR #76 makes Heavy Artillery count
     `sparkdlc:savior_pistol_kill`); Niko's burst never
     fires the pistol; a punished Savior keeps the other weapon and G; the domain strips every
-    blindness source; SparkAssist has no Savior page.
+    blindness source. Guide page: `guidebook/roles/sparkdlc/savior.json` (no plate yet).
 - `role/civilian/recruit/`: the Recruit (`sparkdlc:recruit`, 新兵, color `0x5B862D`), contributed in PR #176; the
   PR description is the spec, every number lives in `RecruitRules`.
   - Registration: a SparkFactionAPI civilian role (Wathe-native civilian, REAL mood, 10 s `maxSprintTime`, no
@@ -2520,7 +2520,7 @@ Current build baseline:
     `wathe:guns` pickup at HEAD; guns from a shop or a command are not pickups.
   - Open (owner calls, unchanged by review): the push-off penalty applies with or without the knife (Knight
     precedent); a Last Stand victim who revives still costs sanity or the Recruit's life; the Black Raven disguise
-    pool and SparkAssist have no Recruit entry yet.
+    pool has no Recruit entry yet. Guide page: `guidebook/roles/sparkdlc/recruit.json` (no plate yet).
 - `role/civilian/athlete/`: the Athlete (`sparkdlc:athlete`, 运动员, color `0x6FD08C`), contributed in PR #191 and
   reworked in review (owner answers 2026-11-03); every gameplay number lives in `AthleteRules`.
   - Registration: a SparkFactionAPI civilian role (Wathe-native civilian, REAL mood, `maxSprintTime(-1)` = unlimited
@@ -2553,7 +2553,7 @@ Current build baseline:
   - Client (`client/role/civilian/athlete/`): `SparkDLCClient`'s G-key dispatch sends the request through `AthleteDashClient`
     (no N-key handler, no client cooldown); `AthleteDashHud` (from `AthleteClient`'s confirmed-server HUD callback)
     draws the owner-only bottom-right ready/cooldown line from the synced component, with the Fiend Dash line's gates
-    and layout. SparkAssist has no guidebook page yet.
+    and layout. Guide page: `guidebook/roles/sparkdlc/athlete.json` (no plate yet).
 - `role/civilian/discoverer/`: the Discoverer (`sparkdlc:discoverer`, 探索者, color `0xAF9042`), contributed in
   PR #189 and fixed in review (owner decisions 2026-11-03); every number lives in `DiscovererRules`.
   - Registration: a SparkFactionAPI civilian role (Wathe-native civilian, REAL mood, plain 10 s `maxSprintTime`, no
@@ -2599,7 +2599,7 @@ Current build baseline:
   - Deny lists: `discoverer_night_vision` is classified like `use_athlete_dash` in
     `config/payload-policy/actions.tsv` (safe time, Control Expert stun, Seeker and Riftwalker sessions, Fear, Knight
     duel, Taotie daze).
-  - Open: no SparkAssist guidebook page and no Black Raven disguise entry yet.
+  - Open: no Black Raven disguise entry yet. Guide page: `guidebook/roles/sparkdlc/discoverer.json` (no plate yet).
 - `block/` + `SparkDlcBlocks` (PR #239, reworked in review): the two map-maker beds, the only SparkWitch
   blocks. `SparkBedBlock` extends Wathe's `TrimmedBedBlock` with Wathe's bed settings, and `SparkDlcBlocks` adds both
   beds to Wathe's own `wathe:trimmed_bed` block entity type (Fabric `addSupportedBlock`), so they create Wathe's
@@ -2758,7 +2758,7 @@ Current build baseline:
     draw, in `watheClientMixinContracts`) swaps Wathe's mood icon for `sparkdlc:hud/noa_mood_*` while the displayed
     sanity is >= 0.
   - Open (owner calls): buying "spend 25%" near -75% can end in a breakdown; a Bell Echo task drains her nothing (it
-    is a Wathe task) while its failure penalty lands; SparkAssist has no Noa page yet.
+    is a Wathe task) while its failure penalty lands. Guide page: `guidebook/roles/sparkdlc/noa.json` (no plate yet).
 - `role/civilian/junker/`: the Ragpicker (`sparkdlc:ragpicker`, 拾荒者, color `0x91876E`; classes keep the Junker
   name of the NoellesRoles Parox original), contributed in PR #184 and fixed under owner decisions of 2026-11-04;
   every number lives in `JunkerRules`.
@@ -2819,7 +2819,8 @@ Current build baseline:
     `AccountantPassbookService.handleWithdrawRequest` re-checks every gate on the server thread. A held-item action,
     not a role skill: classified like the potion launcher fire, on the Control Expert stun (so also the Raven Form
     body), Seeker-session and Rift-occupant lists, and off the Grand Witch Fear and Knight duel lists.
-  - Open: no SparkAssist guidebook page; SparkStrength's Taotie daze list and SparkFactionAPI's opening safe-time list
+  - Guide page: `guidebook/roles/sparkdlc/accountant.json` (no plate yet).
+  - Open: SparkStrength's Taotie daze list and SparkFactionAPI's opening safe-time list
     have no `accountant_withdraw` entry yet.
 - `role/civilian/bear/`: BEAR (`sparkdlc:bear`, olive `0x6E7F3F`; owner spec 2026-11-05 with coordinator defaults
   D1-D12). WP0 froze the contracts below; work packages add to them, never change them. Every number lives in

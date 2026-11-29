@@ -1,0 +1,51 @@
+{
+  "entries": [
+    {
+      "id": "sparkdlc:anxiety",
+      "tab": "TRAIT",
+      "sourceModId": "sparkdlc",
+      "nameKey": "trait.sparkdlc.anxiety.name",
+      "summaryKey": "trait.sparkdlc.anxiety.description",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "任务来得更勤，做完还能稳住情绪。好人词条，只会出现在有真实理智的好人身上（预备魔女除外），不会和【多巴胺】或【内鬼】同时出现。"
+            },
+            {
+              "type": "section",
+              "text": "效果",
+              "tone": "info"
+            },
+            {
+              "type": "bullet",
+              "text": "下一个任务的倒计时走得更快，是平时的 1.8 倍，也就是任务出现的频率提高 80%。"
+            },
+            {
+              "type": "bullet",
+              "text": "每完成一个任务，额外恢复 25% 理智（普通任务本身回复 50%）。这份恢复按你自己的理智上限计算：有【沉稳】时上限是 125%，恢复的就是它的四分之一。"
+            },
+            {
+              "type": "section",
+              "text": "建议",
+              "tone": "good"
+            },
+            {
+              "type": "bullet",
+              "text": "任务多了，理智也更容易维持；但到处跑着做任务也更容易落单，留意身边的人。"
+            }
+          ]
+        }
+      ],
+      "ownerRoleIds": [
+        "wathe:civilian"
+      ],
+      "requiredModIds": [
+        "sparkdlc"
+      ],
+      "color": "#B07BE8",
+      "order": 861
+    }
+  ]
+}

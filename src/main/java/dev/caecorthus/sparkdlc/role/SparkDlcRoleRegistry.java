@@ -1160,12 +1160,12 @@ public final class SparkDlcRoleRegistry {
         // the Insider, InsiderRegistrationContractTest), so only the Insider's own index shifts. An ordinary task
         // civilian (REAL mood, passenger stamina, no round clock, no appearance condition) drawn by Wathe's civilian
         // pass; never a police variant, never a Witch-skill role (kept out of isRegisteredSkillRole). Its skills
-        // (通灵 on the shared ability key, 招魂 on Role Skill 2) and task coins live in roles/civilian/medium; the
+        // (通灵 on the shared ability key, 幽灵的加护 on Role Skill 2, 招魂 from the inventory screen) and task coins live in roles/civilian/medium; the
         // letter/title text still falls back to the Wathe civilian wording.
         // 通灵师（2026-11-10）：注册在幽魂之后、卡戎与内应之前（内应之后不得再注册，InsiderRegistrationContractTest），
         // 因此只有内应自身的下标改变。普通任务平民（真实情绪、乘客体力、不可见回合时间、无出现条件），由 Wathe 平民
         // 分配抽取；不是警察变体，不是魔女技能职业（不加入 isRegisteredSkillRole）。技能（共享技能键上的通灵、
-        // 职业技能 2 上的招魂）与任务金币位于 roles/civilian/medium；信件/标题文本仍沿用 Wathe 平民措辞。
+        // 职业技能 2 上的幽灵的加护、背包界面里的招魂）与任务金币位于 roles/civilian/medium；信件/标题文本仍沿用 Wathe 平民措辞。
         medium = SparkFactionApi.registerRole(FactionRoleDefinition.builder(MEDIUM_ID, FactionIds.CIVILIAN)
                 .color(MediumRules.COLOR)
                 .moodType(Role.MoodType.REAL)

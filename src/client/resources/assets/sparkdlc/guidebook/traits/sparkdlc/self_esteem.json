@@ -1,0 +1,47 @@
+{
+  "entries": [
+    {
+      "id": "sparkdlc:self_esteem",
+      "tab": "TRAIT",
+      "sourceModId": "sparkdlc",
+      "nameKey": "trait.sparkdlc.self_esteem.name",
+      "summaryKey": "trait.sparkdlc.self_esteem.description",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "再难也不肯倒下。好人词条，只会出现在有真实理智的好人身上（预备魔女除外），刷新概率只有其他好人词条的八分之一；每局最多一个，不会和【抑郁】或【内鬼】同时出现。"
+            },
+            {
+              "type": "section",
+              "text": "效果",
+              "tone": "info"
+            },
+            {
+              "type": "bullet",
+              "text": "你不会因为精神崩溃而死亡：理智一旦要跌破崩溃线，就会被卡在 -95%。"
+            },
+            {
+              "type": "section",
+              "text": "需要注意",
+              "tone": "danger"
+            },
+            {
+              "type": "bullet",
+              "text": "它只免除精神崩溃这一种死法。理智过低带来的其他影响照常存在，被杀、掉出列车等其他死亡也照常发生。"
+            }
+          ]
+        }
+      ],
+      "ownerRoleIds": [
+        "wathe:civilian"
+      ],
+      "requiredModIds": [
+        "sparkdlc"
+      ],
+      "color": "#D9B3FF",
+      "order": 864
+    }
+  ]
+}

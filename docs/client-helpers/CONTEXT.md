@@ -103,10 +103,10 @@ of their role's page.
 _Avoid_: theme, style preset
 
 **Chapter plate**:
-The 56 px picture at the top of a page, above its header, that scrolls with the page. Every guide page has its
+The 56 px picture at the top of a page, above its header, that scrolls with the page. Most guide pages have their
 own hand-made plate (`guidebook_plates/<namespace>/<path>.png` + `.json`), painted in paper, three inks and four
-theme tones and cropped to the text column around its focus; pages without one fall back to their faction's
-procedural scene.
+theme tones and cropped to the text column around its focus; pages without one (the role and trait pages added on
+2026-11-28 have none yet) fall back to their faction's procedural scene.
 _Avoid_: banner, header image, cover
 
 **Emblem**:
