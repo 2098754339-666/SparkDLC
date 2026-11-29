@@ -50,7 +50,6 @@
   "screen.sparkdlc.replay.close": "关闭",
   "gui.sparkdlc.replay.open": "查看回放",
   "key.sparkdlc.open_replay": "打开上一局回放",
-  "key.categories.sparkdlc": "Spark",
   "replay.sparkdlc.summary.title": "本局回放已生成",
   "replay.sparkdlc.summary.stats": "%s 名玩家 · %s 人死亡 · %s 次身份转化 · 时长 %s",
   "replay.sparkdlc.summary.open": "[打开回放]",
