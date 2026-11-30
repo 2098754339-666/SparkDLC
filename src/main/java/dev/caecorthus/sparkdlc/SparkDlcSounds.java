@@ -38,6 +38,9 @@ public final class SparkDlcSounds {
 
     public static final Identifier MUSIC_TAKEDISKRUSH_ID = SparkDLC.id("music.takediskrush");
     public static final SoundEvent MUSIC_TAKEDISKRUSH = ROLE_KIT_REGISTRAR.create("music.takediskrush");
+    public static final SoundEvent DUAL_FACED_CURTAIN = ROLE_KIT_REGISTRAR.create("music.dual_faced_curtain");
+    public static final SoundEvent DUAL_FACED_HARVEST = ROLE_KIT_REGISTRAR.create("music.dual_faced_harvest");
+    public static final SoundEvent DUAL_FACED_DANCER = ROLE_KIT_REGISTRAR.create("music.dual_faced_dancer");
     public static final SoundEvent M67_EQUIP = ROLE_KIT_REGISTRAR.create("item.m67.equip");
     public static final SoundEvent M67_PULL = ROLE_KIT_REGISTRAR.create("item.m67.pull");
     public static final SoundEvent M67_THROW = ROLE_KIT_REGISTRAR.create("item.m67.throw");

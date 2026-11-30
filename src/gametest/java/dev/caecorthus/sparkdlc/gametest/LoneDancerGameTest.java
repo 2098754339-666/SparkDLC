@@ -1,0 +1,117 @@
+package dev.caecorthus.sparkdlc.gametest;
+
+import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DancerFeignService;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedDancer;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRoles;
+import dev.doctor4t.wathe.api.WatheRoles;
+import dev.doctor4t.wathe.cca.GameRoundEndComponent;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.game.GameConstants;
+import dev.doctor4t.wathe.game.GameFunctions;
+import dev.doctor4t.wathe.index.WatheItems;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.entity.Entity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.PlayerManager;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.test.GameTest;
+import net.minecraft.test.GameTestException;
+import net.minecraft.test.TestContext;
+import net.minecraft.world.GameMode;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class LoneDancerGameTest implements FabricGameTest {
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void feignRevivalAndSoloFinish(TestContext context) throws ReflectiveOperationException {
+        ServerWorld world = context.getWorld();
+        PlayerManager manager = world.getServer().getPlayerManager();
+        // Give Fabric's connectionless actors the same online lookup used by production without
+        // running login, external cosmetics fetches, or the version handshake in a gameplay test.
+        // 将无连接测试玩家登记到在线索引，避免玩法测试触发登录、外观查询或版本握手。
+        var field = PlayerManager.class.getDeclaredField("playerMap");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<UUID, ServerPlayerEntity> online = (Map<UUID, ServerPlayerEntity>) field.get(manager);
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        GameRoundEndComponent results = GameRoundEndComponent.KEY.get(world.getScoreboard());
+        NbtCompound previousGame = new NbtCompound();
+        NbtCompound previousResults = new NbtCompound();
+        game.writeToNbt(previousGame, world.getRegistryManager());
+        results.writeToNbt(previousResults, world.getRegistryManager());
+        List<ServerPlayerEntity> actors = new ArrayList<>();
+        try {
+            game.clearRoleMap();
+            ServerPlayerEntity dancer = participant(context, actors, online);
+            ServerPlayerEntity target = participant(context, actors, online);
+            ServerPlayerEntity other = participant(context, actors, online);
+            game.addRole(dancer, DualFacedRoles.resolve(DualFacedRoles.DANCER));
+            game.addRole(target, WatheRoles.CIVILIAN);
+            game.addRole(other, WatheRoles.KILLER);
+            game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
+            target.getInventory().setStack(0, new ItemStack(WatheItems.REVOLVER));
+            target.getInventory().setStack(1, new ItemStack(Items.APPLE));
+            check(DancerFeignService.tryFeign(dancer, target, GameConstants.DeathReasons.GUN), "the hit starts a feign");
+            check(DancerFeignService.isFeigned(target) && !game.isPlayerDead(target.getUuid()), "fake death keeps the living ledger");
+            check(target.getInventory().getStack(0).isEmpty() && target.getInventory().getStack(1).isOf(Items.APPLE),
+                    "only the gun leaves the inventory");
+            GameFunctions.killPlayer(dancer, true, other, GameConstants.DeathReasons.GUN, true);
+            check(!DancerFeignService.isFeigned(target) && !game.isPlayerDead(target.getUuid())
+                    && target.interactionManager.getGameMode() == GameMode.ADVENTURE, "the dancer's death restores the victim");
+
+            game.clearRoleMap();
+            game.addRole(dancer, DualFacedRoles.resolve(DualFacedRoles.DANCER));
+            game.addRole(target, WatheRoles.CIVILIAN);
+            game.addRole(other, WatheRoles.KILLER);
+            dancer.changeGameMode(GameMode.ADVENTURE);
+            game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
+            check(DancerFeignService.tryFeign(dancer, target, GameConstants.DeathReasons.GUN), "second round feign");
+            // The last available opponent leaves; a stale role row must never hold the round open.
+            // 最后一个未假死的对手离线，残存的角色记录不能阻止结算。
+            UUID disconnected = UUID.randomUUID();
+            game.addRole(disconnected, WatheRoles.CIVILIAN);
+            GameFunctions.killPlayer(other, true, null, GameConstants.DeathReasons.ESCAPED, true);
+            DualFacedDancer.checkWin(world, game, GameFunctions.WinStatus.PASSENGERS);
+            check(game.getGameStatus() == GameWorldComponent.GameStatus.STOPPING
+                    && game.isPlayerDead(target.getUuid()) && game.isPlayerDead(dancer.getUuid()),
+                    "the remaining victim and the dancer die before the round stops");
+            check(results.didWin(dancer.getUuid()) && !results.didWin(target.getUuid()) && !results.didWin(other.getUuid()),
+                    "only the dancer wins");
+        } finally {
+            game.clearRoleMap();
+            game.readFromNbt(previousGame, world.getRegistryManager());
+            results.readFromNbt(previousResults, world.getRegistryManager());
+            for (ServerPlayerEntity actor : actors) {
+                online.remove(actor.getUuid());
+                manager.getPlayerList().remove(actor);
+                world.removePlayer(actor, Entity.RemovalReason.DISCARDED);
+            }
+        }
+        context.complete();
+    }
+
+    private static ServerPlayerEntity participant(TestContext context, List<ServerPlayerEntity> actors,
+                                                  Map<UUID, ServerPlayerEntity> online) {
+        ServerWorld world = context.getWorld();
+        ServerPlayerEntity player = FakePlayer.get(world, new GameProfile(UUID.randomUUID(), "dancer-test-" + actors.size()));
+        actors.add(player);
+        online.put(player.getUuid(), player);
+        world.getServer().getPlayerManager().getPlayerList().add(player);
+        player.setPosition(context.getAbsolutePos(new net.minecraft.util.math.BlockPos(1, 1, 1)).toCenterPos());
+        world.onPlayerConnected(player);
+        player.changeGameMode(GameMode.ADVENTURE);
+        return player;
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new GameTestException(message);
+    }
+}

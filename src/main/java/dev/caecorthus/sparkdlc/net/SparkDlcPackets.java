@@ -313,6 +313,7 @@ public final class SparkDlcPackets {
     /** Neutral roles. / 中立职业。 */
     private static void registerNeutralRoles() {
         CriminalReasonerPackets.register();
+        dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedAbilityC2SPacket.register();
         // Vulture. / 秃鹫。
         PayloadTypeRegistry.playC2S().register(VultureSuperCurseC2SPacket.ID, VultureSuperCurseC2SPacket.CODEC);
         // Runs on the server thread; the service re-checks round, role, liveness, skill locks and cooldown.

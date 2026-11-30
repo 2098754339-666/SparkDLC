@@ -554,7 +554,15 @@
     "role.jiahao.sphinxhao.DecoratedPotBlockSphinxHaoGunMixin",
     "item.defense.FoodPlatterBlockDefenseVialPourMixin",
     "item.defense.GameRecordManagerDefenseVialTakeMixin",
-    "entity.GunShootPayloadRealityAnchorMixin"
+    "role.neutral.dualfaced.DualFacedGunMixin",
+    "role.neutral.dualfaced.DualFacedKnifeMixin",
+    "role.neutral.dualfaced.DancerBladeUseMixin",
+    "role.neutral.dualfaced.DancerStabCooldownMixin",
+    "role.neutral.dualfaced.DancerDeathCommitMixin",
+    "role.neutral.dualfaced.DualFacedFirstDealMixin",
+    "entity.GunShootPayloadRealityAnchorMixin",
+    "role.neutral.dualfaced.MurderGameModeDualFacedWinMixin",
+    "role.neutral.dualfaced.GameFunctionsCurtainShieldMixin"
   ],
   "injectors": {
     "defaultRequire": 1

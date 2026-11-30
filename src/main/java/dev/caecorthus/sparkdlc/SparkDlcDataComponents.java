@@ -112,6 +112,10 @@ public final class SparkDlcDataComponents {
                     .codec(Codec.BOOL)
                     .packetCodec(PacketCodecs.BOOL));
 
+    /** Wathe weapon variant issued by 双面怜人, including its transformed roles. / 双面怜人各身份的武器标记。 */
+    public static final ComponentType<String> DUAL_FACED_WEAPON = register("dual_faced_weapon",
+            ComponentType.<String>builder().codec(Codec.STRING).packetCodec(PacketCodecs.STRING));
+
     private SparkDlcDataComponents() {
     }
 

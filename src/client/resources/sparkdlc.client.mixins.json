@@ -443,6 +443,9 @@
     "role.jiahao.sphinxhao.SphinxHaoGunEquipMixin",
     "entity.RealityAnchorInstinctGateMixin",
     "health.TopLeftHudMoodRendererMixin",
+    "role.neutral.dualfaced.DualFacedGunAimMixin",
+    "role.neutral.dualfaced.DualFacedCrosshairMixin",
+    "role.neutral.dualfaced.DancerBladeUseMixin",
     "health.BodyHitboxDebugMixin"
   ],
   "injectors": {

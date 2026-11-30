@@ -3,7 +3,7 @@ package dev.caecorthus.sparkdlc.role.killer.kidnapper;
 import dev.caecorthus.sparkdlc.role.killer.partyanimal.PartygoerCorpseComponent;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.role.killer.magician.MagicianDecoyBodies;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroFakeBodies;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.neutral.fiend.FiendFakeBodies;
 import dev.doctor4t.wathe.entity.PlayerBodyEntity;
 import dev.doctor4t.wathe.game.GameFunctions;
@@ -23,7 +23,7 @@ public final class KidnapperFalseBodyPolicy {
                 && !FiendFakeBodies.isFake(body)
                 // The fake corpse of a 二阶堂希罗 victim, even after its camera falls back (2026-11-11).
                 // 二阶堂希罗受害者的假尸体，即使视角已回落到本人（2026-11-11）。
-                && !HiroFakeBodies.isFake(body)
+                && !FeigningVictims.isFakeBody(body)
                 // A killed Partygoer is no passenger's body (2026-10-21).
                 // 被打死的派对客不是乘客的尸体（2026-10-21）。
                 && !PartygoerCorpseComponent.isPartygoerCorpse(body)

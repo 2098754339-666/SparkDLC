@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc;
 
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPair;
+
 import dev.caecorthus.sparkdlc.collision.PlayerCollisionGraceWorldComponent;
 import dev.caecorthus.sparkdlc.component.PerfumerPlayerComponent;
 import dev.caecorthus.sparkdlc.component.AntiFastRoundComponent;
@@ -105,6 +107,7 @@ import dev.caecorthus.sparkdlc.role.neutral.koko.KokoComponent;
 import dev.caecorthus.sparkdlc.role.neutral.pathogen.PathogenStrainComponent;
 import dev.caecorthus.sparkdlc.role.neutral.pathogen.VirusCarrierComponent;
 import dev.caecorthus.sparkdlc.role.neutral.shadowjester.ShadowJesterShowdownWorldComponent;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRound;
 import dev.caecorthus.sparkdlc.role.neutral.taotie.TaotieHeadDazeComponent;
 import dev.caecorthus.sparkdlc.role.neutral.taotie.TaotieHeadPlayerComponent;
 import dev.caecorthus.sparkdlc.role.neutral.vulture.SkateboardRideComponent;
@@ -531,6 +534,9 @@ public final class SparkDlcComponents
         registry.beginRegistration(PlayerEntity.class, BodyHealthComponent.KEY)
                 .respawnStrategy(RespawnCopyStrategy.NEVER_COPY)
                 .end(BodyHealthComponent::new);
+        registry.beginRegistration(PlayerEntity.class, DualFacedPair.KEY)
+                .respawnStrategy(RespawnCopyStrategy.NEVER_COPY)
+                .end(DualFacedPair::new);
     }
 
     @Override
@@ -553,6 +559,7 @@ public final class SparkDlcComponents
         registry.register(TraitWorldComponent.KEY, TraitWorldComponent::new);
         // The mod's own roles and factions. / 本模组自有的职业与阵营。
         registry.register(JudgeWorldComponent.KEY, JudgeWorldComponent::new);
+        registry.register(DualFacedRound.KEY, DualFacedRound::new);
         registry.register(WitchWorldComponent.KEY, WitchWorldComponent::new);
         registry.register(WitchFactorWorldComponent.KEY, WitchFactorWorldComponent::new);
         registry.register(EmmaRoundComponent.KEY, EmmaRoundComponent::new);

@@ -1,0 +1,152 @@
+package dev.caecorthus.sparkdlc.gametest;
+
+import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRoles;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPair;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRound;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedWeapons;
+import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
+import dev.doctor4t.wathe.api.WatheRoles;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.cca.PlayerPsychoComponent;
+import dev.doctor4t.wathe.index.WatheDataComponentTypes;
+import dev.doctor4t.wathe.index.WatheItems;
+import dev.doctor4t.wathe.util.KnifeStabPayload;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.entity.Entity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.test.GameTest;
+import net.minecraft.test.TestContext;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.GameMode;
+
+import java.util.UUID;
+
+public final class DualFacedWeaponsGameTest implements FabricGameTest {
+    private record KnifeContext(MinecraftServer server, ServerPlayerEntity player,
+                               PacketSender responseSender) implements ServerPlayNetworking.Context {}
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void markedWeaponsKeepNormalStacksIndependent(TestContext test) {
+        test.assertTrue(DualFacedWeapons.undecidedKnife().isOf(WatheItems.KNIFE), "undecided knife uses Wathe");
+        test.assertTrue(DualFacedWeapons.isMarked(DualFacedWeapons.revengeKnife().copy()), "copy preserves restriction");
+        test.assertFalse(DualFacedWeapons.isMarked(WatheItems.KNIFE.getDefaultStack()), "ordinary knife is unmarked");
+        test.assertEquals(20.0, DualFacedWeapons.gunRange(DualFacedWeapons.oathGun(), 30), "oath range");
+        test.assertEquals(15.0, DualFacedWeapons.gunRange(DualFacedWeapons.dancerGun(), 7), "dancer range");
+        test.assertEquals(7.0, DualFacedWeapons.gunRange(WatheItems.DERRINGER.getDefaultStack(), 7), "ordinary range");
+        test.complete();
+    }
+
+    /** Hit benefits do not require a kill. The last stab runs the real Wathe receiver against psycho armour. /
+     * 命中收益不依赖击杀。最后一刀通过 Wathe 原生接收器命中疯魔护盾。 */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void hitBenefitsRequireValidatedHitsButNoDeath(TestContext test) {
+        ServerWorld world = test.getWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        var previous = game.getGameStatus();
+        DualFacedRound round = DualFacedRound.KEY.get(world);
+        NbtCompound previousRound = new NbtCompound();
+        round.writeToNbt(previousRound, world.getRegistryManager());
+        FakePlayer actor = FakePlayer.get(world, new GameProfile(UUID.randomUUID(), "dual-face-test"));
+        FakePlayer target = FakePlayer.get(world, new GameProfile(UUID.randomUUID(), "dance-target"));
+        Vec3d at = Vec3d.ofCenter(test.getAbsolutePos(new BlockPos(1, 12, 1)));
+        actor.refreshPositionAndAngles(at.x, at.y, at.z, 0, 0);
+        target.refreshPositionAndAngles(at.x, at.y, at.z + 2, 0, 0);
+        target.changeGameMode(GameMode.SURVIVAL);
+        world.onPlayerConnected(target);
+        try {
+            game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
+            game.addRole(actor.getUuid(), DualFacedRoles.resolve(DualFacedRoles.GUN));
+            game.addRole(target.getUuid(), WatheRoles.CIVILIAN);
+            actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.oathGun());
+            actor.getInventory().setStack(1, DualFacedWeapons.oathBlade());
+            actor.getItemCooldownManager().set(WatheItems.KNIFE, 90);
+            DualFacedWeapons.receive(actor, target.getId(), false, id -> {
+                test.assertEquals(target.getId(), id, "oath gun hits the claimed target");
+                DualFacedWeapons.accepted(actor);
+            });
+            test.assertEquals(200, ExactItemCooldowns.remainingTicks(actor, WatheItems.REVOLVER), "oath gun cooldown");
+            test.assertEquals(0, ExactItemCooldowns.remainingTicks(actor, WatheItems.KNIFE), "gun hit clears blade");
+            actor.getInventory().setStack(1, DualFacedWeapons.oathGun());
+            actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.oathBlade());
+            DualFacedWeapons.receive(actor, target.getId(), true, id -> DualFacedWeapons.accepted(actor));
+            test.assertEquals(200, ExactItemCooldowns.remainingTicks(actor, WatheItems.KNIFE), "oath blade cooldown");
+            test.assertEquals(0, ExactItemCooldowns.remainingTicks(actor, WatheItems.REVOLVER), "blade hit clears gun");
+
+            game.addRole(actor.getUuid(), DualFacedRoles.resolve(DualFacedRoles.DANCER));
+            ItemStack gun = DualFacedWeapons.dancerGun();
+            actor.setStackInHand(Hand.MAIN_HAND, gun);
+            target.refreshPositionAndAngles(at.x, at.y, at.z + 12, 0, 0);
+            DualFacedWeapons.receive(actor, target.getId(), false, id -> {
+                test.assertEquals(target.getId(), id, "dancer gun hits");
+                gun.set(WatheDataComponentTypes.USED, true);
+                DualFacedWeapons.accepted(actor);
+            });
+            test.assertFalse(gun.getOrDefault(WatheDataComponentTypes.USED, true), "dancer hit restores the round");
+            target.refreshPositionAndAngles(at.x, at.y, at.z + 17, 0, 0);
+            DualFacedWeapons.receive(actor, target.getId(), false, id -> {
+                test.assertEquals(-1, id, "target beyond dancer range is a miss");
+                gun.set(WatheDataComponentTypes.USED, true);
+                DualFacedWeapons.accepted(actor);
+            });
+            test.assertTrue(gun.getOrDefault(WatheDataComponentTypes.USED, false), "dancer miss spends ammunition");
+            target.refreshPositionAndAngles(at.x, at.y, at.z + 2, 0, 0);
+            actor.getItemCooldownManager().remove(WatheItems.KNIFE);
+            actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.dancerBlade());
+            PlayerPsychoComponent shield = PlayerPsychoComponent.KEY.get(target);
+            shield.setPsychoTicks(100);
+            shield.setArmour(1);
+            new KnifeStabPayload.Receiver().receive(new KnifeStabPayload(target.getId()),
+                    new KnifeContext(world.getServer(), actor, ServerPlayNetworking.getSender(actor)));
+            test.assertEquals(0, shield.getArmour(), "dancer stab actually hit the shield");
+            test.assertFalse(target.isSpectator(), "shield prevents dancer feign");
+            test.assertFalse(game.isPlayerDead(target.getUuid()), "shield prevents real death");
+            test.assertEquals(0, ExactItemCooldowns.remainingTicks(actor, WatheItems.KNIFE), "dancer blade cooldown");
+
+            game.addRole(actor.getUuid(), DualFacedRoles.resolve(DualFacedRoles.INITIAL));
+            actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.undecidedKnife());
+            NbtCompound pair = new NbtCompound();
+            pair.putUuid("partner", target.getUuid());
+            DualFacedPair.KEY.get(actor).readFromNbt(pair, world.getRegistryManager());
+            test.assertFalse(knifeAccepted(actor, target), "even the former partner must still have the initial identity");
+            game.addRole(target.getUuid(), DualFacedRoles.resolve(DualFacedRoles.INITIAL));
+            test.assertTrue(knifeAccepted(actor, target), "initial partner is a valid knife target");
+            pair.putUuid("partner", UUID.randomUUID());
+            DualFacedPair.KEY.get(actor).readFromNbt(pair, world.getRegistryManager());
+            test.assertFalse(knifeAccepted(actor, target), "a different pair is not a valid target");
+
+            game.addRole(actor.getUuid(), DualFacedRoles.resolve(DualFacedRoles.AVENGER));
+            actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.revengeKnife());
+            NbtCompound revenge = new NbtCompound();
+            revenge.putUuid("Avenger", actor.getUuid());
+            revenge.putUuid("Target", UUID.randomUUID());
+            round.readFromNbt(revenge, world.getRegistryManager());
+            test.assertFalse(knifeAccepted(actor, target), "the avenger cannot stab an unmarked player");
+            revenge.putUuid("Target", target.getUuid());
+            round.readFromNbt(revenge, world.getRegistryManager());
+            test.assertTrue(knifeAccepted(actor, target), "the avenger can stab the marked player");
+        } finally {
+            round.readFromNbt(previousRound, world.getRegistryManager());
+            game.getRoles().remove(actor.getUuid());
+            game.getRoles().remove(target.getUuid());
+            game.setGameStatus(previous);
+            world.removePlayer(target, Entity.RemovalReason.DISCARDED);
+        }
+        test.complete();
+    }
+
+    private static boolean knifeAccepted(ServerPlayerEntity actor, ServerPlayerEntity target) {
+        boolean[] accepted = {false};
+        DualFacedWeapons.receive(actor, target.getId(), true, id -> accepted[0] = id == target.getId());
+        return accepted[0];
+    }
+}

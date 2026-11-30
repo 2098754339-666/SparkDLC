@@ -2,7 +2,7 @@ package dev.caecorthus.sparkdlc.mixin.role.killer.hiro;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroVictimFeignService;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import net.minecraft.server.network.ServerPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -37,6 +37,6 @@ public abstract class NoellesRolesHiroFeignAliveCountMixin {
             allow = 1
     )
     private static boolean sparkdlc$feignedVictimCountsAsAlive(ServerPlayerEntity player, Operation<Boolean> original) {
-        return original.call(player) && !HiroVictimFeignService.isFeigned(player);
+        return original.call(player) && !FeigningVictims.isFeigned(player);
     }
 }

@@ -6,7 +6,7 @@ import dev.caecorthus.sparkdlc.component.WitchWorldComponent;
 import dev.caecorthus.sparkdlc.component.WraithPlayerComponent;
 import dev.caecorthus.sparkdlc.component.WraithRoundComponent;
 import dev.caecorthus.sparkdlc.role.killer.magician.MagicianDecoyBodies;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroFakeBodies;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.neutral.fiend.FiendFakeBodies;
 import dev.caecorthus.sparkdlc.role.special.wraith.WraithRules;
 import dev.caecorthus.sparkdlc.role.special.wraith.WraithState;
@@ -245,7 +245,7 @@ public final class WraithConversion {
                 && !MagicianDecoyBodies.isDecoy(body)
                 && !FiendFakeBodies.isFake(body)
                 // Nor is the fake corpse of a 二阶堂希罗 victim. / 二阶堂希罗受害者的假尸体同样不是真尸体。
-                && !HiroFakeBodies.isFake(body);
+                && !FeigningVictims.isFakeBody(body);
     }
 
     private static @Nullable UUID resolveCreditedKiller(

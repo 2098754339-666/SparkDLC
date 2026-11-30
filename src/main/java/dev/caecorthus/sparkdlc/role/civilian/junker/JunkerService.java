@@ -5,7 +5,7 @@ import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.role.SparkDlcRoleRegistry;
 import dev.caecorthus.sparkdlc.role.civilian.controlexpert.ControlExpertStun;
 import dev.caecorthus.sparkdlc.role.civilian.knight.KnightDuelSkillLock;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroFakeBodies;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.witch.grandwitch.GrandWitchFearService;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.session.RiftSessionService;
 import dev.doctor4t.wathe.api.event.GameEvents;
@@ -265,7 +265,7 @@ public final class JunkerService {
     private static UUID bodyOwner(ServerWorld world, UUID bodyUuid) {
         // The fake corpse of a 二阶堂希罗 victim has no owner to search: refused silently, never marked searched.
         // 二阶堂希罗受害者的假尸体没有可搜刮的主人：静默拒绝，也绝不标记为已搜刮。
-        return world.getEntity(bodyUuid) instanceof PlayerBodyEntity body && !HiroFakeBodies.isFake(body)
+        return world.getEntity(bodyUuid) instanceof PlayerBodyEntity body && !FeigningVictims.isFakeBody(body)
                 ? body.getPlayerUuid() : null;
     }
 

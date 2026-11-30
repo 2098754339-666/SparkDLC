@@ -1,0 +1,284 @@
+package dev.caecorthus.sparkdlc.role.neutral.dualfaced;
+
+import dev.caecorthus.sparkdlc.SparkDLC;
+import dev.caecorthus.sparkdlc.event.InteractionLockGuards;
+import dev.caecorthus.sparkdlc.role.civilian.coroner.CoronerService;
+import dev.caecorthus.sparkdlc.util.GroundAnchor;
+import dev.caecorthus.sparkdlc.util.ServerDisconnectCleanup;
+import dev.doctor4t.wathe.api.Role;
+import dev.doctor4t.wathe.api.event.GameEvents;
+import dev.doctor4t.wathe.api.event.KillPlayer;
+import dev.doctor4t.wathe.api.event.ResetPlayer;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.compat.TrainVoicePlugin;
+import dev.doctor4t.wathe.entity.PlayerBodyEntity;
+import dev.doctor4t.wathe.game.GameConstants;
+import dev.doctor4t.wathe.game.GameFunctions;
+import dev.doctor4t.wathe.index.WatheEntities;
+import dev.doctor4t.wathe.index.tag.WatheItemTags;
+import dev.doctor4t.wathe.record.GameRecordManager;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.ServerTask;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.GameMode;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+public final class DancerFeignService {
+    private static final String BODY_TAG = "sparkdlc.lone_dancer_body";
+    // Voice chat also reads this map. / 语音线程也会查询此表。
+    private static final Map<UUID, Feign> VICTIMS = new ConcurrentHashMap<>();
+    private static final Set<UUID> EXECUTING = new HashSet<>();
+    private static boolean registered;
+
+    private record Feign(UUID dancer, UUID victim, ServerWorld world, UUID body, Vec3d anchor,
+                         float yaw, float pitch, GameMode previousMode, Identifier reason) {}
+
+    private DancerFeignService() {}
+
+    static void register() {
+        if (registered) return;
+        registered = true;
+        InteractionLockGuards.register(SparkDLC.id("lone_dancer_feign"), DancerFeignService::isFeigned,
+                InteractionLockGuards.BareHandBlockUse.REFUSED);
+        ServerTickEvents.END_WORLD_TICK.register(DancerFeignService::tick);
+        KillPlayer.AFTER.register((victim, killer, reason) -> {
+            if (!isExecuting(victim)) {
+                restoreVictimsOf(victim);
+                release(victim, false);
+            }
+        });
+        ResetPlayer.EVENT.register(player -> {
+            release(player, false);
+            restoreVictimsOf(player);
+        });
+        ServerDisconnectCleanup.register((player, server) -> {
+            release(player, true);
+            restoreVictimsOf(player);
+        });
+        GameEvents.ON_FINISH_FINALIZE.register((world, game) -> {
+            if (world instanceof ServerWorld serverWorld) clearWorld(serverWorld);
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            for (ServerWorld world : server.getWorlds()) clearWorld(world);
+        });
+        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (isFakeBody(entity) && entity instanceof PlayerBodyEntity body) {
+                Feign feign = body.getPlayerUuid() == null ? null : VICTIMS.get(body.getPlayerUuid());
+                if (feign == null || !feign.body().equals(body.getUuid())) {
+                    // An unloaded prop may outlive its round. / 卸载区块内的假尸可能在对局结束后才重新出现。
+                    world.getServer().send(new ServerTask(world.getServer().getTicks(), body::discard));
+                }
+            }
+        });
+    }
+
+    public static boolean isFeigned(@Nullable PlayerEntity player) {
+        return player instanceof ServerPlayerEntity && isFeigned(player.getUuid());
+    }
+
+    public static boolean isFeigned(@Nullable UUID id) {
+        return id != null && VICTIMS.containsKey(id);
+    }
+
+    public static boolean isExecuting(@Nullable ServerPlayerEntity player) {
+        return player != null && EXECUTING.contains(player.getUuid());
+    }
+
+    public static boolean isFakeBody(@Nullable Entity entity) {
+        return entity != null && !entity.getWorld().isClient() && entity.getCommandTags().contains(BODY_TAG);
+    }
+
+    public static boolean vetoesCamera(ServerPlayerEntity victim, @Nullable Entity camera) {
+        Feign feign = VICTIMS.get(victim.getUuid());
+        return feign != null && camera != null && camera != victim && !feign.body().equals(camera.getUuid());
+    }
+
+    static boolean heldBy(UUID victim, UUID dancer) {
+        Feign feign = VICTIMS.get(victim);
+        return feign != null && dancer.equals(feign.dancer());
+    }
+
+    /** Called only at the Wathe death commit, after the attack has passed all shields.
+     * 只在攻击穿过护盾且即将提交真死时调用。 */
+    public static boolean tryFeign(ServerPlayerEntity dancer, ServerPlayerEntity victim, @Nullable Identifier reason) {
+        ServerWorld world = dancer.getServerWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        if (victim == dancer || world != victim.getWorld() || game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE
+                || !DualFacedRoles.is(game.getRole(dancer), DualFacedRoles.DANCER)
+                || !GameFunctions.isPlayerPlayingAndAlive(dancer) || !GameFunctions.isPlayerPlayingAndAlive(victim)
+                || isFeigned(dancer) || isFeigned(victim) || isExecuting(victim) || victim.isSpectator()) {
+            return false;
+        }
+        Identifier cause = reason == null ? GameConstants.DeathReasons.GENERIC : reason;
+        PlayerBodyEntity body = spawnBody(victim, cause);
+        if (body == null) return false;
+        body.addCommandTag(BODY_TAG);
+        Vec3d anchor = GroundAnchor.of(world, victim, 3.0);
+        Feign feign = new Feign(dancer.getUuid(), victim.getUuid(), world, body.getUuid(), anchor,
+                victim.getYaw(), victim.getPitch(), victim.interactionManager.getGameMode(), cause);
+        VICTIMS.put(victim.getUuid(), feign);
+        victim.stopRiding();
+        if (victim.isSleeping()) victim.wakeUp();
+        victim.clearActiveItem();
+        dropGuns(victim);
+        victim.closeHandledScreen();
+        victim.changeGameMode(GameMode.SPECTATOR);
+        victim.setCameraEntity(body);
+        victim.setVelocity(Vec3d.ZERO);
+        DualFacedDancer.tryFinish(dancer);
+        return true;
+    }
+
+    private static @Nullable PlayerBodyEntity spawnBody(ServerPlayerEntity victim, Identifier reason) {
+        ServerWorld world = victim.getServerWorld();
+        PlayerBodyEntity body = WatheEntities.PLAYER_BODY.create(world);
+        if (body == null) return null;
+        body.setPlayerUuid(victim.getUuid());
+        body.setDeathReason(reason);
+        body.setDeathGameTime(world.getTime());
+        Vec3d pos = victim.getPos().add(victim.getRotationVector().normalize());
+        body.refreshPositionAndAngles(pos.x, victim.getY(), pos.z, victim.getHeadYaw(), 0.0F);
+        body.setHeadYaw(victim.getHeadYaw());
+        if (!world.spawnEntity(body)) return null;
+        Role role = GameWorldComponent.KEY.get(world).getRole(victim);
+        if (role != null) CoronerService.recordBodyRole(body, role.identifier());
+        return body;
+    }
+
+    private static void dropGuns(ServerPlayerEntity victim) {
+        var inventory = victim.getInventory();
+        for (int i = 0; i < inventory.size(); i++) {
+            if (inventory.getStack(i).isIn(WatheItemTags.GUNS)) {
+                victim.dropItem(inventory.removeStack(i), true, false);
+            }
+        }
+        ItemStack cursor = victim.currentScreenHandler.getCursorStack();
+        if (cursor.isIn(WatheItemTags.GUNS)) {
+            victim.currentScreenHandler.setCursorStack(ItemStack.EMPTY);
+            victim.dropItem(cursor, true, false);
+        }
+        inventory.markDirty();
+        victim.currentScreenHandler.sendContentUpdates();
+    }
+
+    private static void tick(ServerWorld world) {
+        if (VICTIMS.isEmpty()) return;
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        for (Feign feign : List.copyOf(VICTIMS.values())) {
+            if (feign.world() != world) continue;
+            ServerPlayerEntity victim = world.getServer().getPlayerManager().getPlayer(feign.victim());
+            ServerPlayerEntity dancer = world.getServer().getPlayerManager().getPlayer(feign.dancer());
+            if (victim == null) {
+                forget(feign);
+            } else if (dancer == null || dancer.getWorld() != world || game.isPlayerDead(feign.dancer())
+                    || !DualFacedRoles.is(game.getRole(dancer), DualFacedRoles.DANCER)
+                    || game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE || game.isPlayerDead(feign.victim())) {
+                release(victim, !game.isPlayerDead(feign.victim()));
+            } else {
+                Entity body = world.getEntity(feign.body());
+                if (!victim.isSpectator()) victim.changeGameMode(GameMode.SPECTATOR);
+                Entity camera = body != null && body.isAlive() && body.squaredDistanceTo(feign.anchor()) <= 16
+                        ? body : victim;
+                if (victim.getCameraEntity() != camera) victim.setCameraEntity(camera);
+                if (camera == victim && (victim.getWorld() != world || victim.squaredDistanceTo(feign.anchor()) > 0.0025)) {
+                    teleport(victim, feign);
+                }
+                victim.setVelocity(Vec3d.ZERO);
+            }
+        }
+    }
+
+    private static void restoreVictimsOf(ServerPlayerEntity dancer) {
+        for (Feign feign : List.copyOf(VICTIMS.values())) {
+            if (!feign.dancer().equals(dancer.getUuid())) continue;
+            restore(feign);
+        }
+    }
+
+    private static void clearWorld(ServerWorld world) {
+        for (Feign feign : List.copyOf(VICTIMS.values())) {
+            if (feign.world() == world) restore(feign);
+        }
+    }
+
+    private static void restore(Feign feign) {
+        ServerPlayerEntity victim = feign.world().getServer().getPlayerManager().getPlayer(feign.victim());
+        if (victim == null) forget(feign);
+        else release(victim, !GameWorldComponent.KEY.get(feign.world()).isPlayerDead(feign.victim()));
+    }
+
+    private static void forget(Feign feign) {
+        VICTIMS.remove(feign.victim());
+        Entity body = feign.world().getEntity(feign.body());
+        if (body != null) body.discard();
+    }
+
+    private static void release(ServerPlayerEntity victim, boolean restore) {
+        Feign feign = VICTIMS.get(victim.getUuid());
+        if (feign == null) return;
+        forget(feign);
+        victim.setCameraEntity(victim);
+        if (restore) {
+            victim.changeGameMode(feign.previousMode());
+            teleport(victim, feign);
+        }
+    }
+
+    private static void teleport(ServerPlayerEntity victim, Feign feign) {
+        Vec3d at = feign.anchor();
+        victim.teleport(feign.world(), at.x, at.y, at.z, Set.of(), feign.yaw(), feign.pitch());
+        victim.setVelocity(Vec3d.ZERO);
+        victim.velocityModified = true;
+        victim.fallDistance = 0.0F;
+    }
+
+    static void executeVictims(ServerPlayerEntity dancer) {
+        for (Feign feign : List.copyOf(VICTIMS.values())) {
+            if (!feign.dancer().equals(dancer.getUuid())) continue;
+            ServerPlayerEntity victim = feign.world().getServer().getPlayerManager().getPlayer(feign.victim());
+            if (victim != null) {
+                release(victim, true);
+                execute(victim, dancer, feign.reason());
+            } else {
+                forget(feign);
+            }
+        }
+    }
+
+    static void execute(ServerPlayerEntity victim, ServerPlayerEntity dancer, Identifier reason) {
+        GameWorldComponent game = GameWorldComponent.KEY.get(victim.getWorld());
+        if (game.isPlayerDead(victim.getUuid())) return;
+        EXECUTING.add(victim.getUuid());
+        try {
+            GameFunctions.killPlayer(victim, true, dancer, reason, true);
+            // A protection acquired during a feign can veto even a forced Wathe kill. The final
+            // settlement must still record the committed victim before the winner rows are written.
+            // 假死期间新获得的保护可能否决强制击杀。写入结算行前，已判定的受害者仍须记录为真死。
+            if (!game.isPlayerDead(victim.getUuid())) {
+                victim.changeGameMode(GameMode.SPECTATOR);
+                game.markPlayerDead(victim.getUuid());
+                spawnBody(victim, reason);
+                TrainVoicePlugin.addPlayer(victim.getUuid());
+                GameRecordManager.recordDeath(victim, dancer, reason);
+                KillPlayer.AFTER.invoker().afterKillPlayer(victim, dancer, reason);
+            }
+        } finally {
+            EXECUTING.remove(victim.getUuid());
+        }
+    }
+}

@@ -12,6 +12,8 @@ import dev.caecorthus.sparkdlc.role.civilian.apprentice.abilities.purify.PurifyA
 import dev.caecorthus.sparkdlc.role.civilian.athlete.AthleteComponent;
 import dev.caecorthus.sparkdlc.role.civilian.athlete.AthleteRules;
 import dev.caecorthus.sparkdlc.role.civilian.blind.BlindComponent;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRoles;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPair;
 import dev.caecorthus.sparkdlc.role.civilian.discoverer.DiscovererComponent;
 import dev.caecorthus.sparkdlc.role.civilian.discoverer.DiscovererRules;
 import dev.caecorthus.sparkdlc.role.civilian.noa.NoaComponent;
@@ -236,7 +238,13 @@ public final class RoleForcedCooldowns {
                 sphinxHaoRoar(),
                 // Discoverer Night Vision (shared key G, PR #12), store 35, appended after 狮身豪's 豪气冲天.
                 // 探索者夜视（共享 G 键，PR #12），第 35 个存储，追加在狮身豪豪气冲天之后。
-                discovererNightVision()
+                discovererNightVision(),
+                SimpleRoleSkillCooldownStore.raisedReadyTick(
+                        DualFacedRoles.AVENGER,
+                        whileActive((game, player) -> DualFacedRoles.is(game.getRole(player), DualFacedRoles.AVENGER)),
+                        player -> (int) Math.clamp(DualFacedPair.KEY.get(player).revealReady() - player.getWorld().getTime(), 0L, Integer.MAX_VALUE),
+                        () -> DualFacedPair.REVEAL_COOLDOWN, DualFacedPair.KEY::get,
+                        DualFacedPair::revealReady, DualFacedPair::setRevealReady)
         );
     }
 

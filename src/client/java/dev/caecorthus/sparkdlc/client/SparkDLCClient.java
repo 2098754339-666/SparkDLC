@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.client;
 
+import dev.caecorthus.sparkdlc.client.role.neutral.dualfaced.DualFacedClient;
+
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.SparkDlcParticles;
@@ -544,6 +546,7 @@ public final class SparkDLCClient implements ClientModInitializer {
      * rows. 本模组自有职业的客户端注册中心：“职业技能 2”按键绑定、实体渲染器与各职业自有的 HUD 行。
      */
     private static void registerOwnRoleClient() {
+        DualFacedClient.register();
         SparkDLC.LOGGER.info("Initializing SparkDLC role client hooks.");
         // Per-world-pass memo of local-viewer facts read by the instinct, outline and Blind hooks.
         // 本能、描边与盲人钩子读取的本地观察者事实，按世界渲染 pass 缓存。
@@ -750,6 +753,8 @@ public final class SparkDLCClient implements ClientModInitializer {
                     if (MagicianKeyRepeatGuard.accept() && ClientPlayNetworking.canSend(UseMagicianAbilityC2SPacket.ID)) {
                         ClientPlayNetworking.send(new UseMagicianAbilityC2SPacket(UseMagicianAbilityC2SPacket.ADVANCE));
                     }
+                } else if (DualFacedClient.ownsKey(role)) {
+                    DualFacedClient.press();
                 } else if (JudgeRules.isJudge(role)) {
                     JudgeClientModule.requestSelection(client);
                 } else if (CriminalReasonerRules.isReasoner(role)) {

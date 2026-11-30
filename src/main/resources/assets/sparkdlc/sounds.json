@@ -1,4 +1,7 @@
 {
+  "music.dual_faced_curtain": {"sounds": [{"name": "sparkdlc:ambient/shadow_jester", "stream": true}]},
+  "music.dual_faced_harvest": {"sounds": [{"name": "sparkdlc:music/final_moment", "stream": true}]},
+  "music.dual_faced_dancer": {"sounds": [{"name": "sparkdlc:music/sphinx_hao_fade", "stream": true}]},
   "item.m67.equip": {
     "sounds": [
       {

@@ -73,6 +73,7 @@ import dev.caecorthus.sparkdlc.role.witch.curser.CurserRole;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.RiftwalkerRole;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.RiftwalkerRules;
 import dev.caecorthus.sparkdlc.faction.witch.WitchWinConditions;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRoles;
 import dev.doctor4t.wathe.api.Faction;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.RoleAppearanceCondition;
@@ -1362,6 +1363,7 @@ public final class SparkDlcRoleRegistry {
                 .canSeeTime(false)
                 .nativeWatheFaction(Faction.CIVILIAN)
                 .build());
+        DualFacedRoles.register();
         // Appended last so existing registration order stays unchanged; a Team Jiahao member (native Wathe JIAHAO) with
         // the Corrupt Cop's profile (FAKE mood with tasks, civilian stamina, round clock). Never drawn by a Wathe pass:
         // the third-faction draw deals it beside the Corrupt Cop when Team Jiahao has a second slot
@@ -1501,6 +1503,11 @@ public final class SparkDlcRoleRegistry {
                 // 卡戎（PR #202）及其后的迷失的灵魂（所有者 2026-11-09）排在薛定谔之猫之后、结束中立段；晋升身份仍位于末尾。
                 ferryman,
                 lostSoul,
+                DualFacedRoles.resolve(DualFacedRoles.INITIAL),
+                DualFacedRoles.resolve(DualFacedRoles.GUN),
+                DualFacedRoles.resolve(DualFacedRoles.BLADE),
+                DualFacedRoles.resolve(DualFacedRoles.AVENGER),
+                DualFacedRoles.resolve(DualFacedRoles.DANCER),
                 // 泽渡可可 (PR #223) joins the neutral block after the Lost Soul; the promotion identities stay the tail.
                 // 泽渡可可（PR #223）加入中立段，排在迷失的灵魂之后；晋升身份仍位于末尾。
                 koko,

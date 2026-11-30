@@ -3,7 +3,7 @@ package dev.caecorthus.sparkdlc.mixin.role.neutral.vulture;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesVultureDecoyGuard;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroFakeBodies;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.killer.partyanimal.PartygoerCorpseService;
 import dev.doctor4t.wathe.entity.PlayerBodyEntity;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -31,7 +31,7 @@ import java.util.function.Predicate;
  * ({@link PartygoerCorpseService#vultureMeal}; it looks at the raw lookup result, and an eaten Partygoer corpse
  * leaves an empty list);</li>
  * <li>owner rule 4 of 二阶堂希罗's 死亡回归: the fake corpse of a fake-dead victim is never eaten (it would count toward
- * the Vulture's win and free the victim's camera). {@link HiroFakeBodies#withoutFakes} drops it silently, so
+ * the Vulture's win and free the victim's camera). {@link FeigningVictims#withoutFakeBodies} drops it silently, so
  * NoellesRoles runs its own no-body path (no cooldown, no message; unlike a Magician decoy, the refusal must not name
  * the corpse as fake);</li>
  * <li>owner decision 2026-10-07 D2: a Magician decoy body is never eaten ({@link NoellesVultureDecoyGuard}); a
@@ -51,7 +51,7 @@ import java.util.function.Predicate;
  * <li>主人 2026-10-21 规则：秃鹫吃掉派对客尸体会中毒而不是进食（{@link PartygoerCorpseService#vultureMeal}；它看到的是
  * 原始查找结果，吃掉派对客尸体后返回空列表）；</li>
  * <li>二阶堂希罗「死亡回归」所有者规则 4：假死受害者的假尸体永远不会被吃掉（否则会计入秃鹫胜利进度并放开受害者的视角）。
- * {@link HiroFakeBodies#withoutFakes} 静默移除它，于是 NoellesRoles 走它自己的“没有尸体”分支（不进冷却、不提示；与魔术师
+ * {@link FeigningVictims#withoutFakeBodies} 静默移除它，于是 NoellesRoles 走它自己的“没有尸体”分支（不进冷却、不提示；与魔术师
  * 诱饵不同，拒绝时不能点明尸体是假的）；</li>
  * <li>所有者 2026-10-07 决定 D2：魔术师的诱饵尸体永远不会被吃掉（{@link NoellesVultureDecoyGuard}）；结果只剩诱饵时变为
  * 空列表，并在动作栏告诉秃鹫原因。</li>
@@ -88,7 +88,7 @@ public abstract class NoellesVultureMealBodiesMixin {
         // 顺序即行为：由内到外，与原先三层包装的嵌套完全一致。
         List<PlayerBodyEntity> found = original.call(world, filter, box, predicate);
         found = PartygoerCorpseService.vultureMeal(context.player(), found);
-        found = HiroFakeBodies.withoutFakes(found);
+        found = FeigningVictims.withoutFakeBodies(found);
         return NoellesVultureDecoyGuard.withoutDecoys(context.player(), found);
     }
 }
