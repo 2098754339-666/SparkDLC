@@ -8,11 +8,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Receiver guards see a ready blade inside a validated dancer stab. / 已校验的独舞刺杀不受普通刀冷却影响。 */
+/** Marked attacks first check their own timer, then bypass the base item's check inside Wathe. /
+ * 有独立冷却规则的攻击先完成自身校验，再跳过 Wathe 接收器内基础物品的冷却检查。 */
 @Mixin(ItemCooldownManager.class)
-public abstract class DancerStabCooldownMixin {
+public abstract class DualFacedNativeCooldownMixin {
     @Inject(method = "isCoolingDown", at = @At("HEAD"), cancellable = true)
-    private void sparkdlc$markedBladeReady(Item item, CallbackInfoReturnable<Boolean> cir) {
-        if (DualFacedWeapons.ignoresStabCooldown((ItemCooldownManager) (Object) this, item)) cir.setReturnValue(false);
+    private void sparkdlc$markedWeaponReady(Item item, CallbackInfoReturnable<Boolean> cir) {
+        if (DualFacedWeapons.skipsNativeCooldown((ItemCooldownManager) (Object) this, item)) cir.setReturnValue(false);
     }
 }

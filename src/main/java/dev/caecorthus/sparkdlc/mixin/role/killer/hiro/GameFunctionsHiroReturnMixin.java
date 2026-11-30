@@ -2,6 +2,7 @@ package dev.caecorthus.sparkdlc.mixin.role.killer.hiro;
 
 import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroReturnService;
 import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroVictimFeignService;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedService;
 import dev.doctor4t.wathe.game.GameFunctions;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -69,7 +70,9 @@ public abstract class GameFunctionsHiroReturnMixin {
             boolean force,
             CallbackInfo ci
     ) {
-        if (HiroVictimFeignService.blocksKill(victim)) {
+        // Hiro's existing AFTER handler removes the fake body and camera on these two terminal deaths.
+        // 这两种终结死亡沿用希罗已有的 AFTER 处理，移除假尸并恢复视角。
+        if (HiroVictimFeignService.blocksKill(victim) && !(force && DualFacedService.isTerminalDeathReason(deathReason))) {
             ci.cancel();
         }
     }

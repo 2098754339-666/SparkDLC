@@ -54,6 +54,10 @@ public final class DualFacedRoles {
     }
 
     public static boolean seesPartner(@Nullable Role role) {
-        return is(role, INITIAL) || is(role, GUN) || is(role, BLADE);
+        return is(role, INITIAL) || isOathRole(role);
+    }
+
+    static boolean isOathRole(@Nullable Role role) {
+        return is(role, GUN) || is(role, BLADE);
     }
 }

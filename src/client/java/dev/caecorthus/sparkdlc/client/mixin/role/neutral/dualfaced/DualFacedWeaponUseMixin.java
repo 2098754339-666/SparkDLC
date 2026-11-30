@@ -9,13 +9,13 @@ import net.minecraft.util.Hand;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** In the sequenced use packet, preserve the marked stack's zero cooldown. / 构造使用包时允许举起独舞之刃。 */
+/** Check the actual weapon when issuing the sequenced use packet. / 构造使用包时按具体武器判定冷却。 */
 @Mixin(ClientPlayerInteractionManager.class)
-public abstract class DancerBladeUseMixin {
+public abstract class DualFacedWeaponUseMixin {
     @ModifyExpressionValue(method = "method_41929", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/entity/player/ItemCooldownManager;isCoolingDown(Lnet/minecraft/item/Item;)Z"))
-    private boolean sparkdlc$allowDancerBlade(boolean cooling, @Local(argsOnly = true) PlayerEntity player,
-                                               @Local(argsOnly = true) Hand hand) {
-        return cooling && !DualFacedWeapons.readyDancerBlade(player, player.getStackInHand(hand));
+    private boolean sparkdlc$weaponCooldown(boolean cooling, @Local(argsOnly = true) PlayerEntity player,
+                                             @Local(argsOnly = true) Hand hand) {
+        return DualFacedWeapons.isCoolingDownOnUse(player, player.getStackInHand(hand), cooling);
     }
 }

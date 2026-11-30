@@ -1,7 +1,7 @@
 package dev.caecorthus.sparkdlc.role.neutral.dualfaced;
 
 import dev.caecorthus.sparkdlc.SparkDlcDataComponents;
-import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
+import dev.caecorthus.sparkdlc.cooldown.api.AdminCooldownClear;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.event.ShouldPunishGunShooter;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
@@ -26,6 +26,8 @@ import java.util.function.IntConsumer;
 
 /** The issued stacks keep Wathe's presentation and input path. / 发放的刀枪沿用 Wathe 的外观和操作。 */
 public final class DualFacedWeapons {
+    public static final int OATH_COOLDOWN_TICKS = 200;
+
     private enum Weapon {
         UNDECIDED("undecided", WatheItems.KNIFE, 3),
         REVENGE("revenge", WatheItems.KNIFE, 3),
@@ -52,6 +54,10 @@ public final class DualFacedWeapons {
 
         boolean matches(ItemStack stack) {
             return stack.isOf(item) && id.equals(stack.get(SparkDlcDataComponents.DUAL_FACED_WEAPON));
+        }
+
+        boolean isOathWeapon() {
+            return this == OATH_GUN || this == OATH_BLADE;
         }
     }
 
@@ -85,17 +91,37 @@ public final class DualFacedWeapons {
         return stack.contains(SparkDlcDataComponents.DUAL_FACED_WEAPON);
     }
 
-    /** Both vanilla use gates know which stack is being raised. Ordinary knives keep their own timer. /
-     * 双端使用入口知道正在举起的物品堆；普通刀的原有计时保持独立。 */
-    public static boolean readyDancerBlade(@Nullable PlayerEntity user, ItemStack stack) {
-        return user != null && Weapon.DANCER_BLADE.matches(stack)
-                && DualFacedRoles.is(GameWorldComponent.KEY.get(user.getWorld()).getRole(user), DualFacedRoles.DANCER);
+    /** Only oath variants have a custom timer. / 只有影誓武器使用独立计时。 */
+    public static int oathCooldownRemaining(PlayerEntity player, ItemStack stack) {
+        if (Weapon.OATH_GUN.matches(stack)) return oathCooldownRemaining(player, false);
+        if (Weapon.OATH_BLADE.matches(stack)) return oathCooldownRemaining(player, true);
+        return -1;
     }
 
-    public static boolean ignoresStabCooldown(ItemCooldownManager manager, Item item) {
-        if (item != WatheItems.KNIFE) return false;
+    private static int oathCooldownRemaining(PlayerEntity player, boolean knife) {
+        long remaining = DualFacedPair.KEY.get(player).oathReady(knife) - player.getWorld().getTime();
+        return (int) Math.clamp(remaining, 0L, OATH_COOLDOWN_TICKS);
+    }
+
+    /** Vanilla uses the base item; the interaction gates can check the actual stack. /
+     * 原版按基础物品判定冷却，双端使用入口可以检查具体的物品堆。 */
+    public static boolean isCoolingDownOnUse(@Nullable PlayerEntity user, ItemStack stack, boolean nativeCooling) {
+        if (user == null) return nativeCooling;
+        int oathRemaining = oathCooldownRemaining(user, stack);
+        if (oathRemaining >= 0) return oathRemaining > 0;
+        return nativeCooling && !(Weapon.DANCER_BLADE.matches(stack)
+                && DualFacedRoles.is(GameWorldComponent.KEY.get(user.getWorld()).getRole(user), DualFacedRoles.DANCER));
+    }
+
+    public static boolean skipsNativeCooldown(ItemCooldownManager manager, Item item) {
         Attack attack = CURRENT.get();
-        return attack != null && attack.weapon == Weapon.DANCER_BLADE && attack.actor.getItemCooldownManager() == manager;
+        return attack != null && attack.weapon.item == item && attack.actor.getItemCooldownManager() == manager
+                && (attack.weapon.isOathWeapon() || attack.weapon == Weapon.DANCER_BLADE);
+    }
+
+    public static boolean blocksOathGunPickup(PlayerEntity player, ItemStack stack) {
+        return player instanceof ServerPlayerEntity && Weapon.OATH_GUN.matches(stack)
+                && !DualFacedRoles.isOathRole(GameWorldComponent.KEY.get(player.getWorld()).getRole(player));
     }
 
     /** Range used by Wathe's client crosshair and by the server's validation. / 客户端准星与服务端共同使用的射程。 */
@@ -106,6 +132,12 @@ public final class DualFacedWeapons {
     }
 
     public static void register() {
+        AdminCooldownClear.registerBeforeRemove((player, item) -> {
+            if ((item == WatheItems.REVOLVER || item == WatheItems.KNIFE)
+                    && DualFacedRoles.isOathRole(GameWorldComponent.KEY.get(player.getWorld()).getRole(player))) {
+                DualFacedPair.KEY.get(player).setOathReady(item == WatheItems.KNIFE, 0L);
+            }
+        });
         ShouldPunishGunShooter.EVENT.register((actor, victim) -> {
             Attack attack = CURRENT.get();
             return attack != null && attack.actor == actor && attack.weapon == Weapon.OATH_GUN
@@ -131,12 +163,12 @@ public final class DualFacedWeapons {
         }
         if (weapon == null || (weapon.item == WatheItems.KNIFE) != knife
                 || actor.isSpectator() || !GameFunctions.isPlayerPlayingAndAlive(actor)
-                || weapon != Weapon.DANCER_BLADE && actor.getItemCooldownManager().isCoolingDown(weapon.item)) return;
+                || isCoolingDownOnUse(actor, held, actor.getItemCooldownManager().isCoolingDown(weapon.item))) return;
         Role role = GameWorldComponent.KEY.get(actor.getWorld()).getRole(actor);
         boolean authorized = switch (weapon) {
             case UNDECIDED -> DualFacedRoles.is(role, DualFacedRoles.INITIAL);
             case REVENGE -> DualFacedRoles.is(role, DualFacedRoles.AVENGER);
-            case OATH_GUN, OATH_BLADE -> DualFacedRoles.is(role, DualFacedRoles.GUN) || DualFacedRoles.is(role, DualFacedRoles.BLADE);
+            case OATH_GUN, OATH_BLADE -> DualFacedRoles.isOathRole(role);
             case DANCER_GUN, DANCER_BLADE -> DualFacedRoles.is(role, DualFacedRoles.DANCER);
         };
         if (!authorized) return;
@@ -180,28 +212,24 @@ public final class DualFacedWeapons {
                 attack.stack.set(WatheDataComponentTypes.USED, false);
                 actor.playSoundToPlayer(WatheSounds.ITEM_DERRINGER_RELOAD, SoundCategory.PLAYERS, 1.0f, 1.0f);
             }
-            case OATH_GUN -> refreshCounterpart(actor, Weapon.OATH_BLADE);
-            case OATH_BLADE -> refreshCounterpart(actor, Weapon.OATH_GUN);
+            case OATH_GUN -> refreshCounterpart(actor, true);
+            case OATH_BLADE -> refreshCounterpart(actor, false);
             default -> {}
         }
     }
 
-    private static void refreshCounterpart(ServerPlayerEntity actor, Weapon other) {
-        refreshIfCarried(actor, other);
+    private static void refreshCounterpart(ServerPlayerEntity actor, boolean knife) {
+        DualFacedPair.KEY.get(actor).setOathReady(knife, 0L);
         UUID partnerId = DualFacedService.partner(actor);
         if (partnerId != null && actor.getServerWorld().getPlayerByUuid(partnerId) instanceof ServerPlayerEntity partner) {
-            refreshIfCarried(partner, other);
+            DualFacedPair.KEY.get(partner).setOathReady(knife, 0L);
         }
     }
 
-    private static void refreshIfCarried(ServerPlayerEntity player, Weapon weapon) {
-        if (player.getInventory().contains(weapon::matches)) player.getItemCooldownManager().remove(weapon.item);
-    }
-
     private static void finishCooldown(Attack attack) {
-        if ((attack.weapon == Weapon.OATH_GUN || attack.weapon == Weapon.OATH_BLADE)
-                && attack.actor.getInventory().contains(attack.weapon::matches)) {
-            ExactItemCooldowns.setPastModifiers(attack.actor, attack.weapon.item, 200);
+        if (attack.weapon.isOathWeapon() && attack.actor.getInventory().contains(attack.weapon::matches)) {
+            DualFacedPair.KEY.get(attack.actor).setOathReady(attack.weapon == Weapon.OATH_BLADE,
+                    attack.actor.getWorld().getTime() + OATH_COOLDOWN_TICKS);
         }
     }
 

@@ -445,7 +445,8 @@
     "health.TopLeftHudMoodRendererMixin",
     "role.neutral.dualfaced.DualFacedGunAimMixin",
     "role.neutral.dualfaced.DualFacedCrosshairMixin",
-    "role.neutral.dualfaced.DancerBladeUseMixin",
+    "role.neutral.dualfaced.DualFacedWeaponUseMixin",
+    "role.neutral.dualfaced.DualFacedCooldownDisplayMixin",
     "health.BodyHitboxDebugMixin"
   ],
   "injectors": {

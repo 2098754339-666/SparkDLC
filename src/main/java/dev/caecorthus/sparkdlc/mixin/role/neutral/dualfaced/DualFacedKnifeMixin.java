@@ -32,6 +32,6 @@ public abstract class DualFacedKnifeMixin {
     @WrapWithCondition(method = "receive(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking$Context;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/ItemCooldownManager;set(Lnet/minecraft/item/Item;I)V", remap = true))
     private boolean sparkdlc$keepOrdinaryKnifeTimer(ItemCooldownManager manager, Item item, int ticks) {
-        return !DualFacedWeapons.ignoresStabCooldown(manager, item);
+        return !DualFacedWeapons.skipsNativeCooldown(manager, item);
     }
 }

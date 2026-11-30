@@ -28,6 +28,8 @@ public final class DualFacedPair implements AutoSyncedComponent {
     private UUID revealed;
     private long revealEnd;
     private long revealReady;
+    private long oathGunReady;
+    private long oathBladeReady;
 
     public DualFacedPair(PlayerEntity owner) {
         this.owner = owner;
@@ -46,7 +48,8 @@ public final class DualFacedPair implements AutoSyncedComponent {
 
     void reset(@Nullable UUID partner) {
         if (this.partner == null && partner == null && !dealt && completedTypes == 0
-                && !partnerReady && !proposed && revealed == null && revealReady == 0L) return;
+                && !partnerReady && !proposed && revealed == null && revealReady == 0L
+                && oathGunReady == 0L && oathBladeReady == 0L) return;
         this.partner = partner;
         dealt = false;
         completedTypes = 0;
@@ -55,6 +58,7 @@ public final class DualFacedPair implements AutoSyncedComponent {
         revealed = null;
         revealReady = 0L;
         revealEnd = 0L;
+        oathGunReady = oathBladeReady = 0L;
         KEY.sync(owner);
     }
 
@@ -95,6 +99,17 @@ public final class DualFacedPair implements AutoSyncedComponent {
         KEY.sync(owner);
     }
 
+    long oathReady(boolean knife) {
+        return knife ? oathBladeReady : oathGunReady;
+    }
+
+    void setOathReady(boolean knife, long ready) {
+        if (oathReady(knife) == ready) return;
+        if (knife) oathBladeReady = ready;
+        else oathGunReady = ready;
+        KEY.sync(owner);
+    }
+
     @Override
     public boolean shouldSyncWith(ServerPlayerEntity recipient) {
         return owner == recipient;
@@ -110,6 +125,8 @@ public final class DualFacedPair implements AutoSyncedComponent {
         if (revealed != null) tag.putUuid("revealed", revealed);
         if (revealEnd != 0L) tag.putLong("revealEnd", revealEnd);
         if (revealReady != 0L) tag.putLong("revealReady", revealReady);
+        if (oathGunReady != 0L) tag.putLong("oathGunReady", oathGunReady);
+        if (oathBladeReady != 0L) tag.putLong("oathBladeReady", oathBladeReady);
     }
 
     @Override
@@ -122,5 +139,7 @@ public final class DualFacedPair implements AutoSyncedComponent {
         revealed = tag.containsUuid("revealed") ? tag.getUuid("revealed") : null;
         revealEnd = tag.getLong("revealEnd");
         revealReady = tag.getLong("revealReady");
+        oathGunReady = tag.getLong("oathGunReady");
+        oathBladeReady = tag.getLong("oathBladeReady");
     }
 }

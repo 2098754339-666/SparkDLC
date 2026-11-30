@@ -38,6 +38,11 @@ public final class DualFacedService {
 
     private DualFacedService() {}
 
+    /** These two forced deaths also end a victim's temporary feign. / 影誓同归与愤怒平息也会终结受害者的假死。 */
+    public static boolean isTerminalDeathReason(Identifier reason) {
+        return OATH_DEATH.equals(reason) || ANGER_SPENT.equals(reason);
+    }
+
     public static void register() {
         DualFacedWeapons.register();
         DualFacedDancer.register();
@@ -196,6 +201,9 @@ public final class DualFacedService {
                 member.getInventory().clear();
                 member.currentScreenHandler.setCursorStack(ItemStack.EMPTY);
                 member.playerScreenHandler.setCursorStack(ItemStack.EMPTY);
+                var crafting = member.playerScreenHandler.getCraftingInput();
+                crafting.clear();
+                member.playerScreenHandler.onContentChanged(crafting);
                 member.currentScreenHandler.sendContentUpdates();
                 give(member, WatheItems.DERRINGER.getDefaultStack());
                 give(member, WatheItems.KNIFE.getDefaultStack());

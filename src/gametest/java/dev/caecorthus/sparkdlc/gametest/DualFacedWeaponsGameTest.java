@@ -67,20 +67,28 @@ public final class DualFacedWeaponsGameTest implements FabricGameTest {
             game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
             game.addRole(actor.getUuid(), DualFacedRoles.resolve(DualFacedRoles.GUN));
             game.addRole(target.getUuid(), WatheRoles.CIVILIAN);
-            actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.oathGun());
-            actor.getInventory().setStack(1, DualFacedWeapons.oathBlade());
+            ItemStack oathGun = DualFacedWeapons.oathGun();
+            ItemStack oathBlade = DualFacedWeapons.oathBlade();
+            actor.setStackInHand(Hand.MAIN_HAND, oathGun);
+            actor.getInventory().setStack(1, oathBlade);
+            actor.getItemCooldownManager().set(WatheItems.REVOLVER, 80);
             actor.getItemCooldownManager().set(WatheItems.KNIFE, 90);
+            test.assertTrue(DualFacedWeapons.blocksOathGunPickup(target, oathGun), "civilian cannot pick up oath gun");
+            test.assertFalse(DualFacedWeapons.blocksOathGunPickup(target, WatheItems.REVOLVER.getDefaultStack()),
+                    "civilian can still pick up an ordinary gun");
             DualFacedWeapons.receive(actor, target.getId(), false, id -> {
                 test.assertEquals(target.getId(), id, "oath gun hits the claimed target");
                 DualFacedWeapons.accepted(actor);
             });
-            test.assertEquals(200, ExactItemCooldowns.remainingTicks(actor, WatheItems.REVOLVER), "oath gun cooldown");
-            test.assertEquals(0, ExactItemCooldowns.remainingTicks(actor, WatheItems.KNIFE), "gun hit clears blade");
-            actor.getInventory().setStack(1, DualFacedWeapons.oathGun());
-            actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.oathBlade());
+            test.assertEquals(200, DualFacedWeapons.oathCooldownRemaining(actor, oathGun), "oath gun cooldown");
+            test.assertEquals(0, DualFacedWeapons.oathCooldownRemaining(actor, oathBlade), "gun hit clears blade");
+            actor.getInventory().setStack(1, oathGun);
+            actor.setStackInHand(Hand.MAIN_HAND, oathBlade);
             DualFacedWeapons.receive(actor, target.getId(), true, id -> DualFacedWeapons.accepted(actor));
-            test.assertEquals(200, ExactItemCooldowns.remainingTicks(actor, WatheItems.KNIFE), "oath blade cooldown");
-            test.assertEquals(0, ExactItemCooldowns.remainingTicks(actor, WatheItems.REVOLVER), "blade hit clears gun");
+            test.assertEquals(200, DualFacedWeapons.oathCooldownRemaining(actor, oathBlade), "oath blade cooldown");
+            test.assertEquals(0, DualFacedWeapons.oathCooldownRemaining(actor, oathGun), "blade hit clears gun");
+            test.assertEquals(90, ExactItemCooldowns.remainingTicks(actor, WatheItems.KNIFE), "ordinary knife timer stays");
+            test.assertEquals(80, ExactItemCooldowns.remainingTicks(actor, WatheItems.REVOLVER), "ordinary gun timer stays");
 
             game.addRole(actor.getUuid(), DualFacedRoles.resolve(DualFacedRoles.DANCER));
             ItemStack gun = DualFacedWeapons.dancerGun();
