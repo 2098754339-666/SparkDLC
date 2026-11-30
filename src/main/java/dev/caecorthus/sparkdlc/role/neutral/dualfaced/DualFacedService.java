@@ -194,6 +194,9 @@ public final class DualFacedService {
         for (ServerPlayerEntity member : List.of(gun, blade)) {
             if (!curtain) {
                 member.getInventory().clear();
+                member.currentScreenHandler.setCursorStack(ItemStack.EMPTY);
+                member.playerScreenHandler.setCursorStack(ItemStack.EMPTY);
+                member.currentScreenHandler.sendContentUpdates();
                 give(member, WatheItems.DERRINGER.getDefaultStack());
                 give(member, WatheItems.KNIFE.getDefaultStack());
             }
