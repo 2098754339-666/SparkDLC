@@ -101,6 +101,9 @@ public enum ProphetDeathCauseGroup {
             // A third party attacking a duelist: punished like the other duel-rule deaths.
             // 第三人攻击决斗者：与其他决斗规则死亡一样属于惩罚。
             entry("sparkdlc:duel_interference", PENALTY),
+            // The Knight dying because a good player killed his duel target: a duel-rule death too.
+            // 好人杀死骑士的决斗目标导致骑士死亡：同样属于决斗规则死亡。
+            entry("sparkdlc:duel_target_stolen", PENALTY),
             entry("sparkdlc:cerebellum", PENALTY)
     );
 

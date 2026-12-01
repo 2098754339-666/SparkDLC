@@ -121,8 +121,9 @@ It also adds the Magician (`sparkdlc:magician`, 魔术师, merged from main), a 
 its actions disguised as a chosen player.
 It also adds the Dominator (`sparkdlc:dominator`, 支配者, contributed in PR #192), a killer whose shared ability key
 (G) marks a player through walls and then forces that player to fire one shot along their own aim.
-It also adds 夏目安安 Natsume Anan (`sparkdlc:natsume_anan`, contributed in PR #194), a killer whose ability key
-hypnotises a player within 3 blocks: blinded, locked out of items and role skills, and losing sanity.
+It also adds 夏目安安 Natsume Anan (`sparkdlc:natsume_anan`, contributed in PR #194, reworked in PR #21), a killer
+who earns hypnosis charges from four special tasks and whose ability key hands any living player a 20 s task; missing
+it locks their items for 15 s.
 It also adds the Specter (`sparkdlc:specter`, 幽魂, contributed in PR #207), a killer whose ability key (G) marks a
 player within 3 blocks and then makes them shriek (fear), and whose Role Skill 2 key opens the world-wide 30 s
 Otherworld (里世界), in which its kills (any weapon) only land on low-sanity or cowardly non-killers and low-sanity
@@ -479,6 +480,19 @@ Current build baseline:
     must match. The HUD table has five rows; the identity selector has six jump tabs (Jiahao before Special). Team
     Jiahao's colour comes from SFA, falling back to `InsiderRules.TEAM_JIAHAO_COLOR` (0xFFC125) when unregistered.
 - `role/killer/ninja/`: parry, dark-kill bounty, shop, and death cleanup.
+  - Focus (专注, the second skill, PR #21, owner design; `NinjaSecondSkill`): the Role Skill 2 key (a
+    `SecondaryAbilityRegistry` handler in `SparkDLCClient`) sends the empty C2S `sparkdlc:use_ninja_second_skill`.
+    Ready 60 s after the Ninja role is assigned, then a 45 s cooldown counted from each use (the hold included).
+    Refused for a non-Ninja, outside an ACTIVE round, dead, stunned (`ControlExpertStun.isStunned`), held
+    (`NinjaGrappleService.isHeld`), NoellesRoles-silenced or SparkTraits role-skill blocked (all silent), then by
+    Fear (`GrandWitchFearService.denyRoleSkillIfFeared`); on cooldown it says the seconds left. Use discards the grappling hook and the active item and holds the Ninja in place for
+    10 s: the client through the shared Control Expert input lock (`ControlExpertStatusComponent.inputHold`, so
+    `isStunned` answers true and every stun consumer, the Ninja's own skills included, treats the hold as a stun),
+    the server by pulling the player back to the anchor each tick. When the hold ends it clears the parry window, the
+    parry cooldown and the kunai item cooldown and grants Speed V for 10 s. Leaving the round, death or losing the role
+    releases the hold without the reward; a disconnect ends the hold. State is a static per-player map, cleared on
+    role (re)assignment, `ResetPlayer`, round finalize and server stop. The payload is on the safe-time, stun,
+    Seeker, Rift, Fear and Taotie daze lists and allowed in the Knight duel (skill-key-2 rule).
   - Grappling Hook (`sparkdlc:ninja_grappling_hook`, 钩爪, owner 2026-10-07): a 100-coin, stock-1 shop TOOL,
     role-agnostic like the Kunai and removed on death with the other Ninja items. `NinjaGrappleService` (server only)
     keeps one active hook per player, throws it (`NinjaGrappleService.mayGrapple` / `NinjaRules.mayGrapple`: a match
@@ -576,8 +590,11 @@ Current build baseline:
       resolvePrioritySensedHighlight(Entity)` before its Conscience branch (`null` = not answered). The Judge
       sentence and factor/Emma RETURN fallbacks hide for the Raven only during Perception's window; the x-ray is
       per-target and only fills perceived players, so it needs no viewer-wide hide there.
-    - Never visible to instinct (`client/role/killer/blackraven/BlackRavenInstinctVeto`): a living player whose RAW role is the
-      Black Raven is never highlighted or outlined for any viewer except itself and viewers who may see spectator
+    - Hidden from instinct while disguised as a civilian (`client/role/killer/blackraven/BlackRavenInstinctVeto`;
+      PR #21 narrowed the old "never visible"): an undisguised Raven is highlighted and outlined like anyone else. Only
+      while the Raven Mask disguise is bound to an acting role whose base faction is civilian
+      (`BlackRavenDisguiseComponent.hidesSkillOutline`, the one bit every client receives) is a living player whose
+      RAW role is the Black Raven vetoed, for every viewer except itself and viewers who may see spectator
       information (`seesSpectatorInformation`, Wathe's `canSeeSpectatorInformation` per viewer: spectator or creative
       AND not `isPlayerPlayingAndAlive` — dead spectators, spectating non-participants, creative admins; plan §2.2).
       Living participants in spectator mode (Rift Gate occupants, a feign-dead Fiend) keep their living instinct and
@@ -587,11 +604,13 @@ Current build baseline:
       priority 3000, pinned in `watheClientMixinContracts`) returns -1 without `original.call()`, so every event
       result, HEAD answer and RETURN fallback (killer instinct, Judge sentence, Seeker/Emma/factor marks, tablet
       suspects, Fiend and Final Moment, Vendetta) drops; `BlackRavenOutlineVetoMixin` (`@WrapMethod` on
-      `MinecraftClient#hasOutline`, priority 1900, inside the Blind's priority-2000 gate) is the final guarantee and
-      also hides server GLOWING on the Raven. Both only veto, so their nesting with the other wrappers does not
-      matter. A Magician puppet copying the Raven re-asks the method for its stand-in and never glows either.
+      `MinecraftClient#hasOutline`, priority 1900, inside the Blind's priority-2000 gate) is the final guarantee for
+      skill and instinct outlines but keeps server GLOWING on a vetoed Raven (answers `isGlowing()`); a Raven Form body
+      or crow still gets no outline at all. Both only veto, so their nesting with the other wrappers does not matter.
+      A Magician puppet copying the Raven re-asks the method for its stand-in, so it follows the same rule.
   - `disguise/`: the Black Raven disguise. It owns the acting-role overlay
-    (`BlackRavenActingRole`), the owner-only `BlackRavenDisguiseComponent` and its sync codec, the
+    (`BlackRavenActingRole`), the `BlackRavenDisguiseComponent` (details sync to the owner only; every other client
+    gets just the outline-veto bit) and its sync codec, the
     Tab B pool snapshot, the bound Raven Mask (`sparkdlc:black_raven_mask`), one-shot open
     sessions, the server-authoritative switch transaction with per-identity inventory and wallet
     stashes (`BlackRavenDisguiseService`, `BlackRavenInventorySwap`), the disguise shop
@@ -635,6 +654,31 @@ Current build baseline:
   `BellRingerFeatureService` refuses item frames, armor stands and allays, and
   `mixin/role/killer/bellringer/DecoratedPotBlockTollBellMixin` makes a decorated pot answer
   `SKIP_DEFAULT_BLOCK_INTERACTION`, so the per-tick restore never mints a second bell.
+  PR #21 (owner design; every number below stays as designed) added:
+  - Shop (`BellRingerShopService`, both sides): after the native filter the `revolver` row is rebuilt at 200 coins
+    (stock, cooldowns and `onBuy` kept), and a `sparkdlc:placed_bell` TOOL row (150 coins) is appended.
+  - Placed bell (`PlacedBell`, item `sparkdlc:placed_bell`, 放置钟): only a living Bell Ringer can set it, as a real
+    vanilla bell in an air block above a solid block. Each Bell Ringer has one bell, keyed by placer in the world
+    component `PlacedBellWorldComponent` (`sparkdlc:placed_bells`, saved, never synced); placing again replaces only
+    their own. Every 10 s a standing bell drains 0.10 sanity from living players within 15 blocks who are not of the
+    effective killer faction and have real sanity (`AbyssSuppression.hasRealSanity`; `canAffectPlayer` with the Echo
+    skill id while the placer is in that world), with the action-bar line `message.sparkdlc.placed_bell.heard`; it keeps
+    working after the placer dies. Any living player may right-click it to ring it for 75 coins: every living
+    non-killer within 15 blocks gets Slowness II for 10 s. A living player's attack or the shared gun trace
+    (`RealityAnchorHits` → `PlacedBell.gunHit`, only when no entity was hit first) breaks it. All bells go at round
+    start, round finalize, server start and server stop; the saved positions let a bell left by a crash be cleaned up
+    at the next server or round start (only if the block there is still a bell).
+  - Buffs (`BellRingerBuffs`, registered from `BellRingerFeatureService`): casting Echo starts a 10 s aura that, once a
+    second, drains 0.05 sanity from living non-killers with real sanity within 5 blocks of the ringer whom the Echo
+    skill may affect. Every 5 ticks each living Bell Ringer gets, through the owner-only `sparkdlc:bell_echo` sync,
+    the other living players below 50 real sanity; `BellRingerClient` highlights them (`0xC57AE6`, keyed instinct,
+    `PRIORITY_DEFAULT + 1`). A confirmed kill of such a player (sanity read before Wathe resets it, in the shared
+    `mixin/role/GameFunctionsConfirmedRoleKillMixin`) pays 50 coins on top of the normal kill money; the second one
+    in a round grants a one-time shield that `GameFunctionsBellRingerShieldMixin` spends on the next non-forced kill
+    at Wathe's psycho-armour step (psycho armour sound; USEC-style shield piercing still kills through it), never
+    restored. Kill counts and the shield reset at round start, round end and server stop.
+  - A Natsume purple task takes precedence: an Echo cast skips a player carrying one, and a hypnosis drops the
+    target's Echo silently (`BellRingerEchoRuntime.dropEchoSilently` is public for that).
 - `role/killer/timestealer/`: Time Stealer (`sparkdlc:time_stealer`) Clock use gates and server
   ray targeting, the victim-side Time Theft curse and its piercing settle, physical Time Stamps
   (binding, grants, balance, purchases), the restricted native shop, the Timekeeper counter policy
@@ -885,18 +929,101 @@ Current build baseline:
   - Letter: Wathe's killer letter with Dominator `tooltip3` / `tooltip4`, recoloured by
     `mixin/role/killer/dominator/GameFunctionsDominatorLetterMixin` from the `.a`-`.e` segments, which concatenate to the plain
     lines. Lang: `hud.sparkdlc.dominator.*`, `tip.letter.dominator.*`, one-sentence `announcement.goal(s)`.
-- `role/killer/natsume/`: 夏目安安 (`sparkdlc:natsume_anan`), a killer with real sanity and fixed Close Quarters.
-  - Watches one corpse for 5 seconds, lands ten left-click knife strikes, stays 10 blocks from other living
-    players for 5 seconds, and applies poison with a vial. Each pair of completed tasks earns a hypnosis charge
-    (opening 0, cap 2), and the four tasks cycle when completed.
-  - Hypnosis selects a living participant and one of the four Wathe tasks. Existing tasks are completed with
-    their sanity recovery, without other rewards. The imposed task is purple and expires after 20 seconds.
-    Failure locks item use for 15 seconds, including items picked up during the lock. Valid casts consume one
-    charge and start a 30-second cooldown. No real sanity or Savior starts a free 5-second cooldown.
-  - Negative sanity grants a Witch Factor and shows her role color to factor viewers. During the 20-second
-    mania, knives ignore cooldowns (including forced melee floors); expiry commits a terminal death.
-  - The server owns all counters and validates the picker. Only the owner receives her task and charge HUD state.
-    The sketchbook mood icon stays. Poison vials remain priced at 25 coins in her restricted killer shop.
+- `role/killer/natsume/`: 夏目安安 Natsume Anan (`sparkdlc:natsume_anan`, color `0xC5B4FF`), a killer with real
+  sanity and fixed Close Quarters, contributed in PR #194, fixed in review (2026-11-04) and reworked in PR #21 (owner
+  design: every number below stays as designed). `NatsumeRules` keeps the ids, colour and cooldown; the task, charge
+  and mania numbers are literals in `NatsumeTasks`, `NatsumeService` and `NatsumeComponent`. Mixins in
+  `mixin/role/killer/natsume/`, client in `client/role/killer/natsume/` plus `client/hud/NatsumeHudRenderer` and
+  `client/mixin/role/killer/natsume/`.
+  - Registration: a SparkFactionAPI killer (Wathe-native killer, REAL mood, 8 s `maxSprintTime`, round clock, the
+    default one-player spawn group) registered after the Dominator and the Accountant, right before the Insider (the
+    fork also put it after the Accountant), and guessed in the killer block right after the Dominator, before the
+    Murderous Witch. No witch skill (not in `isRegisteredSkillRole`), never in the `gui.sparkdlc.skills` panel, never
+    a Black Raven disguise target. The accessor is `SparkDlcRoleRegistry.natsumeAnan()`; `SparkDlcRoles` has none.
+  - Close Quarters: trait assignment forces the killer trait Close Quarters onto her through the `trait.api`
+    required-trait hook (`SparkTraitsApi.registerRoleRequiredTrait(NatsumeRules::isNatsume, TraitIds.CLOSE_QUARTERS)`
+    in `NatsumeService.register`; applied by `TraitAssignmentService.forceRoleRequiredTraits` after the Pig God's
+    Pig as a forced random trait), which is skipped when the trait is disabled in the world or when her admin-locked
+    traits conflict with it or fill every slot; a locked trait is never removed for it.
+  - Special tasks (`NatsumeTasks`, server; she never gets ordinary Wathe tasks, `suppressNormalTasks`): watch one real
+    corpse of a dead player for 5 s (a 4.5-block look ray, line of sight, never a fake or feigned body), land ten
+    left-click knife strikes on living players, stay 10 blocks from every other living player for 5 s, and use a
+    poison vial once (`NatsumePoisonTaskMixin`, HEAD of Wathe's `recordItemUse` for `wathe:poison_vial`). Each
+    unfinished task drains one `MOOD_DRAIN` per tick; each completion gives +0.5 sanity; every second completion
+    earns a hypnosis charge (none at role assignment, cap 2); once all four are done they cycle. Progress freezes
+    during mania.
+  - State: `NatsumeComponent` (`sparkdlc:natsume_anan_player`, `NEVER_COPY`, appended last in the CCA list and in
+    `fabric.mod.json`) on every player: her task mask, knife count, charges and cooldown ready tick, and on a victim
+    the purple task, its deadline and the item lock, all absolute world ticks kept on the server. The owner alone
+    receives the shown cooldown and purple-task seconds, the purple task type, charges, task mask, knife count, lock
+    and mania flags; the client never predicts them. NBT also keeps the purple task (saved by Wathe enum name; an int ordinal from early PR #21 builds still reads, an
+    unknown value reads as none; the sync packet still sends the ordinal + 1), its deadline,
+    the item lock, mania and the task progress. Role assignment, Wathe's `ResetPlayer`, a committed death (not one
+    SparkTraits Last Stand intercepted) and round finalize clear everything. No static per-player state (the
+    blocked-notice and menu throttles are transient component fields).
+  - Cooldown: none at role assignment and 30 s after each landed hypnosis (`NatsumeRules.COOLDOWN_TICKS`), exposed as
+    the SparkFactionAPI role-skill store `sparkdlc:natsume_hypnosis` (`cooldown/provider/RoleForcedCooldowns`,
+    appended last after the Dominator key, `RAISED_READY_TICK`). The skill has no item, so the admin `clearCooldown`
+    (held item only) does not reach it.
+  - Menu and cast (`NatsumeService`; C2S `sparkdlc:request_natsume_menu` (empty) and
+    `sparkdlc:confirm_natsume_target` (target UUID and Wathe task ordinal), S2C `sparkdlc:open_natsume_menu`): both
+    C2S need the raw role in an ACTIVE round, alive and not spectating, a charge, a ready cooldown, and not held by a
+    Ninja hook, Control Expert-stunned, swallowed, NoellesRoles-silenced or SparkTraits role-skill blocked, with Fear
+    last (the Grand Witch "skill blocked" line); every other refusal is silent and free. The menu (at most one per
+    tick per caster) lists every living, non-spectating participant in her world, herself included; there is no
+    distance or line-of-sight limit (the old 3-block `RANGE` and `canSee` are gone). The cast re-checks the target:
+    same world and active; for anyone but herself also not swallowed, not inside a Rift Gate and SparkFactionAPI
+    `canAffectPlayer` with `sparkdlc:natsume_hypnosis`; not already carrying a purple task or item lock. A target
+    without effective real sanity (`AbyssSuppression.hasRealSanity`) or a Savior is refused with
+    `message.sparkdlc.natsume.invalid_target` and a free 5 s cooldown (no charge spent).
+  - Hypnosis: every task the target holds is removed and paid out as sanity only (+0.5 each, no money and no
+    `TaskComplete`; a Natsume target's unfinished special tasks count and reset), a Bell Ringer Echo on them is dropped
+    silently, and the chosen Wathe task (sleep, outside, eat or drink) is imposed as a purple task for 20 s; their
+    ordinary tasks are held while it runs, and a Bell Ringer Echo cast skips them. Completing it is consumed like an
+    Echo task (Wathe's +0.5 sanity stays, `TaskComplete` never fires). Missing the deadline clears the task and the
+    active item and locks items for 15 s: the five Fabric use/attack callbacks fail with anything in hand
+    (`NatsumeHypnosisGuards`, own phase before the default, both sides; an empty hand still opens doors), every
+    inventory stack's exact item cooldown is kept raised to the lock's end (items picked up during the lock
+    included), and `NatsumeHypnosisPayloadGuardMixin` drops only item-action payloads (the Knight `DUEL_WEAPON`
+    column, `wathe:gunshoot`, `wathe:knifestab`, `sparkdlc:accountant_withdraw`); role skills stay usable. The
+    rope's user gate also refuses a locked player. A cast spends a charge and starts her 30 s cooldown.
+  - Mania: when her sanity drops below 0 in an ACTIVE round, she gets a self-made Witch Factor
+    (`WitchFactorService.grantSelfMade`), shows her role colour to factor viewers (`exposeRoleColor`, concealed again
+    on clear) and enters a 20 s mania: sanity is held above the -1 breakdown, and her Wathe knife cooldown is waived
+    (removed each tick, and the forced-melee floor and exact cooldown writes are skipped) through the `trait.api`
+    cooldown-waiver hook (`SparkTraitsApi.registerItemCooldownWaiver`, read by `ExactItemCooldownMixin` and
+    `ForcedMeleeCooldownService` via `ItemCooldownWaivers`). Expiry force-kills her with `sparkdlc:natsume_mania` (Mania Expired), a SparkTraits terminal
+    death reason.
+  - Shop (`NatsumeShopRules`, applied on both sides through `BuildShopEntries`): exact plain Wathe ids only. Seven rows
+    go: `grenade` (which also drops the M67, appended only while a grenade row sells), `psycho_mode`, `scorpion`,
+    `note`, `crowbar`, `firecracker` and the dead `blackout`. `poison_vial` is repriced to 25 coins with every other
+    Builder field kept; all other rows are untouched.
+  - Deny lists: both C2S ids are on the safe-time, Control Expert stun (so also the Raven Form body), Grand Witch
+    Fear, Seeker session, Rift occupant, Knight duel G, Taotie daze and hypnosis-extra columns of the payload policy
+    table; the S2C menu is on none.
+  - Replay (`NatsumeReplay`): one `skill_use` under her role id, `action` `hypnosis` with `target`, rendered as
+    `replay.skill.sparkdlc.natsume.effect`.
+  - Client (presentation only; the server decides every cast, task, lock and timer):
+    - Picker: the raw-role branch of `SparkDLCClient`'s ability-key dispatch (right before Noa's) calls
+      `NatsumeClientModule.onAbilityKey`, which sends the empty request. The S2C menu opens `NatsumeTargetScreen`, a
+      paged grid of `NatsumeTargetButton` tiles (shop TOOL frame, player-list head and hat, name as tooltip only,
+      `C5B4FF` selection border) with a task button cycling Sleep / Go outside / Eat / Drink, Back and Confirm.
+    - Purple task row: `MoodRendererTaskRendererBellEchoMixin` calls the Natsume-owned `NatsumePurpleTaskLine`, which
+      draws the local player's purple task in light purple with its seconds left (`hud.sparkdlc.natsume.purple_task`),
+      ahead of the Echo restyle.
+    - Mood icon: `NatsumeMoodRendererMixin` (`@WrapOperation` on `MoodRenderer.renderCivilian`'s only icon draw, the
+      call Noa's mixin wraps too) swaps Wathe's three icons for the `sparkdlc:hud/natsume_mood_*` sketchbook sprites
+      for the local living Natsume on a confirmed server.
+    - HUD layer: `RoleHudDispatcher.renderNatsume` (a `renderTail` layer right before the Saboteur's; confirmed
+      server, living local player) draws `NatsumeHudRenderer`: a centred line 86 px above the bottom with the cooldown
+      seconds or the ready hint with the ability key plus `charges n/2`, and her four special tasks on the left
+      (purple pending, green with a check when done, the knife count), hidden with F1 or a screen open.
+    - PR #21 removed the old blindness, per-second sanity drain and breakdown kill, the chime / roar sounds, the
+      instinct gate (`NatsumeInstinctGateMixin`) and the HUD garble (`NatsumeHudGarble*`).
+  - Owner decisions: self-target allowed; neither the M67 nor the blackout is in her shop; PR #21 tunings (0 s / 30 s
+    cooldowns, no range or line-of-sight limit) stay as designed.
+  - Open: the menu sends real profile names (no disguise or Emma visible-name mapping); a lock does not end SparkStrength
+    drone or Spiritualist sessions.
 - `role/killer/specter/`: the Specter (`sparkdlc:specter`, 幽魂, color `0x6B2F2F`), contributed in PR #207 and
   fixed in review (2026-11-09); every number and shared gate lives in `SpecterRules`. Mixins in `mixin/role/killer/specter/`,
   client in `client/role/killer/specter/`, `client/hud/SpecterHudRenderer` and `client/mixin/role/killer/specter/`
@@ -930,8 +1057,17 @@ Current build baseline:
     `sparkdlc:specter_mark`) for 10 s; the next press makes the marked player shriek (same world, same gates,
     `sparkdlc:specter_shriek`), giving fear to effective-real-sanity players in the sound's broadcast range (+2 to the target,
     `sparkdlc:specter_fear`). 45 s opening cooldown and 45 s after a shriek; an expired mark costs nothing.
-  - Kill bounty: the Specter gains 75 coins on a confirmed kill of a player whose real sanity was below 50 before
-    Wathe reset it. The death hook uses the committed killer attribution and lets Last Stand settle before paying.
+    PR #21 (d12ef36e3, owner design) widened the fear from the old 5 blocks (`FEAR_SHRIEK_RADIUS`, removed) to the
+    shriek sound's own reach: `SoundEvents.BLOCK_SCULK_SHRIEKER_SHRIEK.getDistanceToTravel(SHRIEK_VOLUME)` at volume
+    1.0, measured from the marked player (strictly inside), with the same sanity and `canAffectPlayer` gates; it also
+    raised `LOW_SANITY_THRESHOLD` from 25 to 35, which moves every low-sanity rule below (outlines, Otherworld
+    kills, peachwood sword, shield layers) together.
+  - Kill bounty (PR #21, `SpecterRules.LOW_SANITY_KILL_BOUNTY` 75, `KILL_BOUNTY_SANITY_THRESHOLD` 50): the Specter gains
+    75 coins on a confirmed kill of a player whose effective real sanity was below 50 before Wathe reset it. The hook
+    is the shared `mixin/role/GameFunctionsConfirmedRoleKillMixin` (also the Bell Ringer, Detective, Dream and
+    Commander kill hooks): it snapshots the eligible actor at Wathe's `PlayerMoodComponent.reset()` call inside
+    `killPlayer`, using `JudgeKillAttribution.committedResponsible` (else the killer; never a self-kill), and pays at
+    `killPlayer` TAIL only if the victim is still dead and SparkTraits Last Stand did not intercept the death.
   - Otherworld (`SpecterSecondSkillService`, empty C2S `sparkdlc:use_specter_second_skill`, Role Skill 2): unlocks
     120 s after role assignment, lasts 30 s, 120 s cooldown from the end. The window is world-level and outlives the
     Specter's death. The Specter gets invisibility, +40 % speed and a Specter-owned shield of 3 layers per alive
@@ -979,12 +1115,12 @@ Current build baseline:
     ticks reset on every swing; SparkTraits `blocksWeaponAction` / `shouldCancelMeleeAttack`) settles 4 sequential
     `wathe:knife` kills, each spending a shield layer. Item frames, armor stands, allays (`UseEntityCallback` FAIL) and
     decorated pots (`DecoratedPotBlockPeachwoodSwordMixin`) refuse it.
-  - Deny lists: both payloads are on the Control Expert stun (so also the Natsume hypnosis lock), Seeker remote, Rift
+  - Deny lists: both payloads are on the Control Expert stun (so also the Raven Form body), Seeker remote, Rift
     occupant and Grand Witch Fear lists; only `use_specter_skill` is on the Knight duel lock (skill-key-2 rule).
     Companion lists: SparkFactionAPI `AntiFastRoundRules` and SparkStrength `TaotieHeadRules`. Forced-cooldown stores
     19 `sparkdlc:specter_skill` and 20 `sparkdlc:specter_otherworld`.
   - Client (presentation only): `SpecterFeatureService` instinct policy (always-on sanity-band outlines from the
-    owner-only map, mark outline, cowardice outline; low-sanity viewers see an invisible Specter);
+    owner-only map, mark outline, cowardice outline; low-sanity or cowardly viewers see an invisible Specter);
     `SpecterHudRenderer` draws two bottom-right rows (skill one below, Otherworld above), and `SaintHudLayoutRules`
     reserves two rows for the role. `SpecterOtherworldScreenEffects` (post chain `sparkdlc:shaders/post/otherworld`,
     `GameRenderer#render` before `beginWrite`) draws the "Yin realm" look for living participants (owner pick
@@ -1974,6 +2110,13 @@ Current build baseline:
   it. The anchor itself is not a Control Expert class: `item/RealityAnchorItem`, `entity/RealityAnchorEntity`,
   `entity/RealityAnchorAuraService`, `entity/RealityAnchorHits`, `client/hooks/RealityAnchorClientHooks`,
   `client/render/entity/RealityAnchorEntityRenderer` and `BlockbenchRotatedModel`.
+  `ControlExpertStun.isStunned` (both sides) is the one "controlled" read for some 45 calling classes (interaction
+  guards, the stun payload deny-list and its derived guards, role-skill refusals, the client key lock with free mouse
+  look). Besides a real Taser stun it answers true for the Raven landing hold, the rope strangle hold and, since
+  PR #21, the Ninja's Focus self-hold: `ControlExpertStatusComponent.inputHold` (owner-synced, never saved) is set by
+  `NinjaSecondSkill` and read only through `isStunned`, so every consumer treats the self-hold as a Control Expert
+  stun (owner design). It brings no Taser Blindness or Slowness, and readers of the component's own
+  `isStunned()` (the status HUD) do not see it.
 - `role/civilian/seeker/`: Seeker (`sparkdlc:seeker`) role rules, loadout, economy, shop,
   owner-private `SeekerStatusComponent`, targeting predicates (`SeekerTargeting`), and lifecycle
   cleanup. Subpackages: `device/` (car and camera entities, placement, battery, cooldowns, shared
@@ -2057,7 +2200,9 @@ Current build baseline:
     HEAD with `order = 0`, before Wathe's `wathe$limitSprint`. At TAIL, after the Excellent Physique bonus and on real
     regeneration ticks only, `UsecStaminaService` sets `prev + 2 × (cur − prev)`, clamped to the cap: a deliberate ×4
     with Excellent Physique. The server copy is authoritative; the local client applies the same boost to its own
-    prediction only.
+    prediction only. The boosted roles are `UsecStaminaRules.boostsRole`: USEC, BEAR and, since PR #21 (owner design),
+    the NoellesRoles Detective (`noellesroles:detective`), whose 20 s cap comes from
+    `mixin/role/civilian/detective/DetectiveStaminaMixin` (`Role.getMaxSprintTime` HEAD → `UsecRules.MAX_SPRINT_TICKS`).
   - Lifecycle (`UsecLifecycleService`, `UsecLoadoutService`): in the `sparkdlc:usec_finish_initialize` phase of
     `GameEvents.ON_FINISH_INITIALIZE`, ordered after `Event.DEFAULT_PHASE` (the Seeker pattern; the round is still
     STARTING), each living final USEC gets one empty rifle through `insertStack` plus the 60 s lock. The rifle is
@@ -2251,7 +2396,8 @@ Current build baseline:
     `ON_FINISH_INITIALIZE`; `KnightEconomyService` starts it at 0 coins, pays +50 per task and always shows money.
   - "Good" for every Knight rule is `KnightRules.isGoodForKnight`: SparkFactionAPI effective faction CIVILIAN (Impostor
     out, Conscience in). Neutrals are not good (owner, 2026-10-30).
-  - Kills (`KnightKillService`): +100 for any non-good victim; pushing a good player off the train kills the Knight
+  - Kills (`KnightKillService`): a kill pays nothing (PR #21 removed the old +100 for a non-good victim; tasks are
+    the Knight's only income); pushing a good player off the train kills the Knight
     with Wathe's own `shot_innocent` ("小脑" in zh_cn, non-forced; PR #176 moved it off `sparkdlc:cerebellum`, which
     nothing produces now, so shields that spare Wathe's penalty death no longer block it).
     `mixin/role/civilian/knight/KnightPoliceGunMixin` OR-wraps Wathe's four gun `isRole` reads (Vigilante parity) and charges -1.0 mood
@@ -2262,7 +2408,8 @@ Current build baseline:
     last in `fabric.mod.json`) is the single duel state; clients read nothing else. `KnightDuelService` validates the
     C2S `sparkdlc:knight_duel_target` (Fear, stun and skill blocks refuse it; the cost is charged only when a duel
     starts). A good pick force-kills the Knight with `sparkdlc:duel_suicide` (自裁); a third-party kill of a duelist
-    just ends the duel and never kills the other (owner 2026-10-31); while the duel is active, a non-duelist player who
+    just ends the duel and kills neither the other duelist (owner 2026-10-31) nor anyone else, except the interference
+    rules below; while the duel is active, a non-duelist player who
     kills a duelist with a reason in `KnightDuelInterference#HUMAN_LETHAL_REASONS` is force-killed with
     `sparkdlc:duel_interference` (破坏决斗规则). That set is Wathe weapon damage (knife, gun, bat, grenade, poison,
     generic), every player-caused SparkWitch reason (ceremonial blade, mighty force, death ray, ninja knife/shuriken,
@@ -2274,6 +2421,8 @@ Current build baseline:
     with `duel_failed`; a disconnect or round end just ends it. `duel_suicide`, `duel_failed` and `duel_interference`
     are SparkTraits terminal death reasons. Prophecy groups the three duel reasons, Wathe's `shot_innocent` and the
     legacy `sparkdlc:cerebellum` (kept for older records) as PENALTY.
+    When that interferer is good for the Knight and kills his target, the Knight also dies, with
+    `sparkdlc:duel_target_stolen` (决斗目标被夺; handled like `duel_interference`: forced, trait-terminal, PENALTY).
   - Seal (`duel/KnightDuelSeal`): every carried non-whitelisted item of BOTH duelists (the Knight's revolver included;
     knife, derringer, cross sword, the SparkStrength tablet, letters, keys, lockpick, crowbar, cocktails and master keys
     are whitelisted) is raised through SparkFactionAPI `ForcedCooldowns` every 10 ticks. Guards cover paths that skip
@@ -2400,7 +2549,7 @@ Current build baseline:
     the victim's pre-kill state is intact, read by `KillPlayer.AFTER`, and dropped when the attempt returns. The
     filters are the old snapshot's: a victim that already was a spectator or Wathe-dead (a Hiro feign's delayed
     death, a swallowed player) is seen by nobody. A vanilla death outside `killPlayer` is sampled on the spot.
-  - Payload lists: `use_savior_skill` is on the stun (and so hypnosis / crow body), Fear, Seeker, Rift and Knight G
+  - Payload lists: `use_savior_skill` is on the stun (and so the crow body), Fear, Seeker, Rift and Knight G
     lists; `savior_pistol_shoot` on stun, Seeker, Rift, the Knight seal and the Vendetta guard, not Fear; the
     lightsaber swing/ignite sound intents are deliberately on none (`SaviorPayloadClassificationTest`).
   - Client: `client/role/civilian/savior/` (pistol shot, muzzle tracker, lightsaber draw/ignite/hum animation, third-person poses,
@@ -2786,7 +2935,7 @@ Current build baseline:
     (never for a SparkTraits Impostor, `SparkTraitsApi`), +5 every 200 world ticks with no cap, both through
     `addToBalance`; `CanSeeMoney` ALLOW for a living BEAR, DENY for a dead one (Insider model, 2026-11-10; no answer
     while STARTING). Stamina: the single USEC regen mixin boosts
-    `UsecStaminaRules.boostsRole` (USEC or BEAR).
+    `UsecStaminaRules.boostsRole` (USEC, BEAR or, since PR #21, the NoellesRoles Detective).
   - Helmet (WP2, `bear/helmet/`, `client/role/civilian/bear/helmet/`): `RysTHelmetItem` is a head-slot vanilla `Equipment` (not an
     `ArmorItem`: no armor points; iron equip sound), so only the head armor slot takes it, right-click in hand and
     shift-click equip it, and vanilla `HeadFeatureRenderer` draws the art model (`display.head` scale 1.6; head box
@@ -5570,10 +5719,10 @@ deliberate and kept:
    `sparkdlc:noa_paint`, `sparkdlc:ragpicker_search` and `sparkdlc:dominator_skill`.
 18. `sparkdlc:natsume_hypnosis` (`RoleForcedCooldowns#natsumeHypnosis`, PR #194, appended after the Dominator
    key): 夏目安安's hypnosis, for the raw role in an ACTIVE round (`NatsumeService`'s role and round gates; she is never
-   a disguise target). Remaining time counts to the absolute ready tick in `sparkdlc:natsume_anan_player`, so it
-   includes the 60 s opening cooldown; the nominal is the 90 s post-cast cooldown (`NatsumeRules.COOLDOWN_TICKS`,
-   1800). Every write only moves the ready tick later through the owner-syncing
-   `NatsumeComponent.setCooldownReadyTick`; it never touches a running hypnosis.
+   a disguise target). Remaining time counts to the absolute ready tick in `sparkdlc:natsume_anan_player`; since
+   PR #21 there is no opening cooldown and the nominal is the 30 s post-cast cooldown (`NatsumeRules.COOLDOWN_TICKS`,
+   600; a refused invalid target writes 5 s). Every write only moves the ready tick later through the owner-syncing
+   `NatsumeComponent.setCooldownReadyTick`; it never touches a running purple task or item lock.
 19. `sparkdlc:specter_skill` (`RoleForcedCooldowns#specterSkill`, PR #207, appended after 夏目安安): the
    Specter's mark/shriek key, for the raw role in an ACTIVE round and never while a mark is active (Dominator
    precedent). Remaining time is the counting-down tick total in `sparkdlc:specter`, so it includes the 45 s opening
@@ -7072,8 +7221,8 @@ Owner decisions 2026-11 on the review pass's open items:
   caster can see the reason for, or that hits every target alike, stays free: no target, a SparkFactionAPI veto, a
   closed quota, a mature holder in the caster's own view, Emma's explicit "invalid target" / "no capacity" lines.
   Open refusals are judged first, so a hidden one is only reported where an ordinary target would have succeeded.
-- The Guardian Angel's shield is not spent on the three Knight duel deaths (`duel_suicide`, `duel_failed`,
-  `duel_interference`: forced kills it could never stop). Mental breakdown and the ESCAPED disconnect are unchanged.
+- The Guardian Angel's shield is not spent on the four Knight duel deaths (`duel_suicide`, `duel_failed`,
+  `duel_interference`, `duel_target_stolen`: forced kills it could never stop). Mental breakdown and the ESCAPED disconnect are unchanged.
 - The Magician (ability and disguise pick), the Saboteur, the Bell toll and the Murderous Witch's Death Ray (opening,
   firing, and the armed window, which closes when the round leaves ACTIVE) require the game status to be exactly
   ACTIVE, like the newer roles; Wathe's `isRunning()` is also true during the post-win STOPPING fade.

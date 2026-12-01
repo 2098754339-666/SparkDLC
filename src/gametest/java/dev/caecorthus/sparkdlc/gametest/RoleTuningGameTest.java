@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.gametest;
 
 import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.SparkDlcDeathReasons;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.SparkDlcRoles;
 import dev.caecorthus.sparkdlc.component.WitchPlayerComponent;
@@ -24,6 +25,7 @@ import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.trait.api.TraitIds;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheRoles;
+import dev.doctor4t.wathe.api.event.KillPlayer;
 import dev.doctor4t.wathe.api.event.ResetPlayer;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.cca.PlayerMoodComponent;
@@ -52,6 +54,7 @@ import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -62,8 +65,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class RoleTuningGameTest implements FabricGameTest {
+    /**
+     * Last death reason Wathe reported per player, so tests can tell which rule killed whom. Registered once per JVM;
+     * entries are removed by the test that reads them.
+     * 记录 Wathe 上报的每名玩家最近一次死亡原因，便于测试区分是哪条规则致死。每个 JVM 只注册一次；读取的测试负责移除条目。
+     */
+    private static final Map<UUID, Identifier> DEATH_REASONS = new ConcurrentHashMap<>();
+
+    static {
+        KillPlayer.AFTER.register((victim, killer, reason) -> DEATH_REASONS.put(victim.getUuid(), reason));
+    }
+
     @GameTest(templateName = EMPTY_STRUCTURE)
     public void natsumeChargesDeadlineAndMania(TestContext test) throws ReflectiveOperationException {
         try (Round round = new Round(test)) {
@@ -198,6 +213,68 @@ public final class RoleTuningGameTest implements FabricGameTest {
                 PlacedBell.gunHit(round.world, second);
                 round.world.removeBlock(first.down(), false);
                 round.world.removeBlock(second.down(), false);
+            }
+        }
+        test.complete();
+    }
+
+    /** Each Bell Ringer keeps their own bell; a saved bell left by a crash is removed only if it is still a bell.
+     * 每位敲钟人各保有自己的钟；崩溃遗留的已保存钟只在仍是钟时被移除。 */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void placedBellsPerPlacerAndStaleCleanup(TestContext test) throws ReflectiveOperationException {
+        try (Round round = new Round(test)) {
+            var ringerA = round.add(SparkDlcRoles.bellRinger(), 0);
+            var ringerB = round.add(SparkDlcRoles.bellRinger(), 1);
+            BlockPos first = round.anchor.up(2);
+            BlockPos second = first.east(2);
+            BlockPos third = first.east(4);
+            BlockPos stale = first.east(6);
+            BlockPos replaced = first.east(8);
+            List<BlockPos> all = List.of(first, second, third, stale, replaced);
+            all.forEach(pos -> round.world.setBlockState(pos.down(), Blocks.STONE.getDefaultState()));
+            var bells = dev.caecorthus.sparkdlc.role.killer.bellringer.PlacedBellWorldComponent.KEY.get(round.world);
+            try {
+                placeBell(test, round, ringerA, first);
+                placeBell(test, round, ringerB, second);
+                test.assertTrue(round.world.getBlockState(first).isOf(Blocks.BELL), "a second Bell Ringer does not remove the first bell");
+                placeBell(test, round, ringerA, third);
+                test.assertTrue(round.world.getBlockState(first).isAir(), "placing again replaces the placer's own bell");
+                test.assertTrue(round.world.getBlockState(second).isOf(Blocks.BELL), "the other Bell Ringer's bell stays");
+                PlayerShopComponent.KEY.get(ringerA).setBalance(75);
+                UseBlockCallback.EVENT.invoker().interact(ringerA, round.world, Hand.MAIN_HAND,
+                        new BlockHitResult(second.toCenterPos(), Direction.UP, second, false));
+                test.assertEquals(0, PlayerShopComponent.KEY.get(ringerA).getBalance(), "either bell can be rung for 75");
+                PlacedBell.gunHit(round.world, second);
+                test.assertTrue(round.world.getBlockState(second).isAir(), "a hit breaks the bell it reached");
+                test.assertTrue(round.world.getBlockState(third).isOf(Blocks.BELL), "a hit leaves the other bell standing");
+
+                // Simulate a reload after a crash: two remembered bells, one of which is no longer a bell.
+                // 模拟崩溃后重新载入：记录了两口钟，其中一处已不再是钟。
+                round.world.setBlockState(stale, Blocks.BELL.getDefaultState());
+                round.world.setBlockState(replaced, Blocks.STONE.getDefaultState());
+                var saved = new NbtCompound();
+                var list = new net.minecraft.nbt.NbtList();
+                for (BlockPos pos : List.of(stale, replaced)) {
+                    var entry = new NbtCompound();
+                    entry.putUuid("owner", UUID.randomUUID());
+                    entry.putLong("pos", pos.asLong());
+                    list.add(entry);
+                }
+                saved.put("bells", list);
+                bells.readFromNbt(saved, round.world.getRegistryManager());
+                invoke(PlacedBell.class, "removeAll", new Class<?>[]{ServerWorld.class}, null, round.world);
+                test.assertTrue(round.world.getBlockState(stale).isAir(), "a remembered bell is removed at start-up");
+                test.assertTrue(round.world.getBlockState(replaced).isOf(Blocks.STONE), "a remembered position that is no longer a bell is untouched");
+                var after = new NbtCompound();
+                bells.writeToNbt(after, round.world.getRegistryManager());
+                test.assertEquals(0, after.getList("bells", net.minecraft.nbt.NbtElement.COMPOUND_TYPE).size(),
+                        "nothing stays remembered after the cleanup");
+            } finally {
+                invoke(PlacedBell.class, "removeAll", new Class<?>[]{ServerWorld.class}, null, round.world);
+                for (BlockPos pos : all) {
+                    round.world.removeBlock(pos, false);
+                    round.world.removeBlock(pos.down(), false);
+                }
             }
         }
         test.complete();
@@ -359,7 +436,16 @@ public final class RoleTuningGameTest implements FabricGameTest {
             test.assertTrue(round.dead(challenged), "third party successfully kills the challenged player");
             test.assertTrue(round.dead(attacker), "third-party attacker is punished");
             test.assertEquals(knightDies, round.dead(knight), "only a civilian third party causes the knight to die");
+            test.assertEquals(SparkDlcDeathReasons.DUEL_INTERFERENCE, DEATH_REASONS.get(attacker.getUuid()),
+                    "the third-party attacker dies of duel interference");
+            if (knightDies) {
+                test.assertEquals(SparkDlcDeathReasons.DUEL_TARGET_STOLEN, DEATH_REASONS.get(knight.getUuid()),
+                        "the knight dies because his target was stolen, not for interfering");
+            }
         } finally {
+            DEATH_REASONS.remove(knight.getUuid());
+            DEATH_REASONS.remove(challenged.getUuid());
+            DEATH_REASONS.remove(attacker.getUuid());
             if (duel.active()) invoke(KnightDuelWorldComponent.class, "clearState", new Class<?>[0], duel);
         }
     }

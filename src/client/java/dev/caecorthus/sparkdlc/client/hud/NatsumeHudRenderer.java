@@ -11,11 +11,13 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
 /**
- * 夏目安安's single readout: hypnosis ready, or seconds until it is, from her own synced cooldown seconds. Drawn by the
- * {@code RoleHudDispatcher.renderNatsume} layer, which owns the confirmed-server and liveness gates; both keys are
- * exempt from the hypnosis HUD garble, so it stays readable if she hypnotised herself.
- * 夏目安安的一行信息：催眠就绪，或还要等几秒，读取她自身同步的冷却秒数。由 {@code RoleHudDispatcher.renderNatsume} 层绘制，
- * 已确认服务器与存活门槛由该层负责；两个翻译键都豁免催眠 HUD 乱码，因此她催眠自己时也保持可读。
+ * 夏目安安's readout, from her own synced component: a centred line (hypnosis ready with the ability key, or the cooldown
+ * seconds, plus her charges out of 2) and her four special tasks on the left (purple pending, green with a check when
+ * done, the knife count). Drawn by the {@code RoleHudDispatcher.renderNatsume} layer, which owns the confirmed-server
+ * and liveness gates; hidden with F1 or a screen open.
+ * 夏目安安的信息，读取她自身同步的组件：居中一行（催眠就绪及技能键，或冷却秒数，加上催眠次数 n/2），以及左侧四项特殊任务
+ * （未完成为紫色，完成为绿色并带对勾，含持刀击打计数）。由 {@code RoleHudDispatcher.renderNatsume} 层绘制，已确认服务器与存活
+ * 门槛由该层负责；按 F1 或打开界面时隐藏。
  */
 public final class NatsumeHudRenderer {
 

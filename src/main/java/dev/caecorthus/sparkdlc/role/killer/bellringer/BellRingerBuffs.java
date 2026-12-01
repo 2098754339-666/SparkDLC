@@ -18,6 +18,20 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * The Bell Ringer's buffs beside Echo. Casting Echo starts a 10 s aura: once a second it drains 0.05 sanity from
+ * living players within 5 blocks who are not of the killer faction, have real sanity and may be affected by the
+ * Echo skill. Every 5 ticks it syncs to each living Bell Ringer the players below 50 sanity (real sanity only), which
+ * the client outlines. A confirmed kill of such a low-sanity player pays 50 gold on top of the normal kill money;
+ * the second one in a round earns a one-time shield that absorbs one later kill at Wathe's psycho-armour step
+ * ({@code GameFunctionsBellRingerShieldMixin}), can be pierced like other shield layers, and does not come back.
+ * Kill counts and the shield reset at round start and end. Also registers {@link PlacedBell}.
+ * 敲钟人回响之外的增益。施放回响后开启 10 秒光环：每秒对 5 格内、非杀手阵营、拥有真实理智且可被回响技能影响的存活玩家扣除
+ * 0.05 理智。每 5 tick 向每名存活的敲钟人同步理智低于 50 的玩家（仅真实理智），客户端为其描边。确认击杀这类低理智玩家时，
+ * 在普通击杀金币之外再得 50 金币；同一局第二次这样的击杀获得一次性护盾，在 Wathe 疯魔护甲结算点挡下之后的一次击杀
+ * （{@code GameFunctionsBellRingerShieldMixin}），可像其他护盾层一样被击穿，且不会再生。击杀计数与护盾在开局与回合结束时重置。
+ * 同时注册 {@link PlacedBell}。
+ */
 public final class BellRingerBuffs {
     private record Aura(long next, int remaining) {}
     private static final Map<UUID, Aura> AURAS = new HashMap<>();

@@ -179,8 +179,6 @@ public final class RoleEvents {
         AthleteFeatureService.register();
         NoaFeatureService.register();
         NinjaFeatureService.register();
-        dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.register();
-        dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.register();
         HunterFeatureService.register();
         OrthopedistSkillService.registerReplayFormatter();
         // The Orthopedist's economy and Exoskeleton shop (owner 2026-11-28): money visibility, then the shop entry.
@@ -239,7 +237,7 @@ public final class RoleEvents {
         // （fork 中位于 main 没有的共享 SparkWitchReplayFormatters 类）。
         dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeService.register();
         dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeReplay.register();
-        // Hypnosis item and skill lock (both sides). / 催眠的道具与技能锁（两端）。
+        // Item lock after a timed-out hypnosis task (both sides). / 催眠任务超时后的物品锁（两端）。
         dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeHypnosisGuards.register();
         SaviorLoadoutService.register();
         SaviorSanityService.register();
@@ -506,6 +504,12 @@ public final class RoleEvents {
         // 水果贩（PR #16）：各服务（商店与金币，然后是香蕉皮）的顺序由其注册中心固定；注册在狙击手之后、USEC 之前，USEC
         // 保持最后，所有既有监听器的顺序不变。
         FruitVendorFeatureService.register();
+        // 巨幕 Dream and the Commander (killers, PR #21): each registers its own listeners; registered after the Fruit
+        // Vendor and before USEC, which stays last, so every existing listener keeps its order.
+        // 巨幕与指挥官（杀手，PR #21）：各自注册自己的监听器；注册在水果贩之后、USEC 之前，USEC 保持最后，所有既有监听器的
+        // 顺序不变。
+        dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.register();
+        dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.register();
         // USEC (police variant): appended last so every existing listener keeps its order; the hub fixes the order of
         // the USEC services. / USEC（警察变体）：追加在最后，使所有既有监听器保持顺序；USEC 各服务的顺序由注册中心固定。
         UsecFeatureService.register();

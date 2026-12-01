@@ -1,8 +1,7 @@
 package dev.caecorthus.sparkdlc.client;
 
-import dev.caecorthus.sparkdlc.client.role.neutral.dualfaced.DualFacedClient;
-
 import dev.caecorthus.sparkdlc.SparkDLC;
+import dev.caecorthus.sparkdlc.client.role.neutral.dualfaced.DualFacedClient;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.SparkDlcParticles;
 import dev.caecorthus.sparkdlc.SparkDlcEntities;
@@ -546,7 +545,6 @@ public final class SparkDLCClient implements ClientModInitializer {
      * rows. 本模组自有职业的客户端注册中心：“职业技能 2”按键绑定、实体渲染器与各职业自有的 HUD 行。
      */
     private static void registerOwnRoleClient() {
-        DualFacedClient.register();
         SparkDLC.LOGGER.info("Initializing SparkDLC role client hooks.");
         // Per-world-pass memo of local-viewer facts read by the instinct, outline and Blind hooks.
         // 本能、描边与盲人钩子读取的本地观察者事实，按世界渲染 pass 缓存。
@@ -556,19 +554,6 @@ public final class SparkDLCClient implements ClientModInitializer {
         GrandWitchClientModule.register();
         ApprenticeClientModule.register();
         SpecterClientModule.register();
-        dev.caecorthus.sparkdlc.client.role.civilian.detective.DetectiveDeductionClient.register();
-        dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityRegistry.register(
-                dev.caecorthus.sparkdlc.role.killer.ninja.NinjaRules.ROLE_ID,
-                new dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityHandler() {
-                    @Override
-                    public void onPressed(MinecraftClient client) {
-                        if (ClientPlayNetworking.canSend(
-                                dev.caecorthus.sparkdlc.role.killer.ninja.UseNinjaSecondSkillC2SPacket.ID)) {
-                            ClientPlayNetworking.send(
-                                    new dev.caecorthus.sparkdlc.role.killer.ninja.UseNinjaSecondSkillC2SPacket());
-                        }
-                    }
-                });
         // 二阶堂希罗 (2026-11-11): role-owned HUD hub. / 二阶堂希罗（2026-11-11）：职业自有 HUD 注册中心。
         HiroClientModule.register();
         WitchMaidenClientModule.register();
@@ -587,7 +572,6 @@ public final class SparkDLCClient implements ClientModInitializer {
         dev.caecorthus.sparkdlc.client.role.killer.dominator.DominatorClientModule.register();
         // 夏目安安: the hypnosis target-and-task menu receiver. / 夏目安安：催眠目标与任务选择器。
         dev.caecorthus.sparkdlc.client.role.killer.natsume.NatsumeClientModule.register();
-        dev.caecorthus.sparkdlc.client.role.killer.commander.CommanderClient.register();
         SaviorClient.register();
         ProphetClientModule.register();
         ControlExpertStunClient.register();
@@ -628,7 +612,6 @@ public final class SparkDLCClient implements ClientModInitializer {
         // request rides the shared ability key below. / 犯罪推理学家（PR #228）：推理菜单、隐身键、本能屏蔽与 HUD 行（职业自有）；
         // 菜单请求走下方的共享技能键。
         CriminalReasonerClientModule.register();
-        dev.caecorthus.sparkdlc.client.role.civilian.xiake.XiaKeClient.register();
         // BEAR smoke (spike): the S2C receivers that write SmokeClientState, and the disconnect cleanup.
         // BEAR 烟雾（原型）：写入 SmokeClientState 的 S2C 接收器与断线清理。
         dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeNetworkClient.register();
@@ -649,6 +632,26 @@ public final class SparkDLCClient implements ClientModInitializer {
         // M16A4（不属于任何职业的物品）：每发被接受子弹的后坐，以及为换弹输入重新上闸的每刻回调。与公共端一样追加在最后
         // （位于 PR #12 的探索者夜视行之后），既有客户端监听器的位置都不变。
         M16A4Client.register();
+        // PR #21, appended after the M16A4 so every earlier client listener keeps its place: 双面怜人, the Detective's
+        // deduction screen, the Ninja's second skill on the Role Skill 2 key, the Commander and 侠客.
+        // PR #21，追加在 M16A4 之后，所有更早的客户端监听器位置不变：双面怜人、侦探推理界面、忍者在“职业技能 2”键上的
+        // 第二技能、指挥官与侠客。
+        DualFacedClient.register();
+        dev.caecorthus.sparkdlc.client.role.civilian.detective.DetectiveDeductionClient.register();
+        dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityRegistry.register(
+                dev.caecorthus.sparkdlc.role.killer.ninja.NinjaRules.ROLE_ID,
+                new dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityHandler() {
+                    @Override
+                    public void onPressed(MinecraftClient client) {
+                        if (ClientPlayNetworking.canSend(
+                                dev.caecorthus.sparkdlc.role.killer.ninja.UseNinjaSecondSkillC2SPacket.ID)) {
+                            ClientPlayNetworking.send(
+                                    new dev.caecorthus.sparkdlc.role.killer.ninja.UseNinjaSecondSkillC2SPacket());
+                        }
+                    }
+                });
+        dev.caecorthus.sparkdlc.client.role.killer.commander.CommanderClient.register();
+        dev.caecorthus.sparkdlc.client.role.civilian.xiake.XiaKeClient.register();
     }
 
     /** What an active Wraith may type and whether it may jump. / 活跃冤魂能否打字、能否跳跃。 */

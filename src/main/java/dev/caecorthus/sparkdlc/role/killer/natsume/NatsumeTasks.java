@@ -18,6 +18,18 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
+/**
+ * 夏目安安's own task loop and the purple-task seams other code calls. She never gets Wathe's normal tasks; instead she
+ * has four special tasks (watch a real corpse 5 s, hit players with the knife 10 times, stay 10 blocks from every living
+ * player 5 s, poison once with Wathe's poison vial). Each completion gives +0.5 sanity, every two grant a hypnosis
+ * charge (at most 2), and all four done resets them; each unfinished one drains sanity at Wathe's task rate. When her
+ * sanity drops below 0 she turns manic: a self-made witch factor, her role colour exposed in the factor view, 20 s with
+ * no knife cooldown, then death ({@link #MANIA_DEATH}); sanity is held above Wathe's -1 breakdown meanwhile.
+ * 夏目安安自己的任务循环，以及其他代码调用的紫色任务接缝。她从不获得 Wathe 常规任务，而是有四项特殊任务（观察一具真实尸体
+ * 5 秒、持刀击打玩家 10 次、远离所有存活玩家 10 格 5 秒、用 Wathe 毒药瓶下毒一次）。每完成一项 +0.5 理智，每两项获得一次
+ * 催眠次数（最多 2 次），四项全部完成后重置；每项未完成的任务按 Wathe 任务速率消耗理智。理智低于 0 时进入疯魔：获得自生
+ * 魔女因子、在因子视图中暴露身份色，20 秒内刀无冷却，到时死亡（{@link #MANIA_DEATH}）；期间理智被保持在 Wathe 的 -1 崩溃线之上。
+ */
 public final class NatsumeTasks {
     public static final Identifier MANIA_DEATH = SparkDLC.id("natsume_mania");
     private static final int WATCH = 1;
@@ -27,14 +39,33 @@ public final class NatsumeTasks {
 
     private NatsumeTasks() {}
 
+    /** Whether this player's mania timer is running (both sides). / 该玩家的疯魔计时是否在进行（两端可用）。 */
     public static boolean manic(PlayerEntity player) {
         return NatsumeComponent.KEY.get(player).isManic();
     }
 
+    /**
+     * Cross-feature seam for Wathe's task generation (called from the Bell Ringer's {@code generateTask} wrap): no
+     * normal task for 夏目安安 herself, nor for anyone holding a purple task.
+     * 跨功能接缝，供 Wathe 任务生成调用（由敲钟人的 {@code generateTask} 包装调用）：夏目安安本人与持有紫色任务的玩家
+     * 都不生成常规任务。
+     */
     public static boolean suppressNormalTasks(PlayerEntity player) {
-        return NatsumeService.isNatsume(player) || NatsumeComponent.KEY.get(player).purpleType() != null;
+        return NatsumeService.isNatsume(player) || hasPurpleTask(player);
     }
 
+    /**
+     * Whether this player holds a purple task right now; the Bell Ringer's Echo skips such a player.
+     * 该玩家此刻是否持有紫色任务；敲钟人的回响会跳过这样的玩家。
+     */
+    public static boolean hasPurpleTask(PlayerEntity player) {
+        return NatsumeComponent.KEY.get(player).purpleType() != null;
+    }
+
+    /**
+     * After every {@code setMood}: a living 夏目安安 whose sanity went below 0 turns manic (once).
+     * 每次 {@code setMood} 之后：理智降到 0 以下的存活夏目安安进入疯魔（只触发一次）。
+     */
     public static void onMoodChanged(PlayerEntity player, PlayerMoodComponent mood) {
         if (!(player instanceof ServerPlayerEntity server) || !NatsumeService.isNatsume(player)
                 || !NatsumeService.active(server) || mood.getMood() >= 0 || manic(player)) return;
@@ -100,6 +131,10 @@ public final class NatsumeTasks {
         else state.sync();
     }
 
+    /**
+     * A recorded item use; Wathe's poison vial completes her poison task.
+     * 一次已记录的物品使用；Wathe 毒药瓶会完成她的下毒任务。
+     */
     public static void poisoned(ServerPlayerEntity actor, Identifier item) {
         if (!Identifier.of("wathe", "poison_vial").equals(item) || !NatsumeService.active(actor)
                 || !NatsumeService.isNatsume(actor) || manic(actor)) return;

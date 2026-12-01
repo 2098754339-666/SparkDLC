@@ -170,7 +170,8 @@
       "sparkdlc:discoverer_player",
       "sparkdlc:dual_faced_pair",
       "sparkdlc:body_health",
-      "sparkdlc:health_mode"
+      "sparkdlc:health_mode",
+      "sparkdlc:placed_bells"
     ],
     "sparkdlc:native_wathe_factions": {
       "sparkdlc:jiahao": "JIAHAO",
