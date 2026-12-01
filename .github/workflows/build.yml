@@ -1,8 +1,8 @@
 # Fresh-clone checks for every PR and every push to main.
 # The local test suite (src/test) is gitignored, so `test` only has the two tracked assist tests here and the
-# local-only contract tests are skipped; run the full suite locally (AGENTS.md, Verification).
+# local-only contract tests are skipped; run the full suite locally (the local-only AGENTS.md, Verification).
 # 每个 PR 与每次推送 main 时的全新克隆检查。本地测试（src/test）不进 git，因此这里的 `test` 只有两个已跟踪的
-# assist 测试，仅本地的契约测试会被跳过；完整测试仍在本地运行（见 AGENTS.md 的 Verification）。
+# assist 测试，仅本地的契约测试会被跳过；完整测试仍在本地运行（见仅存于本地的 AGENTS.md 的 Verification）。
 name: build
 
 on:
