@@ -1,10 +1,13 @@
 package dev.caecorthus.sparkdlc.role.civilian.detective;
 
 import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.economy.RoleEconomyRules;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheRoles;
+import dev.doctor4t.wathe.api.event.TaskComplete;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.cca.PlayerMoodComponent;
 import dev.doctor4t.wathe.cca.PlayerShopComponent;
 import dev.doctor4t.wathe.entity.PlayerBodyEntity;
 import dev.doctor4t.wathe.game.GameConstants;
@@ -80,6 +83,22 @@ public final class DetectiveGameTest implements FabricGameTest {
             } finally {
                 GameRecordManager.endMatch(round.world);
             }
+        }
+        test.complete();
+    }
+
+    /**
+     * A completed task pays the detective the shared role economy's 50 once; the detective adds nothing of his own.
+     * 完成一个任务时，侦探只从通用职业经济获得一次 50；侦探自身不再额外发放。
+     */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void aCompletedTaskPaysFiftyOnce(TestContext test) {
+        try (var round = new Round(test)) {
+            FakePlayer detective = round.add(detective(), 0, 0);
+            var wallet = PlayerShopComponent.KEY.get(detective);
+            wallet.setBalance(0);
+            TaskComplete.EVENT.invoker().onTaskComplete(detective, PlayerMoodComponent.Task.EAT);
+            test.assertEquals(RoleEconomyRules.TASK_MONEY_REWARD, wallet.getBalance(), "one task pays 50 once");
         }
         test.complete();
     }

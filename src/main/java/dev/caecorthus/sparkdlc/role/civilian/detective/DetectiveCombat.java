@@ -16,7 +16,6 @@ import dev.doctor4t.wathe.api.event.GameEvents;
 import dev.doctor4t.wathe.api.event.KillPlayer;
 import dev.doctor4t.wathe.api.event.RoleAssigned;
 import dev.doctor4t.wathe.api.event.ResetPlayer;
-import dev.doctor4t.wathe.api.event.TaskComplete;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.cca.PlayerShopComponent;
 import dev.doctor4t.wathe.entity.PlayerBodyEntity;
@@ -90,9 +89,9 @@ public final class DetectiveCombat {
             RECENT_KILLS.clear();
             DETECTIVES.clear();
         });
-        TaskComplete.EVENT.register((player, task) -> {
-            if (eligible(player) && !hasImpostor(player)) PlayerShopComponent.KEY.get(player).addToBalance(50);
-        });
+        // Task income is the shared role economy's +50 (RoleEconomyService; an Impostor detective also gets the
+        // Impostor +50); the detective adds none of his own. / 任务收入为通用职业经济的 +50（RoleEconomyService；内鬼侦探另得
+        // 内鬼词条的 +50）；侦探自身不再额外发放。
         CanSeeMoney.EVENT.register(player -> isDetective(player) && GameFunctions.isPlayerPlayingAndAlive(player)
                 ? CanSeeMoney.Result.ALLOW : null);
         // Empty-hand right-click on a body opens the deduction. Only an opened menu consumes the click; anything else
