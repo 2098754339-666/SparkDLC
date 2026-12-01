@@ -13,22 +13,27 @@ import net.minecraft.entity.player.PlayerEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plan §3.2 (owner 2026-10-21): a living player whose RAW Wathe role is the Black Raven is never highlighted by any
- * instinct source or outline, for every viewer except itself and viewers who may see spectator information (Wathe's
+ * Plan §3.2 (owner 2026-10-21, narrowed by PR #21): a living player whose RAW Wathe role is the Black Raven and whose
+ * Raven Mask disguise is bound to an acting role with a civilian base faction
+ * ({@code BlackRavenDisguiseComponent.hidesSkillOutline}, synced to every client) is not highlighted by any instinct
+ * source or skill outline, for every viewer except itself and viewers who may see spectator information (Wathe's
  * {@code canSeeSpectatorInformation}: spectator or creative AND not a living participant, i.e. dead spectators,
- * spectating non-participants, creative admins), who see everything as before. Living participants in spectator mode
- * (a Rift Gate occupant, a feign-dead Fiend) keep their living instinct and are vetoed like anyone else (plan §2.2: only
- * DEAD spectators are exempt). Wathe syncs the full role map to every client, so {@code getRole} is the raw role here;
- * the disguise acting overlay only widens {@code isRole}. Fail closed: an unconfirmed server, a missing viewer or an
- * unknown role never vetoes. Applied by the outermost {@code BlackRavenInstinctVetoMixin} ({@code getInstinctHighlight}
- * → -1) and {@code BlackRavenOutlineVetoMixin} ({@code hasOutline} → false).
- * 计划 §3.2（所有者 2026-10-21）：原始 Wathe 职业为黑羽鸦的存活玩家，对任何观察者都不会被任何本能来源高亮或描边；例外是其
- * 本人，以及可查看旁观信息的观察者（Wathe 的 {@code canSeeSpectatorInformation}：旁观或创造模式，且不是存活的参与者，即死亡
- * 旁观者、旁观中的非参与者、创造模式管理员），他们照旧看到一切。处于旁观模式的存活参与者（传送门内的玩家、假死的魔人）仍保有存活
- * 时的本能，与其他人一样被否决（计划 §2.2：只有死亡旁观者豁免）。Wathe 会把完整职业表同步到每个客户端，因此此处
- * {@code getRole} 即原始职业；伪装扮演覆盖层只放宽 {@code isRole}。失败即关闭：服务端未确认、无观察者或职业未知时从不否决。
- * 由最外层的 {@code BlackRavenInstinctVetoMixin}（{@code getInstinctHighlight} 返回 -1）与
- * {@code BlackRavenOutlineVetoMixin}（{@code hasOutline} 返回 false）执行。
+ * spectating non-participants, creative admins), who see everything as before. An undisguised Raven is not vetoed.
+ * Living participants in spectator mode (a Rift Gate occupant, a feign-dead Fiend) keep their living instinct and are
+ * vetoed like anyone else (plan §2.2: only DEAD spectators are exempt). A Raven Form body or crow is always vetoed for
+ * non-exempt viewers. Wathe syncs the full role map to every client, so {@code getRole} is the raw role here; the
+ * disguise acting overlay only widens {@code isRole}. Fail closed: an unconfirmed server, a missing viewer or an unknown
+ * role never vetoes. Applied by the outermost {@code BlackRavenInstinctVetoMixin} ({@code getInstinctHighlight} → -1)
+ * and {@code BlackRavenOutlineVetoMixin} ({@code hasOutline} → only server GLOWING, nothing for a crow-form entity).
+ * 计划 §3.2（所有者 2026-10-21，PR #21 收窄）：原始 Wathe 职业为黑羽鸦、且鸦羽假面伪装绑定了基础阵营为平民的扮演职业
+ * （{@code BlackRavenDisguiseComponent.hidesSkillOutline}，同步给每个客户端）的存活玩家，对任何观察者都不会被任何本能来源
+ * 高亮或技能描边；例外是其本人，以及可查看旁观信息的观察者（Wathe 的 {@code canSeeSpectatorInformation}：旁观或创造模式，
+ * 且不是存活的参与者，即死亡旁观者、旁观中的非参与者、创造模式管理员），他们照旧看到一切。未伪装的黑羽鸦不被否决。处于
+ * 旁观模式的存活参与者（传送门内的玩家、假死的魔人）仍保有存活时的本能，与其他人一样被否决（计划 §2.2：只有死亡旁观者
+ * 豁免）。化鸦本体与乌鸦对非豁免观察者始终被否决。Wathe 会把完整职业表同步到每个客户端，因此此处 {@code getRole} 即
+ * 原始职业；伪装扮演覆盖层只放宽 {@code isRole}。失败即关闭：服务端未确认、无观察者或职业未知时从不否决。由最外层的
+ * {@code BlackRavenInstinctVetoMixin}（{@code getInstinctHighlight} 返回 -1）与 {@code BlackRavenOutlineVetoMixin}
+ * （{@code hasOutline} 只保留服务端发光，化鸦实体完全不描边）执行。
  */
 public final class BlackRavenInstinctVeto {
     private BlackRavenInstinctVeto() {

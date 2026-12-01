@@ -7,10 +7,11 @@ import java.util.Set;
 import net.minecraft.entity.player.PlayerEntity;
 
 /**
- * Restricts only the Bell Ringer's shop to Wathe's native killer entries, preserving their exact
- * prices, stock, cooldowns, and callbacks. Runs on both sides because Wathe builds shops on both.
- * 仅将敲钟人商店限制为 Wathe 原生杀手条目，并保留其原有价格、库存、冷却与回调；
- * Wathe 在双端构建商店，因此本过滤也在双端执行。
+ * Restricts only the Bell Ringer's shop to Wathe's native killer entries, preserving their exact stock, cooldowns
+ * and callbacks; since PR #21 the revolver costs 200 coins and the placed bell ({@link PlacedBell}, 150 coins) is
+ * appended (owner design). Runs on both sides because Wathe builds shops on both.
+ * 仅将敲钟人商店限制为 Wathe 原生杀手条目，并保留其原有库存、冷却与回调；自 PR #21 起左轮售价 200 金币，并追加放置钟
+ * （{@link PlacedBell}，150 金币）（所有者设计）。Wathe 在双端构建商店，因此本过滤也在双端执行。
  */
 public final class BellRingerShopService {
     /** Entry ids emitted by Wathe's {@code KillerShopBuilder}. / Wathe {@code KillerShopBuilder} 产出的条目 id。 */
