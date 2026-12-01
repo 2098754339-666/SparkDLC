@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.role.killer.bellringer;
 
 import dev.caecorthus.sparkdlc.SparkDlcSounds;
+import dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeTasks;
 import dev.caecorthus.sparkdlc.skill.api.WitchSkillUseContext;
 import dev.caecorthus.sparkdlc.skill.api.WitchSkillUseResult;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
@@ -64,10 +65,11 @@ public final class BellRingerEchoService {
             BellEchoPlayerComponent component = BellEchoPlayerComponent.KEY.get(player);
             switch (BellRingerEchoTargeting.audience(caster, player, game)) {
                 // Already-affected players are skipped: no stacking and no deadline refresh (owner decision 12).
-                // 已受影响的玩家直接跳过：不叠加、不刷新期限（所有者决定 12）。
+                // So is a player holding 夏目安安's purple task, which keeps its own task slot until it resolves.
+                // 已受影响的玩家直接跳过：不叠加、不刷新期限（所有者决定 12）。持有夏目安安紫色任务的玩家同样跳过，
+                // 其任务栏在紫色任务结束前归紫色任务所有。
                 case AFFECTED -> {
-                    if (!component.hasEchoTask()
-                            && dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeComponent.KEY.get(player).purpleType() == null) {
+                    if (!component.hasEchoTask() && !NatsumeTasks.hasPurpleTask(player)) {
                         assignEchoTask(player, component, now, match);
                     }
                 }

@@ -755,14 +755,16 @@ public final class RoleForcedCooldowns {
     /**
      * 夏目安安's hypnosis cooldown (PR #194), kept as an absolute ready tick in the owner-synced
      * {@code sparkdlc:natsume_anan_player} component. {@code NatsumeService}'s role and round gates: an ACTIVE round
-     * and the raw role (she is never a Black Raven disguise target). Remaining time counts to the ready tick, so it
-     * includes the 60 s opening cooldown; the nominal is the 90 s cooldown after each cast. Every write only moves the
-     * ready tick later through {@code setCooldownReadyTick}, which syncs the shown second to the owner. The skill has no
-     * item, so the admin {@code clearCooldown} (held item only) does not reach it.
+     * and the raw role (she is never a Black Raven disguise target). Remaining time counts to the ready tick; there is
+     * no opening cooldown (role assignment clears it), and the nominal is the 30 s cooldown after each landed hypnosis
+     * (a refused target without real sanity or a Savior sets 5 s). Every write only moves the ready tick later through
+     * {@code setCooldownReadyTick}, which syncs the shown second to the owner. The skill has no item, so the admin
+     * {@code clearCooldown} (held item only) does not reach it.
      * 夏目安安催眠冷却（PR #194），以绝对就绪刻保存在只同步给本人的 {@code sparkdlc:natsume_anan_player} 组件中。与
-     * NatsumeService 的职业与回合门控一致：ACTIVE 回合且为真实职业（她不可能是黑羽鸦的伪装目标）。剩余时间计到就绪刻，因此包含
-     * 60 秒开局冷却；标准冷却为每次施放后的 90 秒。每次写入都只经 {@code setCooldownReadyTick} 把就绪刻推后（并把显示秒数同步给
-     * 本人）。该技能没有物品，因此管理员 {@code clearCooldown}（只清手持物品）触及不到它。
+     * NatsumeService 的职业与回合门控一致：ACTIVE 回合且为真实职业（她不可能是黑羽鸦的伪装目标）。剩余时间计到就绪刻；没有开局
+     * 冷却（分配职业时清零），标准冷却为每次催眠成功后的 30 秒（目标没有真实理智或为救世主而被拒绝时为 5 秒）。每次写入都只经
+     * {@code setCooldownReadyTick} 把就绪刻推后（并把显示秒数同步给本人）。该技能没有物品，因此管理员 {@code clearCooldown}
+     * （只清手持物品）触及不到它。
      */
     static SimpleRoleSkillCooldownStore natsumeHypnosis() {
         return SimpleRoleSkillCooldownStore.raisedReadyTick(

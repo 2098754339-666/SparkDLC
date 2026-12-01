@@ -14,10 +14,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 夏目安安's hypnosis menu: a grid of {@link NatsumeTargetButton} tiles (the Knight duel picker's look), select then
- * confirm. The server sends the candidates and re-validates the pick.
- * 夏目安安的催眠菜单：{@link NatsumeTargetButton} 头像网格（骑士决斗选择器的外观），先选择再确认。候选由服务端下发，
- * 所选目标由服务端重新校验。
+ * 夏目安安's hypnosis menu: a paged grid of {@link NatsumeTargetButton} tiles (the Knight duel picker's look) and a
+ * button cycling Wathe's four tasks; select a player and a task, then confirm. The server sends the candidates and
+ * re-validates the pick.
+ * 夏目安安的催眠菜单：分页的 {@link NatsumeTargetButton} 头像网格（骑士决斗选择器的外观），以及循环切换 Wathe 四种任务的按钮；
+ * 选择一名玩家与一项任务后确认。候选由服务端下发，所选目标由服务端重新校验。
  */
 public final class NatsumeTargetScreen extends Screen {
 
