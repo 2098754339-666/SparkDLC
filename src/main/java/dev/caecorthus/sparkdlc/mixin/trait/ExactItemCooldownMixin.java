@@ -27,7 +27,16 @@ public abstract class ExactItemCooldownMixin {
                 ? ((ServerItemCooldownManagerAccessor) manager).sparkdlc$getPlayer() : null;
         int start = args.get(0);
         int end = args.get(1);
-        args.set(1, start + ForcedMeleeCooldownService.durationForWrite(manager, item, end - start, owner));
+        if (ignoresManiaKnifeCooldown(owner, item)) {
+            args.set(1, start);
+        } else {
+            args.set(1, start + ForcedMeleeCooldownService.durationForWrite(manager, item, end - start, owner));
+        }
+    }
+
+    private static boolean ignoresManiaKnifeCooldown(ServerPlayerEntity owner, Item item) {
+        return owner != null && item == dev.doctor4t.wathe.index.WatheItems.KNIFE
+                && dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeTasks.manic(owner);
     }
 
     @ModifyArg(method = "set", at = @At(value = "INVOKE",
@@ -50,6 +59,7 @@ public abstract class ExactItemCooldownMixin {
     private void sparkdlc$preserveForcedFloor(Item item, CallbackInfo ci) {
         if ((Object) this instanceof ServerItemCooldownManager manager) {
             ServerPlayerEntity owner = ((ServerItemCooldownManagerAccessor) manager).sparkdlc$getPlayer();
+            if (ignoresManiaKnifeCooldown(owner, item)) return;
             int floor = ForcedMeleeCooldownService.remainingTicks(owner, item);
             if (floor > 0) {
                 ExactItemCooldowns.setPastModifiers(owner, item,

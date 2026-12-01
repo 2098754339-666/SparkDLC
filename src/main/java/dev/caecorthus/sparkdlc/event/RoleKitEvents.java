@@ -111,6 +111,7 @@ public final class RoleKitEvents {
         CoronerService.register();
         CoronerShopService.register();
         DetectiveCaseService.register();
+        dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveCombat.register();
         DoorLogService.register();
         FlashlightBlackoutService.register();
         VeteranBlackoutService.register();

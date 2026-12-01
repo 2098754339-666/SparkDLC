@@ -463,6 +463,8 @@
     "role.killer.blackraven.BlackRavenCrowKnifeReceiverMixin",
     "role.killer.blackraven.BlackRavenCrowThrowingAxeMixin",
     "role.killer.natsume.NatsumeHypnosisPayloadGuardMixin",
+    "role.killer.natsume.PlayerMoodNatsumeTasksMixin",
+    "role.killer.natsume.NatsumePoisonTaskMixin",
     "role.killer.kidnapper.KidnapperControlPayloadGuardMixin",
     "role.civilian.fisher.FisherDoorPassingMixin",
     "role.civilian.blind.BlindKitDeathDropMixin",
@@ -566,7 +568,13 @@
     "role.neutral.dualfaced.GameFunctionsCurtainShieldMixin",
     "role.civilian.xiake.XiaKeGunPickupMixin",
     "role.civilian.xiake.XiaKeExecutionMixin",
-    "role.killer.specter.GameFunctionsSpecterKillBountyMixin"
+    "role.killer.bellringer.GameFunctionsBellRingerShieldMixin",
+    "item.PersistentProjectilePoisonArrowMixin",
+    "role.civilian.detective.DetectiveBowRulesMixin",
+    "role.civilian.detective.DetectiveStaminaMixin",
+    "role.killer.dream.EnderPearlEntityDreamMixin",
+    "role.killer.dream.GameFunctionsDreamStrengthMixin",
+    "role.GameFunctionsConfirmedRoleKillMixin"
   ],
   "injectors": {
     "defaultRequire": 1

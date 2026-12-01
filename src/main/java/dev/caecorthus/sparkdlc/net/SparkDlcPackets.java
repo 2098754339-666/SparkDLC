@@ -141,6 +141,7 @@ public final class SparkDlcPackets {
     /** Civilian roles. / 平民职业。 */
     private static void registerCivilianRoles() {
         DetectivePackets.register();
+        dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveDeductionPackets.register();
         JudgePackets.register();
         KnightDuelNetworking.registerServer();
         MediumPackets.register();
@@ -259,6 +260,7 @@ public final class SparkDlcPackets {
         PartygoerPackets.register();
         SaboteurNetworking.register();
         SpecterPackets.register();
+        dev.caecorthus.sparkdlc.role.killer.ninja.NinjaSecondSkill.register();
         // Phantom. / 幻影。
         PayloadTypeRegistry.playC2S().register(PhantomBackpackInvisibilityC2SPacket.ID, PhantomBackpackInvisibilityC2SPacket.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(PhantomBackpackInvisibilityC2SPacket.ID, (payload, context) ->

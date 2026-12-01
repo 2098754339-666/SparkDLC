@@ -52,7 +52,8 @@ public abstract class PlayerMoodComponentBellEchoMixin {
             PlayerMoodComponent instance,
             Operation<PlayerMoodComponent.TrainTask> original
     ) {
-        if (BellRingerEchoRuntime.holdsNormalTasks(player)) {
+        if (BellRingerEchoRuntime.holdsNormalTasks(player)
+                || dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeTasks.suppressNormalTasks(player)) {
             return null;
         }
         return original.call(instance);
@@ -74,7 +75,8 @@ public abstract class PlayerMoodComponentBellEchoMixin {
             Object invoker,
             @Local PlayerMoodComponent.TrainTask task
     ) {
-        return BellRingerEchoRuntime.consumeEchoCompletion(player, task)
+        return dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeService.consumePurpleCompletion(player, task)
+                || BellRingerEchoRuntime.consumeEchoCompletion(player, task)
                 ? BellRingerEchoRuntime.SUPPRESSED_TASK_COMPLETE
                 : invoker;
     }

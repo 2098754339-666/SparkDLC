@@ -13,6 +13,21 @@ import net.minecraft.client.network.ClientPlayerEntity;
  * 只注册敲钟人自有的客户端展示：钟的光效提供器与“听到钟声”提示 HUD；从不触及 {@code gui.sparkdlc.skills} 背包面板。
  */
 public final class BellRingerClient {
+    private static void registerLowSanityOutline() {
+        dev.doctor4t.wathe.api.event.GetInstinctHighlight.EVENT.register(target -> {
+            var viewer = net.minecraft.client.MinecraftClient.getInstance().player;
+            if (viewer == null || !(target instanceof net.minecraft.entity.player.PlayerEntity)
+                    || !dev.caecorthus.sparkdlc.role.killer.bellringer.BellRingerRules.isBellRinger(
+                        dev.doctor4t.wathe.cca.GameWorldComponent.KEY.get(viewer.getWorld()).getRole(viewer))
+                    || !dev.caecorthus.sparkdlc.role.killer.bellringer.BellEchoPlayerComponent.KEY.get(viewer)
+                            .highlightsLowSanity(target.getUuid())) {
+                return null;
+            }
+            return dev.doctor4t.wathe.api.event.GetInstinctHighlight.HighlightResult.withKeybind(0xC57AE6,
+                    dev.doctor4t.wathe.api.event.GetInstinctHighlight.HighlightResult.PRIORITY_DEFAULT + 1);
+        });
+    }
+
     private static boolean initialized;
 
     private BellRingerClient() {
@@ -23,6 +38,7 @@ public final class BellRingerClient {
             return;
         }
         initialized = true;
+        registerLowSanityOutline();
         // Reads only the local owner's synced flag; other viewers never receive it. / 只读取本地拥有者的同步标记，其他观察者永远收不到。
         TollBellGlint.install(BellRingerClient::isLocalTollReady);
         HudRenderCallback.EVENT.register((context, tickCounter) -> {

@@ -62,8 +62,14 @@ public final class UsecShieldPierce {
      * 之后恢复原作用域，抛出异常时亦然。
      */
     public static void run(UUID shooter, UUID victim, UsecAmmoType ammo, int budget, Runnable kill) {
+        run(shooter, victim, GameConstants.DeathReasons.GUN, ammo, budget, kill);
+    }
+
+    /** Execute one exact death attempt with a standalone shield budget. / 在单次死亡尝试中使用独立的穿盾预算。 */
+    public static void run(UUID shooter, UUID victim, Identifier reason, @Nullable UsecAmmoType ammo,
+                           int budget, Runnable kill) {
         Budget previous = SCOPE.get();
-        SCOPE.set(new Budget(shooter, victim, ammo, budget));
+        SCOPE.set(new Budget(shooter, victim, reason, ammo, budget));
         try {
             kill.run();
         } finally {
@@ -157,19 +163,25 @@ public final class UsecShieldPierce {
     static final class Budget {
         private final UUID shooter;
         private final UUID victim;
-        private final UsecAmmoType ammo;
+        private final @Nullable UsecAmmoType ammo;
+        private final Identifier reason;
         private int remaining;
 
         Budget(UUID shooter, UUID victim, UsecAmmoType ammo, int remaining) {
+            this(shooter, victim, GameConstants.DeathReasons.GUN, ammo, remaining);
+        }
+
+        Budget(UUID shooter, UUID victim, Identifier reason, @Nullable UsecAmmoType ammo, int remaining) {
             this.shooter = Objects.requireNonNull(shooter, "shooter");
             this.victim = Objects.requireNonNull(victim, "victim");
-            this.ammo = Objects.requireNonNull(ammo, "ammo");
+            this.ammo = ammo;
+            this.reason = Objects.requireNonNull(reason, "reason");
             this.remaining = Math.max(0, remaining);
         }
 
         boolean matches(UUID victimUuid, UUID killerUuid, @Nullable Identifier reason) {
             return victim.equals(victimUuid) && shooter.equals(killerUuid)
-                    && GameConstants.DeathReasons.GUN.equals(reason);
+                    && this.reason.equals(reason);
         }
 
         boolean trySpend() {

@@ -208,6 +208,7 @@ public final class SparkDlcRoleRegistry {
     private static Role accountant;
     private static Role specter;
     private static Role natsumeAnan;
+    private static Role dream;
     private static Role bear;
     private static Role medium;
     private static Role hanna;
@@ -1137,6 +1138,10 @@ public final class SparkDlcRoleRegistry {
         // 无出现条件），由 Wathe 平民分配抽取；不是警察变体（不在 PoliceRoles 与警察 VARIANT_IDS 池中），不是魔女技能职业
         // （不加入 isRegisteredSkillRole），也不进入 gui.sparkdlc.skills 面板。金币、商店、装备与烟雾位于
         // roles/civilian/bear。
+        dream = SparkFactionApi.registerRole(FactionRoleDefinition.builder(
+                        dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.ID, FactionIds.KILLER)
+                .color(0x62C935).moodType(Role.MoodType.FAKE).canSeeTime(true)
+                .nativeWatheFaction(Faction.KILLER).build());
         bear = SparkFactionApi.registerRole(FactionRoleDefinition.builder(BEAR_ID, FactionIds.CIVILIAN)
                 .color(BearRules.COLOR)
                 .moodType(Role.MoodType.REAL)
@@ -1465,6 +1470,7 @@ public final class SparkDlcRoleRegistry {
                 // 夏目安安 (PR #194) joins the killer block after the Dominator (the fork listed it after Noa, outside
                 // the killer block). 夏目安安（PR #194）加入杀手段，排在支配者之后（fork 中排在诺亚之后、杀手段之外）。
                 natsumeAnan,
+                dream,
                 // The Specter (PR #207) joins the killer block after 夏目安安; the promotion identities stay the tail.
                 // 幽魂（PR #207）加入杀手段，排在夏目安安之后；晋升身份仍位于末尾。
                 specter,
@@ -1536,6 +1542,7 @@ public final class SparkDlcRoleRegistry {
                 || role == perfumer
                 || role == tarotReader
                 || role == ninja
+                || role == dream
                 || role == kidnapper
                 // Perception skill dispatch only (a police variant since 2026-10-21); grants no witch skill panel
                 // access (WitchSkillPresentationRules lists the panel roles explicitly, AGENTS.md panel rule).

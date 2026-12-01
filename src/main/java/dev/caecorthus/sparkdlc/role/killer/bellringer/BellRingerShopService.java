@@ -2,6 +2,7 @@ package dev.caecorthus.sparkdlc.role.killer.bellringer;
 
 import dev.doctor4t.wathe.api.event.BuildShopEntries;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.util.ShopEntry;
 import java.util.Set;
 import net.minecraft.entity.player.PlayerEntity;
 
@@ -41,5 +42,12 @@ public final class BellRingerShopService {
             return;
         }
         context.getEntries().removeIf(entry -> !RETAINED_NATIVE_ENTRIES.contains(entry.id()));
+        context.getEntries().replaceAll(entry -> "revolver".equals(entry.id())
+                ? new ShopEntry.Builder(entry.id(), entry.displayStack(), 200, entry.type())
+                        .actualStack(entry.getActualStack()).stock(entry.maxStock()).cooldown(entry.cooldownTicks())
+                        .initialCooldown(entry.initialCooldownTicks()).onBuy(entry::onBuy).build()
+                : entry);
+        context.addEntry(new ShopEntry.Builder("sparkdlc:placed_bell",
+                dev.caecorthus.sparkdlc.SparkDlcItems.placedBell().getDefaultStack(), 150, ShopEntry.Type.TOOL).build());
     }
 }

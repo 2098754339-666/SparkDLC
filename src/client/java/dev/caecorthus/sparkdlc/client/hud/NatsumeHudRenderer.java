@@ -36,6 +36,16 @@ public final class NatsumeHudRenderer {
                         component.getCooldownSeconds()).formatted(Formatting.GRAY)
                 : Text.translatable("hud.sparkdlc.natsume.ready",
                         SparkDLCClient.abilityKeyText()).formatted(Formatting.LIGHT_PURPLE);
+        line = line.copy().append(Text.literal("  ")).append(
+                Text.translatable("hud.sparkdlc.natsume.charges", component.charges()).formatted(Formatting.LIGHT_PURPLE));
+        String[] tasks = { "watch", "knife", "alone", "poison" };
+        for (int index = 0; index < tasks.length; index++) {
+            Text task = Text.translatable("hud.sparkdlc.natsume.task." + tasks[index], component.knifeHits());
+            Formatting color = (component.taskMask() & (1 << index)) == 0 ? Formatting.LIGHT_PURPLE : Formatting.GREEN;
+            String prefix = color == Formatting.GREEN ? "✓ " : "• ";
+            context.drawTextWithShadow(client.textRenderer, Text.literal(prefix).append(task).formatted(color),
+                    8, context.getScaledWindowHeight() - 104 + index * 11, 0xFFFFFF);
+        }
         // Same slot as the other skill readouts: centred, just above the action bar.
         // 与其它技能提示同位置：居中，动作栏正上方。
         context.drawCenteredTextWithShadow(client.textRenderer, line,

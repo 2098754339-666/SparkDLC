@@ -57,6 +57,7 @@ public final class BellRingerEchoService {
         // 所有者决定：回响以 Wathe 对局时间支付；钟声、任务与 60 秒期限均从此刻开始。
         time.addTime(-BellRingerRules.ECHO_TIME_COST_TICKS);
         broadcastToll(world);
+        BellRingerBuffs.startAura(caster);
         long now = world.getTime();
         UUID match = BellRingerMatch.currentId();
         for (ServerPlayerEntity player : List.copyOf(world.getPlayers())) {
@@ -65,7 +66,8 @@ public final class BellRingerEchoService {
                 // Already-affected players are skipped: no stacking and no deadline refresh (owner decision 12).
                 // 已受影响的玩家直接跳过：不叠加、不刷新期限（所有者决定 12）。
                 case AFFECTED -> {
-                    if (!component.hasEchoTask()) {
+                    if (!component.hasEchoTask()
+                            && dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeComponent.KEY.get(player).purpleType() == null) {
                         assignEchoTask(player, component, now, match);
                     }
                 }

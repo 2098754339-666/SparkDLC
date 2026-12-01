@@ -885,97 +885,18 @@ Current build baseline:
   - Letter: Wathe's killer letter with Dominator `tooltip3` / `tooltip4`, recoloured by
     `mixin/role/killer/dominator/GameFunctionsDominatorLetterMixin` from the `.a`-`.e` segments, which concatenate to the plain
     lines. Lang: `hud.sparkdlc.dominator.*`, `tip.letter.dominator.*`, one-sentence `announcement.goal(s)`.
-- `role/killer/natsume/`: 夏目安安 Natsume Anan (`sparkdlc:natsume_anan`, color `0xC5B4FF`), a killer hypnotist
-  contributed in PR #194 and fixed in review (2026-11-04); every number and pure gate lives in `NatsumeRules`. Mixin in
-  `mixin/role/killer/natsume/`, client in `client/role/killer/natsume/` plus `client/hud/NatsumeHudRenderer` and `client/mixin/role/killer/natsume/`.
-  - Registration: a SparkFactionAPI killer (Wathe-native killer, REAL mood, 8 s `maxSprintTime`, round clock, the
-    default one-player spawn group) registered after the Dominator and the Accountant, right before the Insider (the
-    fork also put it after the Accountant), and guessed in the killer block right after the Dominator, before the
-    Murderous Witch. The hypnosis lock also refuses the Accountant's `sparkdlc:accountant_withdraw`, since it is on
-    the Control Expert stun list.
-    No witch skill (not in `isRegisteredSkillRole`), never in the `gui.sparkdlc.skills` panel, never a Black
-    Raven disguise target. The accessor is `SparkDlcRoleRegistry.natsumeAnan()`; `SparkDlcRoles` has none.
-  - State: `NatsumeComponent` (`sparkdlc:natsume_anan_player`, `NEVER_COPY`, appended last in the CCA list and in
-    `fabric.mod.json`) on every player: the hypnosis end tick, caster and world, and her cooldown ready tick, all
-    absolute world ticks kept on the server. Only the shown hypnosis and cooldown seconds sync, to the owner only and
-    when they change; the client never predicts them. NBT keeps only the ready tick, so a relog never resumes a
-    hypnosis. Role assignment, Wathe's `ResetPlayer` and round finalize clear both; a disconnect ends the hypnosis. No
-    static per-player state (the blocked-notice throttle is a transient component field).
-  - Cooldown: 60 s at role assignment and 90 s after each cast, exposed as the SparkFactionAPI role-skill store
-    `sparkdlc:natsume_hypnosis` (`cooldown/provider/RoleForcedCooldowns`, appended last after the Dominator key,
-    `RAISED_READY_TICK`, nominal 90 s; remaining time includes the opening cooldown). The skill has no item, so the
-    admin `clearCooldown` (held item only) does not reach it.
-  - Menu and cast (`NatsumeService`; C2S `sparkdlc:request_natsume_menu` (empty) and
-    `sparkdlc:confirm_natsume_target` (target UUID), S2C `sparkdlc:open_natsume_menu`): both C2S run
-    `NatsumeRules.casterVerdict` in the Dominator's order (raw role, exactly ACTIVE round, alive, not spectating, not
-    swallowed, not held by a Ninja hook, not NoellesRoles-silenced, not SparkTraits role-skill blocked, not hypnotised
-    herself, ready) with Fear last; a Fear refusal sends the Grand Witch "skill blocked" line, every other refusal is
-    silent and free. The menu lists herself first (owner: self-target allowed), then every player in her world who
-    passes `isTargetable`: living participant, not spectating, same world, not swallowed, not inside a Rift Gate, then
-    SparkFactionAPI `canAffectPlayer` with the action id `sparkdlc:natsume_hypnosis`. The cast re-checks the target
-    and, for anyone but herself, needs 3 blocks (`RANGE`) and block line of sight (`canSee`, no hypnosis through
-    walls); the `too_far` / `no_line_of_sight` refusals cost nothing.
-  - Hypnosis: a cast restarts her 90 s cooldown and starts or extends (never shortens) the victim's window: 12 s for a
-    non-police civilian, 8 s for everyone else (`durationTicksFor`: Loose End `wathe:loose_end` and police by raw role,
-    police meaning a `PoliceRoles` member whose base faction is civilian, so the Insider and Corrupt Cop are not
-    police; otherwise SparkFactionAPI's effective faction, so a SparkTraits Impostor civilian reads as a killer). The
-    victim gets Blindness for exactly the rest of the window (no particles or icon; a longer blindness is kept), and
-    the cast stops what is running, like a Control Expert stun: `clearActiveItem`, the Seeker remote session
-    (`BLOCKED`) and the Black Raven crow session (`STUNNED`). The window ends early and silently when the round leaves
-    ACTIVE or the victim dies, spectates or changes world.
-  - Lock (owner decision: every victim, whatever their faction): `NatsumeHypnosisGuards` registers the five Fabric
-    player callbacks in its own `sparkdlc:natsume_hypnosis` phase ordered before the default phase, on both sides
-    (a client FAIL predicts and sends nothing; the server is the authority). Item use and entity attacks always fail
-    (a bare-hand strike can be a role skill, e.g. Mighty Force); block use, entity use and block attacks fail only with
-    something in the acting hand, so an empty hand still opens doors. `mixin/role/killer/natsume/NatsumeHypnosisPayloadGuardMixin`
-    (common config; wraps `ServerPlayNetworkAddon#receive`'s `MinecraftServer#execute` like the crow-body guard)
-    drops, on the server thread, every Control Expert stun-listed payload plus `cross_sword_stab`, `swordfish_stab` and
-    her own two ids; on Netty it reads ids only. Refusals show `message.sparkdlc.natsume.blocked` at most once per
-    second; the crow pose stream is dropped silently.
-  - Sanity and breakdown: each time the shown second drops (exactly 12 drains in a 12 s window), a REAL-mood victim
-    loses 0.04 sanity, floored at -1; FAKE-mood victims are not drained. A victim at -1 inside the window is killed
-    after the world loop with Wathe's own `killPlayer(victim, true, caster, MENTAL_BREAKDOWN, true)`, credited to her
-    when she is online (owner); a self-hypnosis breakdown has no killer, like Wathe's own.
-  - Sounds and lines: an amethyst chime at the victim on cast (a world sound), a warden roar every 2 s that only the
-    victim hears (`playSoundToPlayer`, owner), her `cast` line, and the victim's `hypnotised`, per-second `remaining`
-    and final `ended` action-bar lines.
-  - Shop (`NatsumeShopRules`, applied on both sides through `BuildShopEntries`): exact plain Wathe ids only. Seven rows
-    go: `grenade` (which also drops SparkStrength's M67, appended only while a grenade row sells), `psycho_mode`,
-    `scorpion`, `note`, `crowbar`, `firecracker` and the dead `blackout`. `poison_vial` is repriced to 25 coins with
-    every other Builder field kept; all other rows are untouched.
-  - Deny lists: both C2S ids are on the Control Expert stun (so also the Raven Form body), Grand Witch Fear, Seeker
-    session, Rift occupant and Knight duel lists, next to the Dominator's; the S2C menu is on none.
-  - Replay (`NatsumeReplay`): one `skill_use` under her role id, `action` `hypnosis` with `target`, rendered as
-    `replay.skill.sparkdlc.natsume.effect`.
-  - Client (presentation only; the server decides every cast, lock and timer):
-    - Picker: the raw-role branch of `SparkDLCClient`'s ability-key dispatch (right before Noa's) calls
-      `NatsumeClientModule.onAbilityKey`, which sends the empty request unless she is hypnotised. The S2C menu opens
-      `NatsumeTargetScreen`, a 6-column grid of `NatsumeTargetButton` tiles (shop TOOL frame, player-list head and
-      hat, name as tooltip only (owner 2026-11-03), `C5B4FF` selection border) with Back and Confirm.
-    - Instinct gate: `client/mixin/role/killer/natsume/NatsumeInstinctGateMixin` (`@WrapMethod` on `WatheClient`'s
-      `getInstinctHighlight`, `isInstinctEnabled` and `isInstinctEnabledAndIsKiller`, in `watheClientMixinContracts`)
-      answers -1 / false while `NatsumeClientState.bindsLocalPlayer` holds (confirmed server, living participant, own
-      synced hypnosis), so the instinct light and every key-gated highlight go; vanilla server GLOWING stays.
-    - HUD garble: `NatsumeHudGarbleScopeMixin` scopes it to `InGameHud.render` and suspends it for `renderChat` and
-      `renderHeldItemTooltip`; `NatsumeGarbleMixin` swaps the `Text` and `String` arguments of `DrawContext.drawText`
-      at HEAD (`@ModifyVariable`) and suspends for `drawItemInSlot`. Nothing is garbled with a screen open, and her own
-      `message.sparkdlc.natsume.*` / `hud.sparkdlc.natsume.*` keys are exempt by translation key. The garble is
-      stable per 5-tick bucket and keeps styles and glyph widths.
-    - Mood icon: `NatsumeMoodRendererMixin` (`@WrapOperation` on `MoodRenderer.renderCivilian`'s only icon draw, the
-      call Noa's mixin wraps too, in `watheClientMixinContracts`) swaps Wathe's three icons for the
-      `sparkdlc:hud/natsume_mood_*` sketchbook sprites for the local living Natsume on a confirmed server; as a
-      REAL-mood killer her icon is drawn by `renderCivilian`. The faction mood flag wrap on the same call
-      (`client/hud/moodflag/`) never covers her sketchbook with the Conscience flag.
-    - HUD layer: `RoleHudDispatcher.renderNatsume` (a `renderTail` layer right before the Saboteur's; confirmed
-      server, living local player) draws `NatsumeHudRenderer`'s centred line 86 px above the bottom: the cooldown
-      seconds or the ready hint with the ability key, hidden with F1 or a screen open.
-  - Owner decisions (2026-11-04): no Noa immunity; the item and skill lock applies to every victim; self-target
-    allowed; neither the M67 nor the blackout is in her shop.
-  - Open: SparkStrength `TaotieHeadRules.DAZE_BLOCKED_PAYLOADS` and SparkFactionAPI
-    `AntiFastRoundRules.BLOCKED_PAYLOADS` do not list her two C2S ids yet; a hypnosis does not end SparkStrength drone
-    or Spiritualist sessions or an already summoned Mini Wither (the lock only refuses new actions); the menu sends
-    real profile names (no disguise or Emma visible-name mapping); the 8 s for neutrals, witches and Jiahao is a
-    coordinator default (`NatsumeRules.durationTicks` is the single switch).
+- `role/killer/natsume/`: 夏目安安 (`sparkdlc:natsume_anan`), a killer with real sanity and fixed Close Quarters.
+  - Watches one corpse for 5 seconds, lands ten left-click knife strikes, stays 10 blocks from other living
+    players for 5 seconds, and applies poison with a vial. Each pair of completed tasks earns a hypnosis charge
+    (opening 0, cap 2), and the four tasks cycle when completed.
+  - Hypnosis selects a living participant and one of the four Wathe tasks. Existing tasks are completed with
+    their sanity recovery, without other rewards. The imposed task is purple and expires after 20 seconds.
+    Failure locks item use for 15 seconds, including items picked up during the lock. Valid casts consume one
+    charge and start a 30-second cooldown. No real sanity or Savior starts a free 5-second cooldown.
+  - Negative sanity grants a Witch Factor and shows her role color to factor viewers. During the 20-second
+    mania, knives ignore cooldowns (including forced melee floors); expiry commits a terminal death.
+  - The server owns all counters and validates the picker. Only the owner receives her task and charge HUD state.
+    The sketchbook mood icon stays. Poison vials remain priced at 25 coins in her restricted killer shop.
 - `role/killer/specter/`: the Specter (`sparkdlc:specter`, 幽魂, color `0x6B2F2F`), contributed in PR #207 and
   fixed in review (2026-11-09); every number and shared gate lives in `SpecterRules`. Mixins in `mixin/role/killer/specter/`,
   client in `client/role/killer/specter/`, `client/hud/SpecterHudRenderer` and `client/mixin/role/killer/specter/`

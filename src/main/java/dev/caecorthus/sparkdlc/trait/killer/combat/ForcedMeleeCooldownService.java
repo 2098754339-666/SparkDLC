@@ -82,6 +82,8 @@ public final class ForcedMeleeCooldownService {
     }
 
     public static int remainingTicks(PlayerEntity player, Item item) {
+        if (player != null && item == dev.doctor4t.wathe.index.WatheItems.KNIFE
+                && dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeTasks.manic(player)) return 0;
         if (player == null || item == null) return 0;
         if (player.getWorld().isClient) {
             if (!player.getUuid().equals(clientOwner)) return 0;

@@ -130,6 +130,11 @@ public final class TraitAssignmentService {
                 lastEscapeCap
         );
         forcePigOntoPigGod(gameComponent, traitWorld, plans);
+        for (PlayerPlan plan : plans) {
+            if (dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeRules.isNatsume(gameComponent.getRole(plan.player()))) {
+                plan.forceRequiredTrait(dev.caecorthus.sparkdlc.trait.killer.KillerTraits.CLOSE_QUARTERS);
+            }
+        }
         enforceRandomDepressionCap(plans, players.size());
         return new RoundPlan(plans);
     }

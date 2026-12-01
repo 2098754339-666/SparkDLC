@@ -1,8 +1,11 @@
 package dev.caecorthus.sparkdlc.role.civilian.knight.duel;
 
 import dev.caecorthus.sparkdlc.SparkDlcDeathReasons;
+import dev.caecorthus.sparkdlc.role.civilian.knight.KnightRules;
 import dev.caecorthus.sparkdlc.role.civilian.saint.SaintGunShotService;
 import dev.caecorthus.sparkdlc.role.civilian.savior.SaviorRules;
+import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.game.GameConstants;
 import dev.doctor4t.wathe.game.GameFunctions;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -53,6 +56,8 @@ public final class KnightDuelInterference {
             SparkDlcDeathReasons.FIEND_DEVOURED,
             SparkDlcDeathReasons.CRIMSON_WITHER_SKULL,
             SparkDlcDeathReasons.STRANGLED,
+            dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.AXE_DEATH,
+            dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.ARROW_DEATH,
             SparkDlcDeathReasons.SPHINX_HAO_FIST,
             // Savior pistol and lightsaber: terminal, but still a player's kill. / 救世主手枪与光剑：终结死因，但仍是玩家击杀。
             SaviorRules.PISTOL_DEATH_REASON,
@@ -78,20 +83,37 @@ public final class KnightDuelInterference {
      * 由 {@code killPlayer} 的 HEAD mixin 调用：这是 Wathe 把可能致死的伤害转为击杀的确切位置，早于所有保护监听。
      * 这里绝不取消击杀本身，只处死攻击者。死因必须属于上面的人为致死原因集合。
      */
-    public static void onKillPlayer(ServerPlayerEntity victim, @Nullable ServerPlayerEntity attacker, Identifier reason) {
+    public static @Nullable ServerPlayerEntity onKillPlayer(ServerPlayerEntity victim,
+            @Nullable ServerPlayerEntity attacker, Identifier reason) {
         if (reason == null || !HUMAN_LETHAL_REASONS.contains(reason)) {
-            return;
+            return null;
         }
         if (attacker == null || attacker == victim || !isThirdParty(victim, attacker)) {
-            return;
+            return null;
         }
         // The Saint's gunshot never kills (it roots and lights the target up instead), so it is a non-lethal hit and,
         // like every other non-lethal hit, no interference. This HEAD runs long before her replacement of the kill.
         // 圣徒的枪击永不致死（改为禁锢并点亮目标），属于非致死命中，与其他非致死命中一样不算干扰决斗。本 HEAD 远早于她对击杀的替换。
         if (SaintGunShotService.isNonLethalShot(victim, attacker, reason)) {
-            return;
+            return null;
         }
+        ServerWorld world = victim.getServerWorld();
+        KnightDuelWorldComponent duel = KnightDuelWorldComponent.KEY.get(world);
+        // Snapshot the pair and faction before punishing the attacker or ending the duel.
+        // 在处死干扰者或结束决斗前，记录决斗双方和干扰者的阵营。
+        ServerPlayerEntity knight = duel.isTarget(victim.getUuid())
+                && KnightRules.isGoodForKnight(attacker, GameWorldComponent.KEY.get(world))
+                ? world.getPlayerByUuid(duel.knight()) instanceof ServerPlayerEntity player ? player : null
+                : null;
         punish(attacker);
+        return knight;
+    }
+
+    public static void afterKill(ServerPlayerEntity victim, @Nullable ServerPlayerEntity knight) {
+        if (knight != null && GameWorldComponent.KEY.get(victim.getWorld()).isPlayerDead(victim.getUuid())
+                && !SparkTraitsApi.isLastStandDeathIntercepted(victim)) {
+            punish(knight);
+        }
     }
 
     /**

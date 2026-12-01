@@ -37,6 +37,15 @@ public abstract class MoodRendererTaskRendererBellEchoMixin {
             boolean fakeMood,
             CallbackInfoReturnable<Boolean> cir
     ) {
+        var viewer = net.minecraft.client.MinecraftClient.getInstance().player;
+        if (viewer != null && task != null) {
+            var hypnosis = dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeComponent.KEY.get(viewer);
+            if (hypnosis.purpleType() == task.getType()) {
+                this.text = Text.translatable("hud.sparkdlc.natsume.purple_task", Text.translatable(task.getName()),
+                        hypnosis.getHypnosisSeconds()).formatted(net.minecraft.util.Formatting.LIGHT_PURPLE);
+                return;
+            }
+        }
         Text echoLine = BellEchoTaskLine.resolve(task);
         if (echoLine != null) {
             this.text = echoLine;

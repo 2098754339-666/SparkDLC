@@ -37,6 +37,7 @@ public final class NinjaFeatureService {
         }
         registered = true;
         NinjaShopService.register();
+        NinjaSecondSkill.registerLifecycle();
         NinjaGrappleService.register();
         KillPlayer.BEFORE.register(NinjaFeatureService::beforeKill);
         KillPlayer.AFTER.register(NinjaFeatureService::afterKill);
@@ -45,6 +46,7 @@ public final class NinjaFeatureService {
     public static void assignForRole(ServerPlayerEntity player, Role role) {
         // A (re)assigned role ends any hook still out, whoever holds the item. / 重新分配职业时结束仍在外的钩爪，无论谁持有。
         NinjaGrappleService.discardHook(player);
+        NinjaSecondSkill.assign(player, NinjaRules.isNinja(role));
         WitchPlayerComponent component = WitchPlayerComponent.KEY.get(player);
         if (!NinjaRules.isNinja(role)) {
             component.clearNinjaParryWindow();

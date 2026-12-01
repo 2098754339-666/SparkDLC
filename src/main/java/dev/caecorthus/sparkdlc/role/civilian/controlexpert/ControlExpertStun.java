@@ -49,7 +49,7 @@ public final class ControlExpertStun {
             return true;
         }
         ControlExpertStatusComponent status = ControlExpertStatusComponent.KEY.get(player);
-        return status.isStunned() && ControlExpertTargeting.isParticipant(player);
+        return (status.isStunned() || status.hasInputHold()) && ControlExpertTargeting.isParticipant(player);
     }
 
     /**

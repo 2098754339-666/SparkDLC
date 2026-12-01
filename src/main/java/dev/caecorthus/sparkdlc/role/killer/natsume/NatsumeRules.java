@@ -44,8 +44,8 @@ public final class NatsumeRules {
     public static final int COLOR = 0xC5B4FF;
 
     /** Cooldowns: 60 s at role assignment, 90 s after each cast. 冷却：分配职业时 60 秒，每次施放后 90 秒。 */
-    public static final int INITIAL_COOLDOWN_TICKS = 60 * TickTime.TICKS_PER_SECOND;
-    public static final int COOLDOWN_TICKS = 90 * TickTime.TICKS_PER_SECOND;
+    public static final int INITIAL_COOLDOWN_TICKS = 0;
+    public static final int COOLDOWN_TICKS = 30 * TickTime.TICKS_PER_SECOND;
 
     /** Hypnosis on a non-police civilian: 12 s. 非警察平民的催眠时长：12 秒。 */
     public static final int HYPNOSIS_TICKS = 12 * TickTime.TICKS_PER_SECOND;

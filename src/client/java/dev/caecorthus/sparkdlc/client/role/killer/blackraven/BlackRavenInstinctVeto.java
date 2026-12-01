@@ -4,6 +4,7 @@ import dev.caecorthus.sparkdlc.client.render.LocalViewerSnapshot;
 import dev.caecorthus.sparkdlc.net.version.SparkDlcServerConnection;
 import dev.caecorthus.sparkdlc.role.killer.blackraven.BlackRavenRules;
 import dev.caecorthus.sparkdlc.role.killer.blackraven.crow.BlackRavenCrowForm;
+import dev.caecorthus.sparkdlc.role.killer.blackraven.disguise.BlackRavenDisguiseComponent;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.game.GameFunctions;
@@ -47,7 +48,8 @@ public final class BlackRavenInstinctVeto {
             return false;
         }
         Role targetRole = GameWorldComponent.KEY.get(targetPlayer.getWorld()).getRole(targetPlayer);
-        if (!BlackRavenRules.isBlackRaven(targetRole)) {
+        if (!BlackRavenRules.isBlackRaven(targetRole)
+                || !BlackRavenDisguiseComponent.KEY.get(targetPlayer).hidesSkillOutline()) {
             return false;
         }
         return vetoes(

@@ -44,8 +44,10 @@ public abstract class GameFunctionsUsecPsychoArmourMixin {
             psycho.setArmour(psycho.getArmour() - 1);
             psycho.sync();
             victim.playSoundToPlayer(WatheSounds.ITEM_PSYCHO_ARMOUR, SoundCategory.MASTER, 5.0F, 1.0F);
+            Identifier source = UsecShieldPierce.scopedAmmo(victim, killer, deathReason) == null
+                    ? dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.BREW : UsecRules.RIFLE_ITEM_ID;
             var event = GameRecordManager.event(GameRecordTypes.SHIELD_BLOCKED).actor(victim)
-                    .put("source", UsecRules.RIFLE_ITEM_ID.toString()).put("death_reason", deathReason.toString())
+                    .put("source", source.toString()).put("death_reason", deathReason.toString())
                     .putInt("armour_remaining", psycho.getArmour());
             if (killer != null) {
                 event.target(killer);

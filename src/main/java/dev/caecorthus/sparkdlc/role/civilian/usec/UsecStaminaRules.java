@@ -45,7 +45,8 @@ public final class UsecStaminaRules {
      * 判定，因此绝不会有第二个 mixin 再次翻倍。
      */
     public static boolean boostsRole(@Nullable Role role) {
-        return UsecRules.isUsec(role) || BearRules.isBear(role);
+        return UsecRules.isUsec(role) || BearRules.isBear(role)
+                || dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveRules.isDetective(role);
     }
 
     /**

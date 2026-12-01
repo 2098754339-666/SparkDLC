@@ -179,6 +179,7 @@ public final class RoleEvents {
         AthleteFeatureService.register();
         NoaFeatureService.register();
         NinjaFeatureService.register();
+        dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.register();
         HunterFeatureService.register();
         OrthopedistSkillService.registerReplayFormatter();
         // The Orthopedist's economy and Exoskeleton shop (owner 2026-11-28): money visibility, then the shop entry.

@@ -3,6 +3,7 @@ package dev.caecorthus.sparkdlc.client.mixin.role.killer.blackraven;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.caecorthus.sparkdlc.client.role.killer.blackraven.BlackRavenInstinctVeto;
+import dev.caecorthus.sparkdlc.role.killer.blackraven.crow.BlackRavenCrowForm;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,7 +24,7 @@ public abstract class BlackRavenOutlineVetoMixin {
     @WrapMethod(method = "hasOutline")
     private boolean sparkdlc$vetoBlackRavenOutline(Entity entity, Operation<Boolean> original) {
         if (BlackRavenInstinctVeto.hides(MinecraftClient.getInstance().player, entity)) {
-            return false;
+            return !BlackRavenCrowForm.isBodyOrCrow(entity) && entity.isGlowing();
         }
         return original.call(entity);
     }

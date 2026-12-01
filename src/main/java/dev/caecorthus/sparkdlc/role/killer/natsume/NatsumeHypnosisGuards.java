@@ -152,7 +152,8 @@ public final class NatsumeHypnosisGuards {
      * 服务端主线程、被调度的 Runnable 内调用：返回 true 时丢弃该数据包（非静默时附带节流提示）。
      */
     public static boolean refusesPayload(@Nullable ServerPlayerEntity sender, @Nullable Identifier payloadId) {
-        if (!isLocked(sender)) {
+        if (!isLocked(sender) || sender == null || payloadId == null
+                || !isItemAction(payloadId)) {
             return false;
         }
         if (payloadId == null || !SILENT_PAYLOADS.contains(payloadId)) {
@@ -161,13 +162,20 @@ public final class NatsumeHypnosisGuards {
         return true;
     }
 
+    private static boolean isItemAction(Identifier id) {
+        return GeneratedPayloadPolicy.DUEL_WEAPON.contains(id)
+                || Identifier.of("sparkdlc", "accountant_withdraw").equals(id)
+                || Identifier.of("wathe", "gunshoot").equals(id) || Identifier.of("wathe", "knifestab").equals(id);
+    }
+
     /** Throttle; a negative {@code last} means never and a clock that went back never blocks. / 节流判定。 */
     static boolean noticeDue(long now, long last) {
         return last < 0 || now < last || now - last >= NOTICE_INTERVAL_TICKS;
     }
 
     private static ActionResult verdict(PlayerEntity player, Hand hand, Interaction interaction) {
-        if (!blocks(isLocked(player), interaction, player.getStackInHand(hand).isEmpty())) {
+        if (player.getStackInHand(hand).isEmpty()
+                || !blocks(isLocked(player), interaction, false)) {
             return ActionResult.PASS;
         }
         notifyBlocked(player);

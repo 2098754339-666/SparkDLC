@@ -799,38 +799,6 @@ def watheClientMixinContracts = [
                 providerDescriptor: "(Ldev/doctor4t/wathe/cca/PlayerMoodComponent\$TrainTask;FZ)Z"
         ],
         [
-                // 夏目安安 hypnosis: no instinct at all for the hypnotised viewer (outermost veto + both keyed gates).
-                // 夏目安安催眠：被催眠的观察者完全没有本能（最外层否决 + 两个按键入口）。
-                configName: "role.killer.natsume.NatsumeInstinctGateMixin",
-                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/killer/natsume/NatsumeInstinctGateMixin.class",
-                handler: "sparkdlc\$vetoHypnotisedInstinct",
-                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
-                selector: "getInstinctHighlight(Lnet/minecraft/class_1297;)I",
-                providerEntry: "dev/doctor4t/wathe/client/WatheClient.class",
-                providerMethod: "getInstinctHighlight",
-                providerDescriptor: "(Lnet/minecraft/class_1297;)I"
-        ],
-        [
-                configName: "role.killer.natsume.NatsumeInstinctGateMixin",
-                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/killer/natsume/NatsumeInstinctGateMixin.class",
-                handler: "sparkdlc\$gateHypnotisedInstinct",
-                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
-                selector: "isInstinctEnabled()Z",
-                providerEntry: "dev/doctor4t/wathe/client/WatheClient.class",
-                providerMethod: "isInstinctEnabled",
-                providerDescriptor: "()Z"
-        ],
-        [
-                configName: "role.killer.natsume.NatsumeInstinctGateMixin",
-                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/killer/natsume/NatsumeInstinctGateMixin.class",
-                handler: "sparkdlc\$gateHypnotisedKillerInstinct",
-                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
-                selector: "isInstinctEnabledAndIsKiller()Z",
-                providerEntry: "dev/doctor4t/wathe/client/WatheClient.class",
-                providerMethod: "isInstinctEnabledAndIsKiller",
-                providerDescriptor: "()Z"
-        ],
-        [
                 // Hunter shotgun: confirms the predicted first-person flash against Wathe's muzzle packet.
                 // 猎人霰弹枪：用 Wathe 枪口数据包核对预测的第一人称火焰。
                 configName: "role.killer.hunter.DoubleBarrelOwnMuzzlePacketMixin",

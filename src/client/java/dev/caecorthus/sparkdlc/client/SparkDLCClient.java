@@ -556,6 +556,19 @@ public final class SparkDLCClient implements ClientModInitializer {
         GrandWitchClientModule.register();
         ApprenticeClientModule.register();
         SpecterClientModule.register();
+        dev.caecorthus.sparkdlc.client.role.civilian.detective.DetectiveDeductionClient.register();
+        dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityRegistry.register(
+                dev.caecorthus.sparkdlc.role.killer.ninja.NinjaRules.ROLE_ID,
+                new dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityHandler() {
+                    @Override
+                    public void onPressed(MinecraftClient client) {
+                        if (ClientPlayNetworking.canSend(
+                                dev.caecorthus.sparkdlc.role.killer.ninja.UseNinjaSecondSkillC2SPacket.ID)) {
+                            ClientPlayNetworking.send(
+                                    new dev.caecorthus.sparkdlc.role.killer.ninja.UseNinjaSecondSkillC2SPacket());
+                        }
+                    }
+                });
         // 二阶堂希罗 (2026-11-11): role-owned HUD hub. / 二阶堂希罗（2026-11-11）：职业自有 HUD 注册中心。
         HiroClientModule.register();
         WitchMaidenClientModule.register();
@@ -572,8 +585,7 @@ public final class SparkDLCClient implements ClientModInitializer {
         KnightSwordClient.register();
         KnightDuelClient.register();
         dev.caecorthus.sparkdlc.client.role.killer.dominator.DominatorClientModule.register();
-        // 夏目安安 (PR #194): the target-menu receiver (instinct is gated by NatsumeInstinctGateMixin).
-        // 夏目安安（PR #194）：目标菜单接收器（本能由 NatsumeInstinctGateMixin 屏蔽）。
+        // 夏目安安: the hypnosis target-and-task menu receiver. / 夏目安安：催眠目标与任务选择器。
         dev.caecorthus.sparkdlc.client.role.killer.natsume.NatsumeClientModule.register();
         SaviorClient.register();
         ProphetClientModule.register();
