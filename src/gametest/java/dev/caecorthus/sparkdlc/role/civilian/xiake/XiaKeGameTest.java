@@ -21,15 +21,21 @@ import dev.doctor4t.wathe.game.GameConstants;
 import dev.doctor4t.wathe.game.GameFunctions;
 import dev.doctor4t.wathe.game.rotation.RoleCategory;
 import dev.doctor4t.wathe.index.WatheItems;
+import dev.doctor4t.wathe.index.tag.WatheItemTags;
 import dev.doctor4t.wathe.record.GameRecordManager;
+import dev.doctor4t.wathe.util.GunShootPayload;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
@@ -138,13 +144,36 @@ public final class XiaKeGameTest implements FabricGameTest {
             test.assertEquals(100, ExactItemCooldowns.remainingTicks(victim, WatheItems.KNIFE), "5 s item lock");
             test.assertEquals(200, ExactItemCooldowns.remainingTicks(actor, SparkDlcItems.gunOfBenevolence()), "10 s shot cooldown");
             test.assertFalse(game.state.isPlayerDead(victim.getUuid()), "gun is nonlethal");
-            actor.setStackInHand(Hand.MAIN_HAND, net.minecraft.item.ItemStack.EMPTY);
+            actor.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
             var dropped = new ItemEntity(game.world, actor.getX(), actor.getY(), actor.getZ(), WatheItems.REVOLVER.getDefaultStack());
             dropped.onPlayerCollision(actor);
             test.assertFalse(actor.getInventory().contains(stack -> stack.isOf(WatheItems.REVOLVER)), "Xia Ke cannot pick up guns");
             GameFunctions.killPlayer(actor, false, victim, GameConstants.DeathReasons.GUN);
             test.assertTrue(!game.world.getEntitiesByClass(ItemEntity.class, actor.getBoundingBox().expand(3),
                     item -> item.getStack().isOf(WatheItems.REVOLVER)).isEmpty(), "Xia Ke drops a plain revolver upon death");
+        }
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void benevolenceGunIsNoWatheGun(TestContext test) {
+        try (var game = new Round(test)) {
+            FakePlayer actor = game.add(role(), 0, 0);
+            FakePlayer target = game.add(WatheRoles.KILLER, 0, 2);
+            ItemStack gun = SparkDlcItems.gunOfBenevolence().getDefaultStack();
+            test.assertFalse(gun.isIn(WatheItemTags.GUNS), "the 仁之枪 stays out of wathe:guns");
+            actor.setStackInHand(Hand.MAIN_HAND, gun);
+            var context = new ShotContext(game.world.getServer(), actor, ServerPlayNetworking.getSender(actor));
+            new GunShootPayload.Receiver().receive(new GunShootPayload(target.getId()), context);
+            test.assertFalse(game.state.isPlayerDead(target.getUuid()), "a forged wathe:gunshoot with the 仁之枪 kills no one");
+            actor.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+            new ItemEntity(game.world, actor.getX(), actor.getY(), actor.getZ(), WatheItems.REVOLVER.getDefaultStack())
+                    .onPlayerCollision(actor);
+            test.assertFalse(actor.getInventory().contains(stack -> stack.isOf(WatheItems.REVOLVER)),
+                    "Xia Ke still cannot pick up guns");
+            new ItemEntity(game.world, actor.getX(), actor.getY(), actor.getZ(), gun.copy()).onPlayerCollision(actor);
+            test.assertTrue(actor.getInventory().contains(stack -> stack.isOf(SparkDlcItems.gunOfBenevolence())),
+                    "Xia Ke can pick his own 仁之枪 up again");
         }
         test.complete();
     }
@@ -169,6 +198,8 @@ public final class XiaKeGameTest implements FabricGameTest {
                 test.assertFalse(XiaKeInquest.submit(actor, new XiaKePackets.Submit(token, GameConstants.DeathReasons.KNIFE,
                         killer.getUuid(), WatheRoles.CIVILIAN.identifier())), "current role is the wrong answer");
                 test.assertEquals(300, shop.getBalance(), "wrong verdict still costs 150");
+                // Back on the killer side: only a killer outside the good side is executed.
+                game.state.addRole(killer, WatheRoles.KILLER);
                 test.assertTrue(XiaKeInquest.submit(actor, answer(actor, body, killer)), "same corpse can be guessed again");
                 test.assertEquals(150, shop.getBalance(), "correct verdict costs 150");
                 IronManPlayerComponent.KEY.get(killer).applyBuff();
@@ -195,10 +226,62 @@ public final class XiaKeGameTest implements FabricGameTest {
         test.complete();
     }
 
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void inquestSparesTheGoodSideAndChargesNothingForUnavailableSuspects(TestContext test) {
+        try (var game = new Round(test)) {
+            FakePlayer actor = game.add(role(), 0, 0);
+            FakePlayer goodKiller = game.add(WatheRoles.CIVILIAN, 0, 2);
+            FakePlayer killer = game.add(WatheRoles.KILLER, 0, 3);
+            FakePlayer goodVictim = game.add(WatheRoles.CIVILIAN, 1, 1);
+            FakePlayer selfVictim = game.add(WatheRoles.CIVILIAN, -1, 1);
+            FakePlayer killerVictim = game.add(WatheRoles.CIVILIAN, 1, -1);
+            FakePlayer laterVictim = game.add(WatheRoles.CIVILIAN, -1, -1);
+            GameRecordManager.startMatch(game.world, game.state);
+            try {
+                var shop = PlayerShopComponent.KEY.get(actor);
+                shop.setBalance(1000);
+                GameFunctions.killPlayer(goodVictim, true, goodKiller, GameConstants.DeathReasons.KNIFE);
+                test.assertTrue(XiaKeInquest.submit(actor, new XiaKePackets.Submit(XiaKeInquest.open(actor, game.body(goodVictim)),
+                        GameConstants.DeathReasons.KNIFE, goodKiller.getUuid(), WatheRoles.CIVILIAN.identifier())),
+                        "a good-side killer can be named correctly");
+                test.assertEquals(850, shop.getBalance(), "a correct verdict on the good side still costs 150");
+                GameFunctions.killPlayer(selfVictim, true, actor, GameConstants.DeathReasons.KNIFE);
+                test.assertTrue(XiaKeInquest.submit(actor, new XiaKePackets.Submit(XiaKeInquest.open(actor, game.body(selfVictim)),
+                        GameConstants.DeathReasons.KNIFE, actor.getUuid(), XiaKe.ID)), "the Xia Ke can name himself");
+                test.assertEquals(700, shop.getBalance(), "a correct verdict on himself still costs 150");
+
+                GameFunctions.killPlayer(killerVictim, true, killer, GameConstants.DeathReasons.KNIFE);
+                UUID token = XiaKeInquest.open(actor, game.body(killerVictim));
+                test.assertFalse(XiaKeInquest.submit(actor, new XiaKePackets.Submit(token, GameConstants.DeathReasons.KNIFE,
+                        goodVictim.getUuid(), WatheRoles.CIVILIAN.identifier())), "a dead suspect is refused");
+                test.assertEquals(700, shop.getBalance(), "a dead suspect costs nothing");
+                test.assertTrue(XiaKeInquest.submit(actor, new XiaKePackets.Submit(token, GameConstants.DeathReasons.KNIFE,
+                        killer.getUuid(), WatheRoles.KILLER.identifier())), "the session stays open after a refusal");
+                test.assertEquals(550, shop.getBalance(), "the real verdict costs 150");
+                GameFunctions.killPlayer(laterVictim, true, killer, GameConstants.DeathReasons.KNIFE);
+                test.assertFalse(XiaKeInquest.submit(actor, answer(actor, game.body(laterVictim), killer)),
+                        "a suspect already awaiting execution is refused");
+                test.assertEquals(550, shop.getBalance(), "an already-sentenced suspect costs nothing");
+
+                game.clock.setTime(game.start + 100);
+                XiaKeInquest.tick(game.world);
+                test.assertTrue(game.state.isPlayerDead(killer.getUuid()), "the killer-side killer is executed");
+                test.assertFalse(game.state.isPlayerDead(goodKiller.getUuid()), "a good-side killer is never executed");
+                test.assertFalse(game.state.isPlayerDead(actor.getUuid()), "the Xia Ke never executes himself");
+            } finally {
+                GameRecordManager.endMatch(game.world);
+            }
+        }
+        test.complete();
+    }
+
     private static XiaKePackets.Submit answer(FakePlayer actor, PlayerBodyEntity corpse, FakePlayer killer) {
         return new XiaKePackets.Submit(XiaKeInquest.open(actor, corpse), GameConstants.DeathReasons.KNIFE,
                 killer.getUuid(), WatheRoles.KILLER.identifier());
     }
+
+    private record ShotContext(MinecraftServer server, ServerPlayerEntity player,
+                               PacketSender responseSender) implements ServerPlayNetworking.Context {}
 
     private static void attack(FakePlayer actor, FakePlayer target) {
         AttackEntityCallback.EVENT.invoker().interact(actor, actor.getWorld(), Hand.MAIN_HAND, target, null);

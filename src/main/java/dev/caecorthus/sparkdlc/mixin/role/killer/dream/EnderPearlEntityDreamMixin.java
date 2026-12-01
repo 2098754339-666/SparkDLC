@@ -9,6 +9,10 @@ import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
+/**
+ * The Dream pearl teleports like an ender pearl but skips the vanilla fall damage to its thrower; every other pearl
+ * keeps it. / 巨幕珍珠与末影珍珠一样传送，但不对投掷者造成原版摔落伤害；其他珍珠保持原样。
+ */
 @Mixin(EnderPearlEntity.class)
 public abstract class EnderPearlEntityDreamMixin {
     @WrapOperation(method = "onCollision", at = @At(value = "INVOKE",

@@ -444,7 +444,9 @@
     "role.neutral.dualfaced.DualFacedCrosshairMixin",
     "role.neutral.dualfaced.DualFacedWeaponUseMixin",
     "role.neutral.dualfaced.DualFacedCooldownDisplayMixin",
-    "health.BodyHitboxDebugMixin"
+    "health.BodyHitboxDebugMixin",
+    "role.civilian.xiake.XiaKeGunArmPoseMixin",
+    "role.civilian.xiake.XiaKeGunEquipMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -13,7 +13,10 @@ import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.cca.PlayerShopComponent;
 import dev.doctor4t.wathe.game.GameFunctions;
 import dev.doctor4t.wathe.util.ShopEntry;
+import dev.caecorthus.sparkdlc.util.ServerDisconnectCleanup;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.component.type.ProfileComponent;
@@ -22,10 +25,14 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
 import net.minecraft.network.packet.s2c.play.StopSoundS2CPacket;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayDeque;
@@ -34,6 +41,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * 巨幕 Dream, a killer: the Dream bow and poison arrows, the Dream axe (two hits on one victim within 30 s kill; three
+ * axe kills within 60 s put it on a 60 s cooldown), the Dream pearl, brewed potions and the shop mask (45 s in which the
+ * bow and axe have no cooldown and the axe kills in one hit, a poison arrow per three masked kills, mask music for the
+ * world). Per-player state is server-only, keyed by UUID and kept for the round: a round end, a reset or a new role
+ * drops it, while a disconnect only takes the mask off (before vanilla saves the leaver), so a Dream who comes back
+ * alive in the same round (a reconnect grace such as the Vendetta's) keeps the axe kill window and brewed strength.
+ * 巨幕，杀手：巨幕之弓与毒箭、巨幕之斧（30 秒内对同一目标两次命中即击杀；60 秒内三次斧杀后斧进入 60 秒冷却）、巨幕珍珠、
+ * 调制药水与商店面具（45 秒内弓与斧无冷却、斧一击必杀，戴面具每击杀三人得一支毒箭，并向全世界播放面具音乐）。逐玩家状态只在
+ * 服务端，按 UUID 保存并在本回合内保留：回合结束、重置或新职业会丢弃它，断线只会摘下面具（在原版保存离开者之前），因此在同一
+ * 回合内存活回来的巨幕（例如复仇者的重连宽限）保留斧杀窗口与药水力量。
+ */
 public final class DreamRole {
     public static final Identifier ID = SparkDLC.id("dream");
     public static final Identifier AXE_DEATH = SparkDLC.id("dream_axe");
@@ -54,12 +73,12 @@ public final class DreamRole {
     private DreamRole() {}
 
     public static void register() {
-        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+        AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
             if (player.getStackInHand(hand).isOf(SparkDlcItems.dreamAxe()) && target instanceof PlayerEntity) {
                 DreamAxeItem.attack(player, target);
-                return net.minecraft.util.ActionResult.SUCCESS;
+                return ActionResult.SUCCESS;
             }
-            return net.minecraft.util.ActionResult.PASS;
+            return ActionResult.PASS;
         });
         RoleAssigned.EVENT.register((player, role) -> {
             if (player instanceof ServerPlayerEntity serverPlayer) {
@@ -71,10 +90,20 @@ public final class DreamRole {
             }
         });
         ResetPlayer.EVENT.register(DreamRole::reset);
-        dev.caecorthus.sparkdlc.util.ServerDisconnectCleanup.register((player, server) -> reset(player));
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> STATES.clear());
+        // Only the mask ends, before vanilla saves the leaver, so the mask head never comes back on the next login; the
+        // rest of the state stays for the round. / 只结束面具，且在原版保存离开者之前，使面具头颅不会在下次登录时回来；
+        // 其余状态在本回合内保留。
+        ServerDisconnectCleanup.register((player, server) -> {
+            State state = STATES.get(player.getUuid());
+            if (state != null) endMask(player, state);
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> STATES.clear());
         GameEvents.ON_FINISH_FINALIZE.register((world, game) -> {
-            if (world instanceof ServerWorld server) server.getPlayers().forEach(DreamRole::reset);
+            if (world instanceof ServerWorld server) {
+                server.getPlayers().forEach(DreamRole::reset);
+                // A Dream who left during the round and never came back. / 回合中离开且未再回来的巨幕。
+                STATES.keySet().removeIf(id -> server.getServer().getPlayerManager().getPlayer(id) == null);
+            }
         });
         BuildShopEntries.EVENT.register((player, context) -> {
             if (!isDream(player)) return;
@@ -129,7 +158,7 @@ public final class DreamRole {
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
         head.set(DataComponentTypes.PROFILE, new ProfileComponent(Optional.of("Dream"), Optional.empty(), new PropertyMap()));
         NbtComponent.set(DataComponentTypes.CUSTOM_DATA, head, tag -> tag.putBoolean(MASK_MARKER, true));
-        head.set(DataComponentTypes.CUSTOM_NAME, net.minecraft.text.Text.translatable("item.sparkdlc.dream_mask"));
+        head.set(DataComponentTypes.CUSTOM_NAME, Text.translatable("item.sparkdlc.dream_mask"));
         return head;
     }
 
@@ -161,8 +190,8 @@ public final class DreamRole {
         player.getItemCooldownManager().remove(SparkDlcItems.dreamBow());
         player.getItemCooldownManager().remove(SparkDlcItems.dreamPearl());
         for (ServerPlayerEntity recipient : player.getServerWorld().getPlayers()) {
-            recipient.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket(
-                    net.minecraft.registry.Registries.SOUND_EVENT.getEntry(SparkDlcSounds.DREAM_MASK_MUSIC),
+            recipient.networkHandler.sendPacket(new PlaySoundFromEntityS2CPacket(
+                    Registries.SOUND_EVENT.getEntry(SparkDlcSounds.DREAM_MASK_MUSIC),
                     SoundCategory.MUSIC, recipient, 1.0F, 1.0F, player.getServerWorld().random.nextLong()));
         }
         return true;
@@ -181,7 +210,12 @@ public final class DreamRole {
             if (isMask(player.getInventory().getStack(slot))) player.getInventory().removeStack(slot);
         }
         state.replacedHead = ItemStack.EMPTY;
-        for (ServerPlayerEntity recipient : player.getServerWorld().getPlayers()) {
+        // The music is one shared track per world: stop it only when this was the last mask still up there, so another
+        // Dream's mask keeps its music. / 音乐是每个世界共享的同一曲目：仅当这是该世界最后一个仍戴着的面具时才停止，
+        // 使另一名巨幕的面具保留其音乐。
+        ServerWorld world = player.getServerWorld();
+        if (world.getPlayers().stream().anyMatch(other -> other != player && masked(other))) return;
+        for (ServerPlayerEntity recipient : world.getPlayers()) {
             recipient.networkHandler.sendPacket(new StopSoundS2CPacket(SparkDlcSounds.DREAM_MASK_MUSIC_ID,
                     SoundCategory.MUSIC));
         }

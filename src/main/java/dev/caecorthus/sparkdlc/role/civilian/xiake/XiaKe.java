@@ -26,6 +26,7 @@ import dev.doctor4t.wathe.record.GameRecordManager;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -139,13 +140,22 @@ public final class XiaKe {
         }
     }
 
+    /**
+     * 仁之枪: a non-lethal 30-block shot through at most three blocks, fired by this item's own use. It is deliberately
+     * not in {@code wathe:guns}: Wathe's {@code wathe:gunshoot} receiver kills with any tagged item, and the tag's other
+     * consumers would treat it as a real gun. The client gives it the gun pose itself ({@code XiaKeGunArmPoseMixin},
+     * {@code XiaKeGunEquipMixin}).
+     * 仁之枪：由本物品自身的使用发射、射程 30 格、至多穿透三格方块的非致命射击。刻意不放入 {@code wathe:guns}：Wathe 的
+     * {@code wathe:gunshoot} 接收器会用任何带标签的物品直接击杀，标签的其他使用方也会把它当作真枪。持枪姿势由客户端自行提供
+     * （{@code XiaKeGunArmPoseMixin}、{@code XiaKeGunEquipMixin}）。
+     */
     public static final class BenevolenceGunItem extends Item {
         public BenevolenceGunItem(Settings settings) {
             super(settings);
         }
 
         @Override
-        public TypedActionResult<ItemStack> use(World world, net.minecraft.entity.player.PlayerEntity user, Hand hand) {
+        public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
             ItemStack stack = user.getStackInHand(hand);
             if (hand != Hand.MAIN_HAND) return TypedActionResult.pass(stack);
             if (user instanceof ServerPlayerEntity player && !fire(player, stack)) return TypedActionResult.fail(stack);
