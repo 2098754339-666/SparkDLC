@@ -13,6 +13,7 @@ import dev.caecorthus.sparkdlc.role.witch.abysslistener.AbyssSuppression;
 import dev.caecorthus.sparkdlc.role.witch.grandwitch.GrandWitchFearService;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.session.RiftSessionService;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
+import dev.caecorthus.sparkdlc.trait.api.TraitIds;
 import dev.doctor4t.wathe.api.event.BuildShopEntries;
 import dev.doctor4t.wathe.api.event.GameEvents;
 import dev.doctor4t.wathe.api.event.KillPlayer;
@@ -46,6 +47,12 @@ public final class NatsumeService {
     public static synchronized void register() {
         if (registered) return;
         registered = true;
+        // Her kit is built on Close Quarters, and mania lifts the knife cooldown; both go through trait.api hooks so
+        // the trait feature names no role. / 她的套路建立在狭路相逢之上，疯魔取消刀的冷却；两者都经 trait.api 钩子登记，
+        // 使天赋功能不点名任何职业。
+        SparkTraitsApi.registerRoleRequiredTrait(NatsumeRules::isNatsume, TraitIds.CLOSE_QUARTERS);
+        SparkTraitsApi.registerItemCooldownWaiver((player, item) ->
+                item == dev.doctor4t.wathe.index.WatheItems.KNIFE && NatsumeTasks.manic(player));
         RoleAssigned.EVENT.register((player, role) -> {
             if (player instanceof ServerPlayerEntity server) clearPlayer(server);
         });

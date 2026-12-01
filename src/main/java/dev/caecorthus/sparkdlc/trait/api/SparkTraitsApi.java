@@ -187,6 +187,35 @@ public final class SparkTraitsApi {
         dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.registerAllowingLastEscape(reason);
     }
 
+    /**
+     * Registers a trait every player whose final round role matches {@code role} must hold (for example a role whose
+     * kit is built around one trait). Applied during round trait planning, after every role-changing step, as a
+     * forced random trait: it replaces random traits that are incompatible with it or that would overflow the slots,
+     * but it is skipped (logged) when the trait is disabled in this world, or when the player's admin-locked traits are
+     * incompatible with it or already fill every slot; a locked trait is never removed for it. Rules apply in
+     * registration order; register once at start-up. Neither argument may be null.
+     * 登记一个天赋：最终本局职业匹配 {@code role} 的每名玩家都必须持有它（例如围绕某个天赋设计的职业）。在本局天赋规划中、
+     * 所有改写身份的步骤之后，以“强制随机天赋”方式加入：会替换与它冲突或会超出槽位的随机天赋；但若该天赋在本世界被禁用，
+     * 或玩家被管理员锁定的天赋与它冲突或已占满全部槽位，则跳过（并记录日志），绝不为它移除锁定天赋。规则按登记顺序应用；
+     * 请在启动时登记一次。两个参数均不可为空。
+     */
+    public static void registerRoleRequiredTrait(Predicate<Role> role, Identifier traitId) {
+        dev.caecorthus.sparkdlc.trait.assignment.RoleRequiredTraits.register(role, traitId);
+    }
+
+    /**
+     * Registers an item cooldown waiver, asked on both sides with a non-null player and item. While it answers true,
+     * every server cooldown write for that item lands as zero (exact writes included), forced melee floors do not
+     * apply to it and {@link #getForcedMeleeCooldownTicks} reads 0. Registering the same instance twice has no extra
+     * effect; {@code waiver} must not be null.
+     * 登记物品冷却豁免，两端都会以非空的玩家与物品询问它。它返回 true 期间，该物品的每次服务端冷却写入都按 0 落地（含精确
+     * 写入），强制近战冷却下限不作用于它，{@link #getForcedMeleeCooldownTicks} 读到 0。重复登记同一实例没有额外效果；
+     * {@code waiver} 不可为空。
+     */
+    public static void registerItemCooldownWaiver(java.util.function.BiPredicate<PlayerEntity, net.minecraft.item.Item> waiver) {
+        dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownWaivers.register(waiver);
+    }
+
     /** Whether a death reason is registered terminal (an unprotectable penalty); a null reason answers false.
      * 该死亡原因是否已登记为终结原因（不可保护的惩罚）；原因为空时返回 false。 */
     public static boolean isTerminalDeathReason(Identifier reason) {

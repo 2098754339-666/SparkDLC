@@ -27,7 +27,9 @@
       "dev.caecorthus.sparkdlc.role.killer.dream.RoleBalanceSmokeGameTest",
       "dev.caecorthus.sparkdlc.gametest.RoleTuningGameTest",
       "dev.caecorthus.sparkdlc.role.killer.commander.CommanderGameTest",
-      "dev.caecorthus.sparkdlc.gametest.BodyHitboxGameTest"
+      "dev.caecorthus.sparkdlc.gametest.BodyHitboxGameTest",
+      "dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeSavedDataGameTest",
+      "dev.caecorthus.sparkdlc.trait.assignment.RoleRequiredTraitsGameTest"
     ],
     "client": [
       "dev.caecorthus.sparkdlc.gametest.SparkDlcClientAudit",
