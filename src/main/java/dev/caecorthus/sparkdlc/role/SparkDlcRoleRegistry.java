@@ -1145,9 +1145,6 @@ public final class SparkDlcRoleRegistry {
                         dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.ID, FactionIds.KILLER)
                 .color(0x62C935).moodType(Role.MoodType.FAKE).canSeeTime(true)
                 .nativeWatheFaction(Faction.KILLER).build());
-        commander = SparkFactionApi.registerRole(FactionRoleDefinition.builder(CommanderRole.ID, FactionIds.KILLER)
-                .color(CommanderRole.COLOR).moodType(Role.MoodType.FAKE).canSeeTime(true)
-                .nativeWatheFaction(Faction.KILLER).build());
         bear = SparkFactionApi.registerRole(FactionRoleDefinition.builder(BEAR_ID, FactionIds.CIVILIAN)
                 .color(BearRules.COLOR)
                 .moodType(Role.MoodType.REAL)
@@ -1376,6 +1373,13 @@ public final class SparkDlcRoleRegistry {
                 .build());
         DualFacedRoles.register();
         dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.registerRole();
+        // The Commander (PR #21): a killer (FAKE mood, round clock) registered after XiaKe and the Dream, right before the
+        // Insider (nothing may follow the Insider), so only the Insider's own index shifts.
+        // 指挥官（PR #21）：杀手职业（伪装情绪、可见回合时间），注册在侠客与巨幕之后、紧挨内应之前（内应之后不得再注册），
+        // 因此只有内应自身的下标改变。
+        commander = SparkFactionApi.registerRole(FactionRoleDefinition.builder(CommanderRole.ID, FactionIds.KILLER)
+                .color(CommanderRole.COLOR).moodType(Role.MoodType.FAKE).canSeeTime(true)
+                .nativeWatheFaction(Faction.KILLER).build());
         // Appended last so existing registration order stays unchanged; a Team Jiahao member (native Wathe JIAHAO) with
         // the Corrupt Cop's profile (FAKE mood with tasks, civilian stamina, round clock). Never drawn by a Wathe pass:
         // the third-faction draw deals it beside the Corrupt Cop when Team Jiahao has a second slot
