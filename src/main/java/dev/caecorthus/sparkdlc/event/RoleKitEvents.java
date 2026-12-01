@@ -303,5 +303,9 @@ public final class RoleKitEvents {
                 }
             }
         });
+        // The Detective's bow and poison arrows (PR #21): role grant, death / reset / round-end cleanup. Appended last
+        // so every existing listener keeps its order. / 侦探的弓与毒箭（PR #21）：职业发放，以及死亡、重置、回合结束清理。
+        // 追加在最后，所有既有监听器的顺序不变。
+        dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveCombat.register();
     }
 }

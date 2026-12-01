@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.client;
 
 import dev.caecorthus.sparkdlc.SparkDLC;
+import dev.caecorthus.sparkdlc.client.role.neutral.dualfaced.DualFacedClient;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.SparkDlcParticles;
 import dev.caecorthus.sparkdlc.SparkDlcEntities;
@@ -569,8 +570,7 @@ public final class SparkDLCClient implements ClientModInitializer {
         KnightSwordClient.register();
         KnightDuelClient.register();
         dev.caecorthus.sparkdlc.client.role.killer.dominator.DominatorClientModule.register();
-        // 夏目安安 (PR #194): the target-menu receiver (instinct is gated by NatsumeInstinctGateMixin).
-        // 夏目安安（PR #194）：目标菜单接收器（本能由 NatsumeInstinctGateMixin 屏蔽）。
+        // 夏目安安: the hypnosis target-and-task menu receiver. / 夏目安安：催眠目标与任务选择器。
         dev.caecorthus.sparkdlc.client.role.killer.natsume.NatsumeClientModule.register();
         SaviorClient.register();
         ProphetClientModule.register();
@@ -632,6 +632,26 @@ public final class SparkDLCClient implements ClientModInitializer {
         // M16A4（不属于任何职业的物品）：每发被接受子弹的后坐，以及为换弹输入重新上闸的每刻回调。与公共端一样追加在最后
         // （位于 PR #12 的探索者夜视行之后），既有客户端监听器的位置都不变。
         M16A4Client.register();
+        // PR #21, appended after the M16A4 so every earlier client listener keeps its place: 双面怜人, the Detective's
+        // deduction screen, the Ninja's second skill on the Role Skill 2 key, the Commander and 侠客.
+        // PR #21，追加在 M16A4 之后，所有更早的客户端监听器位置不变：双面怜人、侦探推理界面、忍者在“职业技能 2”键上的
+        // 第二技能、指挥官与侠客。
+        DualFacedClient.register();
+        dev.caecorthus.sparkdlc.client.role.civilian.detective.DetectiveDeductionClient.register();
+        dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityRegistry.register(
+                dev.caecorthus.sparkdlc.role.killer.ninja.NinjaRules.ROLE_ID,
+                new dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityHandler() {
+                    @Override
+                    public void onPressed(MinecraftClient client) {
+                        if (ClientPlayNetworking.canSend(
+                                dev.caecorthus.sparkdlc.role.killer.ninja.UseNinjaSecondSkillC2SPacket.ID)) {
+                            ClientPlayNetworking.send(
+                                    new dev.caecorthus.sparkdlc.role.killer.ninja.UseNinjaSecondSkillC2SPacket());
+                        }
+                    }
+                });
+        dev.caecorthus.sparkdlc.client.role.killer.commander.CommanderClient.register();
+        dev.caecorthus.sparkdlc.client.role.civilian.xiake.XiaKeClient.register();
     }
 
     /** What an active Wraith may type and whether it may jump. / 活跃冤魂能否打字、能否跳跃。 */
@@ -750,6 +770,10 @@ public final class SparkDLCClient implements ClientModInitializer {
                     if (MagicianKeyRepeatGuard.accept() && ClientPlayNetworking.canSend(UseMagicianAbilityC2SPacket.ID)) {
                         ClientPlayNetworking.send(new UseMagicianAbilityC2SPacket(UseMagicianAbilityC2SPacket.ADVANCE));
                     }
+                } else if (DualFacedClient.ownsKey(role)) {
+                    DualFacedClient.press();
+                } else if (dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.isRole(role)) {
+                    dev.caecorthus.sparkdlc.client.role.civilian.xiake.XiaKeClient.request();
                 } else if (JudgeRules.isJudge(role)) {
                     JudgeClientModule.requestSelection(client);
                 } else if (CriminalReasonerRules.isReasoner(role)) {
@@ -859,6 +883,8 @@ public final class SparkDLCClient implements ClientModInitializer {
                     // 夏目安安 (PR #194, fork order: right before Noa): the key asks the server for the target menu.
                     // 夏目安安（PR #194，fork 中的顺序：紧挨诺亚之前）：按键向服务端请求目标菜单。
                     dev.caecorthus.sparkdlc.client.role.killer.natsume.NatsumeClientModule.onAbilityKey(client);
+                } else if (dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.isCommander(role)) {
+                    dev.caecorthus.sparkdlc.client.role.killer.commander.CommanderClient.requestMenu();
                 } else if (NoaRules.isNoa(role)) {
                     // Real role only (getRole stays raw, so a Black Raven acting as Noa keeps its own key); the server
                     // decides use. / 仅真实职业（getRole 始终是真实身份，扮演诺亚的黑羽鸦保留自己的按键）；是否生效由服务端决定。

@@ -3,7 +3,7 @@ package dev.caecorthus.sparkdlc.mixin.role.killer.hiro;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroVictimFeignService;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.session.RiftSessionRules;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.impl.networking.server.ServerPlayNetworkAddon;
@@ -56,7 +56,7 @@ public abstract class HiroFeignPayloadGuardMixin {
             return;
         }
         original.call(server, (Runnable) () -> {
-            if (!HiroVictimFeignService.isFeigned(context.player())) {
+            if (!FeigningVictims.isFeigned(context.player())) {
                 handler.run();
             }
         });

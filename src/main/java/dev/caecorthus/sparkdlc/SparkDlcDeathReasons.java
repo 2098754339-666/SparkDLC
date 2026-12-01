@@ -87,6 +87,14 @@ public final class SparkDlcDeathReasons {
      */
     public static final Identifier DUEL_INTERFERENCE = SparkDLC.id("duel_interference");
     /**
+     * A good player (for the Knight) outside the pair killed the Knight's duel target: the Knight dies with this reason
+     * while the interferer still dies with {@link #DUEL_INTERFERENCE}. Same handling as that reason (forced, body
+     * kept, no killer, trait-terminal); only the death message differs.
+     * 决斗双方以外的（对骑士而言的）好人杀死了骑士的决斗目标：骑士以该原因死亡，干扰者仍以 {@link #DUEL_INTERFERENCE}
+     * 死亡。处理方式与该原因相同（强制、保留尸体、无凶手、天赋终结死亡原因），仅死亡信息不同。
+     */
+    public static final Identifier DUEL_TARGET_STOLEN = SparkDLC.id("duel_target_stolen");
+    /**
      * 二阶堂希罗's Rope finished its strangle (窒息 / Asphyxiated). The kill bypasses shields without consuming them
      * (owner spec 2026-11-11); how it is issued belongs to {@code item/rope/RopeStrangleService}.
      * 二阶堂希罗的绳索完成勒杀（窒息）。该击杀无视护盾且不消耗护盾（所有者规格 2026-11-11）；具体的击杀方式由

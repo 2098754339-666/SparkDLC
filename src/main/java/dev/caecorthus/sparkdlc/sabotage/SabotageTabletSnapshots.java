@@ -3,7 +3,10 @@ package dev.caecorthus.sparkdlc.sabotage;
 import dev.caecorthus.sparkdlc.SparkDlcBlocks;
 import dev.caecorthus.sparkdlc.block.JunctionBoxBlock;
 import dev.caecorthus.sparkdlc.sabotage.SabotageWorldComponent;
+import dev.caecorthus.sparkdlc.tablet.TabletAnonymousAliases;
+import dev.caecorthus.sparkdlc.tablet.TabletChannel;
 import dev.caecorthus.sparkdlc.tablet.net.TabletSnapshot;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.cca.WorldBlackoutComponent;
 import net.minecraft.block.BlockState;
 import net.minecraft.server.world.ServerWorld;
@@ -83,17 +86,26 @@ public final class SabotageTabletSnapshots {
 
     /**
      * The log as {@code viewer} may read it: names of actors they have not linked with are sent empty, which the
-     * client shows as "???" (the wire format is unchanged). Actor uuids never leave the server.
-     * 查看者能读到的日志：未互认操作者的名字以空串下发，客户端显示为「???」（线上格式不变）。操作者 uuid 绝不离开服务端。
+     * client shows as "???", or as the actor's alias key when the viewer reads {@code aliasChannel} and the actor has a
+     * {@link TabletAnonymousAliases tablet alias} there. Actor uuids never leave the server.
+     * 查看者能读到的日志：未互认操作者的名字以空串下发，客户端显示「???」；若查看者所读频道为 {@code aliasChannel} 且操作者
+     * 在该频道有{@link TabletAnonymousAliases 平板别名}，则下发别名键。操作者 uuid 绝不离开服务端。
      */
-    public static List<TabletSnapshot.SabotageLogRow> log(ServerWorld world, UUID viewer, Set<UUID> viewerLinks) {
+    public static List<TabletSnapshot.SabotageLogRow> log(ServerWorld world, UUID viewer, Set<UUID> viewerLinks,
+                                                           @Nullable TabletChannel aliasChannel) {
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
         SabotageWorldComponent sabotage = SabotageWorldComponent.KEY.get(world);
         List<SabotageWorldComponent.LogEntry> entries = sabotage.logEntries();
         List<TabletSnapshot.SabotageLogRow> rows = new ArrayList<>(entries.size());
         for (int i = entries.size() - 1; i >= 0; i--) {
             SabotageWorldComponent.LogEntry entry = entries.get(i);
-            String actor = SabotageActorVisibility.revealsActor(entry.actorUuid(), viewer, viewerLinks)
-                    ? entry.actor() : "";
+            String actor;
+            if (SabotageActorVisibility.revealsActor(entry.actorUuid(), viewer, viewerLinks)) {
+                actor = entry.actor();
+            } else {
+                String alias = TabletAnonymousAliases.aliasFor(game, aliasChannel, entry.actorUuid());
+                actor = alias == null ? "" : alias;
+            }
             rows.add(new TabletSnapshot.SabotageLogRow(entry.kind().wire(), entry.type().wire(), actor,
                     (int) Math.max(0, (entry.tick() - sabotage.roundStartTick()) / 20)));
         }

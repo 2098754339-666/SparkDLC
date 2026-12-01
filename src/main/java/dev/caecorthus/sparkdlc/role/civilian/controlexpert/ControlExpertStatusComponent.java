@@ -28,6 +28,17 @@ public final class ControlExpertStatusComponent
 
     private final PlayerEntity player;
     private final ControlExpertStatusState state = new ControlExpertStatusState();
+    private boolean inputHold;
+
+    /** Other roles may reuse the input lock without applying the stun's instinct debuff.
+     * 其他职业可复用输入锁，同时不附带控场眩晕的本能干扰。 */
+    public boolean hasInputHold() { return inputHold; }
+
+    public void setInputHold(boolean active) {
+        if (inputHold == active) return;
+        inputHold = active;
+        syncOwner();
+    }
 
     public ControlExpertStatusComponent(PlayerEntity player) {
         this.player = player;
@@ -102,11 +113,13 @@ public final class ControlExpertStatusComponent
     @Override
     public void writeSyncPacket(RegistryByteBuf buf, ServerPlayerEntity recipient) {
         state.writeSync(buf);
+        buf.writeBoolean(inputHold);
     }
 
     @Override
     public void applySyncPacket(RegistryByteBuf buf) {
         state.readSync(buf);
+        inputHold = buf.readBoolean();
     }
 
     @Override

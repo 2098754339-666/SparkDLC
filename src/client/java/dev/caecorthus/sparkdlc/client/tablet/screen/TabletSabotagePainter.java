@@ -1,5 +1,6 @@
 package dev.caecorthus.sparkdlc.client.tablet.screen;
 
+import dev.caecorthus.sparkdlc.tablet.TabletAnonymousAliases;
 import dev.caecorthus.sparkdlc.sabotage.SabotageWorldComponent;
 import dev.caecorthus.sparkdlc.tablet.net.TabletSnapshot;
 import dev.caecorthus.sparkdlc.sabotage.EnginePhase;
@@ -259,10 +260,13 @@ final class TabletSabotagePainter {
         // A repaired engine is not "a breaker repaired": it has its own line. / 修好动力不是「修好电闸」：单独一句。
         String logKey = kind == SabotageWorldComponent.LogKind.REPAIRED && type == SabotageType.ENGINE
                 ? "log.engine_repaired" : "log." + kind.name().toLowerCase(java.util.Locale.ROOT);
-        // Lines with an actor arrive with an empty name when the viewer has not linked with them: show "???".
-        // 有操作者的行，若查看者与其未互认，名字以空串到达：显示「???」。
+        // Lines with an actor arrive with an empty name when the viewer has not linked with them: show "???", or the
+        // actor's tablet alias when the server sent its key. / 有操作者的行，若查看者与其未互认，名字以空串到达：显示
+        // 「???」；服务端下发了别名键时显示操作者的平板别名。
         String actor = row.actor().isEmpty()
-                ? Text.translatable("screen.sparkdlc.tablet.chat.anonymous").getString() : row.actor();
+                ? Text.translatable("screen.sparkdlc.tablet.chat.anonymous").getString()
+                : TabletAnonymousAliases.isAliasKey(row.actor()) ? Text.translatable(row.actor()).getString()
+                : row.actor();
         String sentence = Text.translatable(KEY + logKey, actor, typeName).getString();
         int textX = dotX + 8;
         c.text(tr, TabletCanvas.trim(tr, sentence, Math.max(0, x + w - textX - 4)), textX, textY, TabletTheme.TEXT);

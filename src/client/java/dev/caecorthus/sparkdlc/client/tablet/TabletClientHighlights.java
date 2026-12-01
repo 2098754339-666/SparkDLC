@@ -127,7 +127,8 @@ public final class TabletClientHighlights {
             rows.put(row.uuid(), row);
         }
         suspectRows = rows;
-        connectionIds = uuids(snapshot.connections(), TabletSnapshot.PlayerRow::uuid);
+        connectionIds = uuids(snapshot.connections().stream().filter(row -> !row.isAnonymousAlias()).toList(),
+                TabletSnapshot.PlayerRow::uuid);
     }
 
     private static <T> Set<UUID> uuids(List<T> rows, Function<T, UUID> uuid) {

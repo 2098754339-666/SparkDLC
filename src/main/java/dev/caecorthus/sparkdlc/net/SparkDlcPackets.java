@@ -141,6 +141,7 @@ public final class SparkDlcPackets {
     /** Civilian roles. / 平民职业。 */
     private static void registerCivilianRoles() {
         DetectivePackets.register();
+        dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveDeductionPackets.register();
         JudgePackets.register();
         KnightDuelNetworking.registerServer();
         MediumPackets.register();
@@ -256,9 +257,11 @@ public final class SparkDlcPackets {
         HunterNetworking.register();
         MagicianPackets.register();
         NatsumePackets.register();
+        dev.caecorthus.sparkdlc.role.killer.commander.CommanderPackets.register();
         PartygoerPackets.register();
         SaboteurNetworking.register();
         SpecterPackets.register();
+        dev.caecorthus.sparkdlc.role.killer.ninja.NinjaSecondSkill.register();
         // Phantom. / 幻影。
         PayloadTypeRegistry.playC2S().register(PhantomBackpackInvisibilityC2SPacket.ID, PhantomBackpackInvisibilityC2SPacket.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(PhantomBackpackInvisibilityC2SPacket.ID, (payload, context) ->
@@ -313,6 +316,8 @@ public final class SparkDlcPackets {
     /** Neutral roles. / 中立职业。 */
     private static void registerNeutralRoles() {
         CriminalReasonerPackets.register();
+        dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedAbilityC2SPacket.register();
+        dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKePackets.register();
         // Vulture. / 秃鹫。
         PayloadTypeRegistry.playC2S().register(VultureSuperCurseC2SPacket.ID, VultureSuperCurseC2SPacket.CODEC);
         // Runs on the server thread; the service re-checks round, role, liveness, skill locks and cooldown.

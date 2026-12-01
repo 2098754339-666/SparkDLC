@@ -51,6 +51,17 @@ import java.util.List;
  * 因此无需额外切换线程。
  */
 public final class UsecRifleFireService {
+    /** Shared straight shot with a fixed block budget and the same collision rules as AP.
+     * 共用穿甲弹方块碰撞判定的直线射击，使用固定可穿透方块数。 */
+    public static @org.jetbrains.annotations.Nullable ServerPlayerEntity findPlayerAlongStraightShot(ServerPlayerEntity shooter,
+                                                                          double range, int blockBudget) {
+        Vec3d aim = UsecFireRules.aimDirection(false, 0, 0, shooter.getYaw(), shooter.getPitch());
+        UsecTracer.Trace trace = UsecTracer.traceStraight(shooter.getEyePos(), aim,
+                range, blockBudget, new UsecTracerWorldProbe(shooter.getServerWorld(), shooter));
+        var hit = UsecShotTargets.withSleeperOnBed(shooter, trace, UsecShotTargets.nearestPlayer(shooter, trace.path()));
+        return hit == null ? null : hit.player();
+    }
+
     static final String CHAMBER_EMPTY_KEY = "message.sparkdlc.usec.chamber_empty";
     /** Muzzle point ahead of the eye. / 枪口点在眼前的距离。 */
     private static final double MUZZLE_OFFSET = 1.0;

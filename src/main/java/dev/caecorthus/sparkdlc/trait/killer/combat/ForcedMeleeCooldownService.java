@@ -83,6 +83,9 @@ public final class ForcedMeleeCooldownService {
 
     public static int remainingTicks(PlayerEntity player, Item item) {
         if (player == null || item == null) return 0;
+        // A registered cooldown waiver (SparkTraitsApi.registerItemCooldownWaiver) lifts the floor on both sides.
+        // 已登记的冷却豁免（SparkTraitsApi.registerItemCooldownWaiver）在两端都取消下限。
+        if (ItemCooldownWaivers.waives(player, item)) return 0;
         if (player.getWorld().isClient) {
             if (!player.getUuid().equals(clientOwner)) return 0;
             return CombatTimingRules.remaining(CLIENT.getOrDefault(Registries.ITEM.getId(item), 0L), player.age);

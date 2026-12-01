@@ -38,6 +38,9 @@ public final class SparkDlcSounds {
 
     public static final Identifier MUSIC_TAKEDISKRUSH_ID = SparkDLC.id("music.takediskrush");
     public static final SoundEvent MUSIC_TAKEDISKRUSH = ROLE_KIT_REGISTRAR.create("music.takediskrush");
+    public static final SoundEvent DUAL_FACED_CURTAIN = ROLE_KIT_REGISTRAR.create("music.dual_faced_curtain");
+    public static final SoundEvent DUAL_FACED_HARVEST = ROLE_KIT_REGISTRAR.create("music.dual_faced_harvest");
+    public static final SoundEvent DUAL_FACED_DANCER = ROLE_KIT_REGISTRAR.create("music.dual_faced_dancer");
     public static final SoundEvent M67_EQUIP = ROLE_KIT_REGISTRAR.create("item.m67.equip");
     public static final SoundEvent M67_PULL = ROLE_KIT_REGISTRAR.create("item.m67.pull");
     public static final SoundEvent M67_THROW = ROLE_KIT_REGISTRAR.create("item.m67.throw");
@@ -251,6 +254,8 @@ public final class SparkDlcSounds {
     public static SoundEvent GRAND_WITCH_CEREMONIAL_SWORD_BGM;
     public static final SoundEvent[] SPECTER_OTHERWORLD_BGM = new SoundEvent[3];
     public static SoundEvent SAINT_BELL;
+    public static final Identifier DREAM_MASK_MUSIC_ID = SparkDLC.id("ambient.dream_mask_music");
+    public static SoundEvent DREAM_MASK_MUSIC;
     public static SoundEvent BELL_RINGER_TOLL;
     public static SoundEvent TIME_STEALER_CHIME;
     public static SoundEvent TIME_STEALER_FINAL;
@@ -347,6 +352,8 @@ public final class SparkDlcSounds {
             SPECTER_OTHERWORLD_BGM[index] = Registry.register(Registries.SOUND_EVENT, id, SoundEvent.of(id));
         }
         SAINT_BELL = Registry.register(Registries.SOUND_EVENT, SAINT_BELL_ID, SoundEvent.of(SAINT_BELL_ID));
+        DREAM_MASK_MUSIC = Registry.register(Registries.SOUND_EVENT, DREAM_MASK_MUSIC_ID,
+                SoundEvent.of(DREAM_MASK_MUSIC_ID));
         BELL_RINGER_TOLL = Registry.register(
                 Registries.SOUND_EVENT,
                 BELL_RINGER_TOLL_ID,

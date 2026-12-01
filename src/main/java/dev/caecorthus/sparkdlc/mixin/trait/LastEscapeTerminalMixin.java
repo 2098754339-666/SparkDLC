@@ -30,7 +30,7 @@ public abstract class LastEscapeTerminalMixin {
             cancellable = true, require = 1, allow = 1)
     private static void sparkdlc$lastSave(ServerPlayerEntity victim, boolean spawnBody,
             ServerPlayerEntity killer, Identifier reason, boolean force, CallbackInfo ci) {
-        if (!dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.contains(reason)
+        if (dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.allowsLastEscape(reason)
                 && !LastEscapeService.isTrainDeath(reason) && !GameConstants.DeathReasons.ESCAPED.equals(reason)
                 && LastEscapeService.tryActivate(victim)) {
             ci.cancel();

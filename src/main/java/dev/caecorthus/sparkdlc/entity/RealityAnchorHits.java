@@ -181,7 +181,11 @@ public final class RealityAnchorHits {
                 nearest = anchor;
             }
         }
-        return nearest != null && nearest.destroy();
+        if (nearest != null) return nearest.destroy();
+        if (block.getType() == HitResult.Type.BLOCK) {
+            dev.caecorthus.sparkdlc.role.killer.bellringer.PlacedBell.gunHit(world, block.getBlockPos());
+        }
+        return false;
     }
 
     /**

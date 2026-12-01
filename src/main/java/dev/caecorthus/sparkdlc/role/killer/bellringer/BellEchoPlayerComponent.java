@@ -146,6 +146,7 @@ public final class BellEchoPlayerComponent
         echoDeadlineTick = 0L;
         heardUntilTick = 0L;
         tollReady = false;
+        lowSanityTargets = java.util.Set.of();
         clientEchoRemainingTicks = 0;
         clientHeardRemainingTicks = 0;
         if (changed) {
@@ -167,6 +168,19 @@ public final class BellEchoPlayerComponent
             return clientHeardRemainingTicks;
         }
         return remainingUntil(heardUntilTick);
+    }
+
+    private java.util.Set<UUID> lowSanityTargets = java.util.Set.of();
+
+    public boolean highlightsLowSanity(UUID target) {
+        return lowSanityTargets.contains(target);
+    }
+
+    void setLowSanityTargets(java.util.Set<UUID> targets) {
+        if (!lowSanityTargets.equals(targets)) {
+            lowSanityTargets = java.util.Set.copyOf(targets);
+            syncOwner();
+        }
     }
 
     public void syncOwner() {
@@ -215,6 +229,8 @@ public final class BellEchoPlayerComponent
         buf.writeVarInt(echoRemainingTicks());
         buf.writeVarInt(heardRemainingTicks());
         buf.writeBoolean(tollReady);
+        buf.writeVarInt(lowSanityTargets.size());
+        for (UUID target : lowSanityTargets) buf.writeUuid(target);
     }
 
     @Override
@@ -228,6 +244,10 @@ public final class BellEchoPlayerComponent
         clientEchoRemainingTicks = echoTaskOrdinal == NO_TASK ? 0 : Math.max(0, echoRemaining);
         clientHeardRemainingTicks = Math.max(0, heardRemaining);
         tollReady = ready;
+        var targets = new java.util.HashSet<UUID>();
+        int count = buf.readVarInt();
+        for (int index = 0; index < count; index++) targets.add(buf.readUuid());
+        lowSanityTargets = targets;
     }
 
     @Override

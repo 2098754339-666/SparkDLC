@@ -39,13 +39,15 @@ public final class UsecStaminaRules {
     }
 
     /**
-     * Roles with the doubled regen: USEC and BEAR (owner 2026-11-05: BEAR's stamina cap and regen equal USEC's). One
-     * predicate for the single regen mixin, so no second mixin ever doubles the boost again.
-     * 享有双倍恢复的职业：USEC 与 BEAR（所有者 2026-11-05：BEAR 的体力上限与恢复与 USEC 相同）。唯一的恢复 mixin 只用这一个
-     * 判定，因此绝不会有第二个 mixin 再次翻倍。
+     * Roles with the doubled regen: USEC, BEAR (owner 2026-11-05: BEAR's stamina cap and regen equal USEC's) and the
+     * NoellesRoles Detective (PR #21, whose USEC cap comes from {@code DetectiveStaminaMixin}). One predicate for the
+     * single regen mixin, so no second mixin ever doubles the boost again.
+     * 享有双倍恢复的职业：USEC、BEAR（所有者 2026-11-05：BEAR 的体力上限与恢复与 USEC 相同）以及 NoellesRoles 侦探（PR #21，
+     * 其 USEC 体力上限来自 {@code DetectiveStaminaMixin}）。唯一的恢复 mixin 只用这一个判定，因此绝不会有第二个 mixin 再次翻倍。
      */
     public static boolean boostsRole(@Nullable Role role) {
-        return UsecRules.isUsec(role) || BearRules.isBear(role);
+        return UsecRules.isUsec(role) || BearRules.isBear(role)
+                || dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveRules.isDetective(role);
     }
 
     /**

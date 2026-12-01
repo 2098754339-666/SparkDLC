@@ -1,7 +1,11 @@
 package dev.caecorthus.sparkdlc.gametest;
 
+import dev.caecorthus.sparkdlc.SparkDlcSounds;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.OggAudioStream;
+import net.minecraft.util.math.random.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -36,6 +40,7 @@ public final class SparkDlcClientAudit implements ClientModInitializer {
             this.done = true;
             MixinEnvironment.getCurrentEnvironment().audit();
             LOGGER.info("[SparkDLC client audit] resource reload finished and every client mixin applied");
+            verifyDreamMaskAudio(client);
             // Files and key bindings planted under the old names before launch (LegacyClientNamesFixture).
             // 启动前以旧名字布置的文件与按键绑定（LegacyClientNamesFixture）。
             LegacyClientNamesCheck.run(client);
@@ -50,5 +55,20 @@ public final class SparkDlcClientAudit implements ClientModInitializer {
             }
             client.scheduleStop();
         });
+    }
+
+    private static void verifyDreamMaskAudio(MinecraftClient client) {
+        var soundSet = client.getSoundManager().get(SparkDlcSounds.DREAM_MASK_MUSIC_ID);
+        if (soundSet == null) throw new IllegalStateException("Dream mask music is not registered by the client");
+        var sound = soundSet.getSound(Random.create());
+        if (!sound.isStreamed()) throw new IllegalStateException("Dream mask music is not streamed");
+        try (var source = client.getResourceManager().open(sound.getLocation());
+             var audio = new OggAudioStream(source)) {
+            if (!audio.read(4096).hasRemaining()) throw new IllegalStateException("Dream mask music has no decoded samples");
+            LOGGER.info("[SparkDLC client audit] Dream mask music decoded in the Minecraft sound engine: {}",
+                    audio.getFormat());
+        } catch (java.io.IOException error) {
+            throw new IllegalStateException("Dream mask music could not be decoded", error);
+        }
     }
 }

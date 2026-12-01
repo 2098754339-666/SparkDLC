@@ -211,6 +211,11 @@ public final class KillerTeamEconomyService {
         return role != null && role.canUseKiller();
     }
 
+    /** Direct team award, independent of ordinary income sharing. / 直接发放团队奖励，不经过常规收入分成。 */
+    public static void creditBonus(ServerWorld world, int amount) {
+        if (KillerTeamEconomyWorldComponent.KEY.get(world).creditBonus(amount)) syncWorld(world);
+    }
+
     private static void syncWorld(ServerWorld world) {
         for (ServerPlayerEntity player : world.getPlayers()) {
             syncPlayer(player);

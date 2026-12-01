@@ -14,12 +14,12 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Specter skill two, server-authoritative: opens the 30 s Otherworld window and gives the caster Speed II,
- * invisibility and a Specter-owned shield of 3 layers per alive player with effective real sanity at or below 25
+ * invisibility and a Specter-owned shield of 3 layers per alive player with effective real sanity at or below 35
  * ({@link SpecterRules#isLowSanity}). The shield is not Wathe psycho mode: {@link #absorbLethalHit} spends one layer
  * per lethal hit at the position of Wathe's psycho armour (after every {@code KillPlayer.BEFORE} listener; forced
  * kills and {@code ShouldPiercePsychoArmour} reasons such as the Savior pistol/lightsaber go through).
  * 幽魂技能二，服务端权威：开启 30 秒里世界窗口，给予施放者速度 II、隐身，以及幽魂自有的护盾：每个存活且有效真实理智不高于
- * 25 的玩家（{@link SpecterRules#isLowSanity}）提供 3 层。护盾不是 Wathe 疯魔模式：{@link #absorbLethalHit} 在 Wathe 疯魔护甲
+ * 35 的玩家（{@link SpecterRules#isLowSanity}）提供 3 层。护盾不是 Wathe 疯魔模式：{@link #absorbLethalHit} 在 Wathe 疯魔护甲
  * 的位置（所有 {@code KillPlayer.BEFORE} 监听之后）每次致命攻击消耗 1 层；强制击杀与 {@code ShouldPiercePsychoArmour} 死因
  * （如救世主手枪/光剑）直接穿过。
  */
@@ -86,8 +86,8 @@ public final class SpecterSecondSkillService {
     }
 
     /**
-     * Alive participants with effective real sanity at or below 25 ({@link SpecterRules#isLowSanity}); fake-mood roles
-     * never count. / 有效真实理智不高于 25 的存活参与者（{@link SpecterRules#isLowSanity}）；虚假理智职业不计。
+     * Alive participants with effective real sanity at or below 35 ({@link SpecterRules#isLowSanity}); fake-mood roles
+     * never count. / 有效真实理智不高于 35 的存活参与者（{@link SpecterRules#isLowSanity}）；虚假理智职业不计。
      */
     private static int countLowSanityPlayers(ServerWorld world) {
         int count = 0;

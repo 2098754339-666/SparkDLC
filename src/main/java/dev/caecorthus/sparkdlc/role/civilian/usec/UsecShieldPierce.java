@@ -62,8 +62,18 @@ public final class UsecShieldPierce {
      * 之后恢复原作用域，抛出异常时亦然。
      */
     public static void run(UUID shooter, UUID victim, UsecAmmoType ammo, int budget, Runnable kill) {
+        run(shooter, victim, GameConstants.DeathReasons.GUN, ammo, budget, kill);
+    }
+
+    /**
+     * Runs {@code kill} with {@code budget} pierces for this exact shooter, victim and death {@code reason}; a null
+     * {@code ammo} marks a scope with no round (the Dream's brewed strength). / 以针对该射手、受害者与死因 {@code reason} 的
+     * {@code budget} 次穿透执行 {@code kill}；{@code ammo} 为 null 表示不带弹种的作用域（巨幕的药水力量）。
+     */
+    public static void run(UUID shooter, UUID victim, Identifier reason, @Nullable UsecAmmoType ammo,
+                           int budget, Runnable kill) {
         Budget previous = SCOPE.get();
-        SCOPE.set(new Budget(shooter, victim, ammo, budget));
+        SCOPE.set(new Budget(shooter, victim, reason, ammo, budget));
         try {
             kill.run();
         } finally {
@@ -76,8 +86,10 @@ public final class UsecShieldPierce {
     }
 
     /**
-     * Whether this kill is the scoped AXMC shot (exact victim, exact killer, {@code wathe:gun_shot}), budget left or
-     * not. / 本次击杀是否为作用域内的 AXMC 射击（确切的受害者、击杀者与 {@code wathe:gun_shot}），不论预算是否剩余。
+     * Whether this kill is the scoped one (exact victim, exact killer, the scope's reason: {@code wathe:gun_shot} for
+     * the AXMC, the kill's own reason for the Dream's brewed strength), budget left or not.
+     * 本次击杀是否在作用域内（确切的受害者、击杀者与作用域死因：AXMC 为 {@code wathe:gun_shot}，巨幕药水力量为该次击杀自身的
+     * 死因），不论预算是否剩余。
      */
     public static boolean isScoped(@Nullable PlayerEntity victim, @Nullable PlayerEntity killer,
                                    @Nullable Identifier reason) {
@@ -105,9 +117,12 @@ public final class UsecShieldPierce {
     }
 
     /**
-     * The round of the scoped AXMC shot being settled against exactly this victim, killer and
-     * {@code wathe:gun_shot}, budget left or not; null outside the exact scope. Spends nothing.
-     * 正对确切的受害者、击杀者与 {@code wathe:gun_shot} 结算的作用域内 AXMC 射击的弹种，不论预算是否剩余；不在确切作用域内时为
+     * The round of the scope being settled against exactly this victim, killer and the scope's reason
+     * ({@code wathe:gun_shot} for the AXMC), budget left or not; null outside the exact scope, and also null inside a
+     * scope opened without a round (the Dream's brewed strength, {@code GameFunctionsDreamStrengthMixin}, any of the
+     * Dream's kill reasons). Spends nothing.
+     * 正对确切的受害者、击杀者与作用域死因（AXMC 为 {@code wathe:gun_shot}）结算的作用域的弹种，不论预算是否剩余；不在确切作用域内
+     * 时为 null，在未带弹种开启的作用域内（巨幕的药水力量，{@code GameFunctionsDreamStrengthMixin}，巨幕任一击杀死因）同样为
      * null。不花费任何预算。
      */
     public static @Nullable UsecAmmoType scopedAmmo(@Nullable PlayerEntity victim, @Nullable PlayerEntity killer,
@@ -157,19 +172,25 @@ public final class UsecShieldPierce {
     static final class Budget {
         private final UUID shooter;
         private final UUID victim;
-        private final UsecAmmoType ammo;
+        private final @Nullable UsecAmmoType ammo;
+        private final Identifier reason;
         private int remaining;
 
         Budget(UUID shooter, UUID victim, UsecAmmoType ammo, int remaining) {
+            this(shooter, victim, GameConstants.DeathReasons.GUN, ammo, remaining);
+        }
+
+        Budget(UUID shooter, UUID victim, Identifier reason, @Nullable UsecAmmoType ammo, int remaining) {
             this.shooter = Objects.requireNonNull(shooter, "shooter");
             this.victim = Objects.requireNonNull(victim, "victim");
-            this.ammo = Objects.requireNonNull(ammo, "ammo");
+            this.ammo = ammo;
+            this.reason = Objects.requireNonNull(reason, "reason");
             this.remaining = Math.max(0, remaining);
         }
 
         boolean matches(UUID victimUuid, UUID killerUuid, @Nullable Identifier reason) {
             return victim.equals(victimUuid) && shooter.equals(killerUuid)
-                    && GameConstants.DeathReasons.GUN.equals(reason);
+                    && this.reason.equals(reason);
         }
 
         boolean trySpend() {

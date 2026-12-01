@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc;
 
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPair;
+
 import dev.caecorthus.sparkdlc.collision.PlayerCollisionGraceWorldComponent;
 import dev.caecorthus.sparkdlc.component.PerfumerPlayerComponent;
 import dev.caecorthus.sparkdlc.component.AntiFastRoundComponent;
@@ -105,6 +107,7 @@ import dev.caecorthus.sparkdlc.role.neutral.koko.KokoComponent;
 import dev.caecorthus.sparkdlc.role.neutral.pathogen.PathogenStrainComponent;
 import dev.caecorthus.sparkdlc.role.neutral.pathogen.VirusCarrierComponent;
 import dev.caecorthus.sparkdlc.role.neutral.shadowjester.ShadowJesterShowdownWorldComponent;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRound;
 import dev.caecorthus.sparkdlc.role.neutral.taotie.TaotieHeadDazeComponent;
 import dev.caecorthus.sparkdlc.role.neutral.taotie.TaotieHeadPlayerComponent;
 import dev.caecorthus.sparkdlc.role.neutral.vulture.SkateboardRideComponent;
@@ -415,8 +418,9 @@ public final class SparkDlcComponents
         registry.beginRegistration(PlayerEntity.class, DominatorForcedShotComponent.KEY)
                 .respawnStrategy(RespawnCopyStrategy.ALWAYS_COPY)
                 .end(DominatorForcedShotComponent::new);
-        // 夏目安安 (PR #194): hypnosis window and cooldown ready tick (server), their shown seconds synced to the owner
-        // only; appended last. / 夏目安安（PR #194）：催眠窗口与冷却就绪刻（服务端），显示秒数只同步给本人；追加在最后。
+        // 夏目安安 (PR #194, reworked in PR #21): purple task and item lock on any player, her special tasks, charges,
+        // mania and cooldown (server, saved), synced to the owner only; appended last. / 夏目安安（PR #194，PR #21 重做）：
+        // 任何玩家身上的紫色任务与物品锁，以及她的特殊任务、催眠次数、疯魔与冷却（服务端，随存档保存），只同步给本人；追加在最后。
         registry.beginRegistration(PlayerEntity.class,
                         dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeComponent.KEY)
                 .respawnStrategy(RespawnCopyStrategy.NEVER_COPY)
@@ -531,6 +535,9 @@ public final class SparkDlcComponents
         registry.beginRegistration(PlayerEntity.class, BodyHealthComponent.KEY)
                 .respawnStrategy(RespawnCopyStrategy.NEVER_COPY)
                 .end(BodyHealthComponent::new);
+        registry.beginRegistration(PlayerEntity.class, DualFacedPair.KEY)
+                .respawnStrategy(RespawnCopyStrategy.NEVER_COPY)
+                .end(DualFacedPair::new);
     }
 
     @Override
@@ -553,6 +560,7 @@ public final class SparkDlcComponents
         registry.register(TraitWorldComponent.KEY, TraitWorldComponent::new);
         // The mod's own roles and factions. / 本模组自有的职业与阵营。
         registry.register(JudgeWorldComponent.KEY, JudgeWorldComponent::new);
+        registry.register(DualFacedRound.KEY, DualFacedRound::new);
         registry.register(WitchWorldComponent.KEY, WitchWorldComponent::new);
         registry.register(WitchFactorWorldComponent.KEY, WitchFactorWorldComponent::new);
         registry.register(EmmaRoundComponent.KEY, EmmaRoundComponent::new);
@@ -571,6 +579,10 @@ public final class SparkDlcComponents
         // 狮身豪 Sphinx Hao (2026-11-17) infections and 豪气冲天 window, appended last, after the Charon's Soul Moment.
         // 狮身豪（2026-11-17）的感染与豪气冲天窗口，追加在最后，位于卡戎亡魂时刻之后。
         registry.register(SphinxHaoWorldComponent.KEY, SphinxHaoWorldComponent::new);
+        // Bell Ringer placed bells (one per placer, saved for crash cleanup), appended last, after Sphinx Hao.
+        // 敲钟人放置的钟（每位放置者一口，保存以便崩溃后清理），追加在最后，位于狮身豪之后。
+        registry.register(dev.caecorthus.sparkdlc.role.killer.bellringer.PlacedBellWorldComponent.KEY,
+                dev.caecorthus.sparkdlc.role.killer.bellringer.PlacedBellWorldComponent::new);
     }
 
     @Override

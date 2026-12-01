@@ -18,8 +18,6 @@ public final class KnightRules {
     public static final int TASK_MONEY_REWARD = 50;
     /** Flat derringer cooldown in ticks, immune to trait modifiers. / 德林加固定冷却（刻），不受词条修正影响。 */
     public static final int DERRINGER_COOLDOWN_TICKS = 20;
-    /** Money paid for killing a non-good player (or an Impostor). / 击杀非好人（或内鬼）获得的金钱。 */
-    public static final int KILL_REWARD = 100;
     /** Sanity cost of a wrong derringer kill: 1.0 mood (100 points; Wathe clamps mood to -1..1). / 德林加误杀的理智代价：1.0 理智（100 点；Wathe 将理智限制在 -1..1）。 */
     public static final float WRONG_KILL_MOOD_COST = 1.0F;
 

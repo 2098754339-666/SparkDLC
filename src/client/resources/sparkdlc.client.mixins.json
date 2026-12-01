@@ -412,9 +412,6 @@
     "role.killer.dominator.DominatorForcedShotInventoryMixin",
     "role.civilian.accountant.AccountantAirSwingMixin",
     "role.civilian.planner.PlannerTaskRowMixin",
-    "role.killer.natsume.NatsumeGarbleMixin",
-    "role.killer.natsume.NatsumeHudGarbleScopeMixin",
-    "role.killer.natsume.NatsumeInstinctGateMixin",
     "role.killer.natsume.NatsumeMoodRendererMixin",
     "hud.MoodFlagRendererMixin",
     "role.civilian.bear.SmokeOutlineWorldRendererMixin",
@@ -443,7 +440,13 @@
     "role.jiahao.sphinxhao.SphinxHaoGunEquipMixin",
     "entity.RealityAnchorInstinctGateMixin",
     "health.TopLeftHudMoodRendererMixin",
-    "health.BodyHitboxDebugMixin"
+    "role.neutral.dualfaced.DualFacedGunAimMixin",
+    "role.neutral.dualfaced.DualFacedCrosshairMixin",
+    "role.neutral.dualfaced.DualFacedWeaponUseMixin",
+    "role.neutral.dualfaced.DualFacedCooldownDisplayMixin",
+    "health.BodyHitboxDebugMixin",
+    "role.civilian.xiake.XiaKeGunArmPoseMixin",
+    "role.civilian.xiake.XiaKeGunEquipMixin"
   ],
   "injectors": {
     "defaultRequire": 1

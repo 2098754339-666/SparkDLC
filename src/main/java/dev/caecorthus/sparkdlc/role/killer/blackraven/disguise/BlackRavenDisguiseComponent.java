@@ -1,6 +1,8 @@
 package dev.caecorthus.sparkdlc.role.killer.blackraven.disguise;
 
 import dev.caecorthus.sparkdlc.role.killer.blackraven.BlackRavenMatch;
+import dev.caecorthus.sparkdlc.faction.api.FactionIds;
+import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.RegistryByteBuf;
@@ -15,9 +17,9 @@ import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 
 /**
  * Owner-private, match-bound disguise state ({@code sparkdlc:black_raven_disguise}, NEVER_COPY).
- * Only the owner receives the sync (not even spectators); applying it updates the client acting index.
+ * Only the owner receives the disguise details; observers receive the outline veto bit.
  * 仅拥有者可见、绑定对局的伪装状态（sparkdlc:black_raven_disguise，NEVER_COPY）。
- * 只有拥有者接收同步（旁观者也不接收）；应用同步时更新客户端扮演索引。
+ * 只有拥有者接收伪装详情；观察者仅收到是否屏蔽描边的标记。
  */
 public final class BlackRavenDisguiseComponent
         implements AutoSyncedComponent, ServerTickingComponent, ClientTickingComponent {
@@ -29,6 +31,7 @@ public final class BlackRavenDisguiseComponent
     private final PlayerEntity player;
     private final BlackRavenDisguiseState state = new BlackRavenDisguiseState();
     private BlackRavenDisguiseSyncCodec.View clientView = BlackRavenDisguiseSyncCodec.View.EMPTY;
+    private boolean hidesSkillOutline;
 
     public BlackRavenDisguiseComponent(PlayerEntity player) {
         this.player = player;
@@ -54,9 +57,8 @@ public final class BlackRavenDisguiseComponent
         }
     }
 
-    @Override
-    public boolean shouldSyncWith(ServerPlayerEntity recipient) {
-        return recipient == player;
+    public boolean hidesSkillOutline() {
+        return hidesSkillOutline;
     }
 
     @Override
@@ -84,15 +86,25 @@ public final class BlackRavenDisguiseComponent
 
     @Override
     public void writeSyncPacket(RegistryByteBuf buf, ServerPlayerEntity recipient) {
-        BlackRavenDisguiseSyncCodec.write(buf, state.toView(BlackRavenMatch.currentId(), player.getWorld().getTime()));
+        BlackRavenDisguiseSyncCodec.View view = state.toView(BlackRavenMatch.currentId(), player.getWorld().getTime());
+        var acting = view.bound() ? BlackRavenActingRole.resolveRole(view.acting()) : null;
+        buf.writeBoolean(acting != null && FactionIds.CIVILIAN.equals(SparkFactionApi.resolveBaseFaction(acting)));
+        buf.writeBoolean(recipient == player);
+        if (recipient == player) {
+            BlackRavenDisguiseSyncCodec.write(buf, view);
+        }
     }
 
     /**
-     * Owner client only (shouldSyncWith): the synced acting id becomes the local acting overlay entry.
-     * 仅拥有者客户端：同步来的扮演 id 写入本地扮演覆盖层。
+     * Only an owner packet can update the local acting overlay entry.
+     * 只有发给拥有者的数据包能更新本地扮演覆盖层。
      */
     @Override
     public void applySyncPacket(RegistryByteBuf buf) {
+        hidesSkillOutline = buf.readBoolean();
+        if (!buf.readBoolean()) {
+            return;
+        }
         BlackRavenDisguiseSyncCodec.View view = BlackRavenDisguiseSyncCodec.read(buf);
         clientView = view;
         BlackRavenActingRole.updateClient(

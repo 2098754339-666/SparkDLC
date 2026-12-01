@@ -1,6 +1,6 @@
 package dev.caecorthus.sparkdlc.mixin.role.killer.hiro;
 
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroVictimFeignService;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.packet.SwapperC2SPacket;
@@ -39,8 +39,8 @@ public abstract class NoellesSwapperHiroFeignMixin {
         if (payload == null) {
             return;
         }
-        if (HiroVictimFeignService.isFeigned(context.server(), payload.player())
-                || HiroVictimFeignService.isFeigned(context.server(), payload.player2())) {
+        if (FeigningVictims.isFeigned(context.server(), payload.player())
+                || FeigningVictims.isFeigned(context.server(), payload.player2())) {
             ci.cancel();
         }
     }

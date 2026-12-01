@@ -163,7 +163,9 @@ final class TabletConnectionsPage implements TabletPage {
     }
 
     private static int linkedPartners(TabletSnapshot snapshot) {
-        // The viewer is always a member of their own selected channel. 观看者总是其所选频道的成员。
-        return Math.max(0, snapshot.connections().size() - 1);
+        // The viewer is always a member of their own selected channel; an alias row stands for unlinked members.
+        // 观看者总是其所选频道的成员；别名行代表未互认的成员，不计入。
+        int aliasRows = (int) snapshot.connections().stream().filter(TabletSnapshot.PlayerRow::isAnonymousAlias).count();
+        return Math.max(0, snapshot.connections().size() - aliasRows - 1);
     }
 }

@@ -6,7 +6,7 @@ import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.role.civilian.prophet.ProphetPlayerComponent.NecrologyEntry;
 import dev.caecorthus.sparkdlc.role.killer.magician.MagicianDecoyBodies;
 import dev.caecorthus.sparkdlc.role.killer.partyanimal.PartygoerCorpseComponent;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroFakeBodies;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.neutral.fiend.FiendFakeBodies;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.event.GameEvents;
@@ -140,7 +140,7 @@ public final class ProphetRuntime {
                         && !FiendFakeBodies.isFake(body)
                         // So is the fake corpse of a 二阶堂希罗 victim whose death is still undecided (2026-11-11).
                         // 死亡尚未落定的二阶堂希罗受害者的假尸体同样被静默跳过（2026-11-11）。
-                        && !HiroFakeBodies.isFake(body)
+                        && !FeigningVictims.isFakeBody(body)
                         // A killed Partygoer is no passenger's death: skipped silently (2026-10-21).
                         // 被打死的派对客不是乘客死亡：静默跳过（2026-10-21）。
                         && !PartygoerCorpseComponent.isPartygoerCorpse(body)

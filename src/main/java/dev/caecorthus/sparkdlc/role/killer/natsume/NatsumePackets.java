@@ -29,6 +29,6 @@ public final class NatsumePackets {
         ServerPlayNetworking.registerGlobalReceiver(ConfirmNatsumeTargetC2SPacket.ID,
                 (payload, context) -> context.server().execute(() ->
                         NatsumeService
-                                .cast(context.player(), payload.target())));
+                                .cast(context.player(), payload.target(), payload.task())));
     }
 }

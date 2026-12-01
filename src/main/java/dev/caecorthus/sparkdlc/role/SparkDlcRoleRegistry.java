@@ -1,5 +1,9 @@
 package dev.caecorthus.sparkdlc.role;
 
+import dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole;
+import dev.caecorthus.sparkdlc.role.killer.dream.DreamRole;
+import dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe;
+
 import dev.caecorthus.sparkdlc.faction.api.FactionCapabilities;
 import dev.caecorthus.sparkdlc.faction.api.FactionDefinition;
 import dev.caecorthus.sparkdlc.faction.api.FactionIds;
@@ -73,6 +77,7 @@ import dev.caecorthus.sparkdlc.role.witch.curser.CurserRole;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.RiftwalkerRole;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.RiftwalkerRules;
 import dev.caecorthus.sparkdlc.faction.witch.WitchWinConditions;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRoles;
 import dev.doctor4t.wathe.api.Faction;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.RoleAppearanceCondition;
@@ -207,6 +212,8 @@ public final class SparkDlcRoleRegistry {
     private static Role accountant;
     private static Role specter;
     private static Role natsumeAnan;
+    private static Role dream;
+    private static Role commander;
     private static Role bear;
     private static Role medium;
     private static Role hanna;
@@ -1362,6 +1369,22 @@ public final class SparkDlcRoleRegistry {
                 .canSeeTime(false)
                 .nativeWatheFaction(Faction.CIVILIAN)
                 .build());
+        DualFacedRoles.register();
+        XiaKe.registerRole();
+        // 巨幕 Dream (PR #21): an ordinary killer (FAKE mood, round clock), registered after XiaKe and before the Commander
+        // and the Insider, which stays last (InsiderRegistrationContractTest), so only the Insider's own index shifts.
+        // 巨幕（PR #21）：普通杀手（伪装情绪、可见回合时间），注册在侠客之后、指挥官与内应之前（内应仍为最后一个，
+        // InsiderRegistrationContractTest），因此只有内应自身的下标改变。
+        dream = SparkFactionApi.registerRole(FactionRoleDefinition.builder(DreamRole.ID, FactionIds.KILLER)
+                .color(0x62C935).moodType(Role.MoodType.FAKE).canSeeTime(true)
+                .nativeWatheFaction(Faction.KILLER).build());
+        // The Commander (PR #21): a killer (FAKE mood, round clock) registered after XiaKe and the Dream, right before the
+        // Insider (nothing may follow the Insider), so only the Insider's own index shifts.
+        // 指挥官（PR #21）：杀手职业（伪装情绪、可见回合时间），注册在侠客与巨幕之后、紧挨内应之前（内应之后不得再注册），
+        // 因此只有内应自身的下标改变。
+        commander = SparkFactionApi.registerRole(FactionRoleDefinition.builder(CommanderRole.ID, FactionIds.KILLER)
+                .color(CommanderRole.COLOR).moodType(Role.MoodType.FAKE).canSeeTime(true)
+                .nativeWatheFaction(Faction.KILLER).build());
         // Appended last so existing registration order stays unchanged; a Team Jiahao member (native Wathe JIAHAO) with
         // the Corrupt Cop's profile (FAKE mood with tasks, civilian stamina, round clock). Never drawn by a Wathe pass:
         // the third-faction draw deals it beside the Corrupt Cop when Team Jiahao has a second slot
@@ -1462,6 +1485,8 @@ public final class SparkDlcRoleRegistry {
                 // 夏目安安 (PR #194) joins the killer block after the Dominator (the fork listed it after Noa, outside
                 // the killer block). 夏目安安（PR #194）加入杀手段，排在支配者之后（fork 中排在诺亚之后、杀手段之外）。
                 natsumeAnan,
+                dream,
+                commander,
                 // The Specter (PR #207) joins the killer block after 夏目安安; the promotion identities stay the tail.
                 // 幽魂（PR #207）加入杀手段，排在夏目安安之后；晋升身份仍位于末尾。
                 specter,
@@ -1501,6 +1526,11 @@ public final class SparkDlcRoleRegistry {
                 // 卡戎（PR #202）及其后的迷失的灵魂（所有者 2026-11-09）排在薛定谔之猫之后、结束中立段；晋升身份仍位于末尾。
                 ferryman,
                 lostSoul,
+                DualFacedRoles.resolve(DualFacedRoles.INITIAL),
+                DualFacedRoles.resolve(DualFacedRoles.GUN),
+                DualFacedRoles.resolve(DualFacedRoles.BLADE),
+                DualFacedRoles.resolve(DualFacedRoles.AVENGER),
+                DualFacedRoles.resolve(DualFacedRoles.DANCER),
                 // 泽渡可可 (PR #223) joins the neutral block after the Lost Soul; the promotion identities stay the tail.
                 // 泽渡可可（PR #223）加入中立段，排在迷失的灵魂之后；晋升身份仍位于末尾。
                 koko,
@@ -1528,6 +1558,7 @@ public final class SparkDlcRoleRegistry {
                 || role == perfumer
                 || role == tarotReader
                 || role == ninja
+                || role == dream
                 || role == kidnapper
                 // Perception skill dispatch only (a police variant since 2026-10-21); grants no witch skill panel
                 // access (WitchSkillPresentationRules lists the panel roles explicitly, AGENTS.md panel rule).

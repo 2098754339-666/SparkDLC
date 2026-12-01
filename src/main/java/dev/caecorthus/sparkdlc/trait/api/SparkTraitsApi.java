@@ -182,6 +182,76 @@ public final class SparkTraitsApi {
         dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.register(reason);
     }
 
+    /** Terminal for all other trait protections. / 对绝处逢生以外的词条保护属于终结死因。 */
+    public static void registerTerminalDeathReasonAllowingLastEscape(Identifier reason) {
+        dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.registerAllowingLastEscape(reason);
+    }
+
+    /**
+     * Registers a trait every player whose final round role matches {@code role} must hold (for example a role whose
+     * kit is built around one trait). Applied during round trait planning, after every role-changing step, as a
+     * forced random trait: it replaces random traits that are incompatible with it or that would overflow the slots,
+     * but it is skipped (logged) when the trait is disabled in this world, or when the player's admin-locked traits are
+     * incompatible with it or already fill every slot; a locked trait is never removed for it. Rules apply in
+     * registration order; register once at start-up. Neither argument may be null.
+     * 登记一个天赋：最终本局职业匹配 {@code role} 的每名玩家都必须持有它（例如围绕某个天赋设计的职业）。在本局天赋规划中、
+     * 所有改写身份的步骤之后，以“强制随机天赋”方式加入：会替换与它冲突或会超出槽位的随机天赋；但若该天赋在本世界被禁用，
+     * 或玩家被管理员锁定的天赋与它冲突或已占满全部槽位，则跳过（并记录日志），绝不为它移除锁定天赋。规则按登记顺序应用；
+     * 请在启动时登记一次。两个参数均不可为空。
+     */
+    public static void registerRoleRequiredTrait(Predicate<Role> role, Identifier traitId) {
+        dev.caecorthus.sparkdlc.trait.assignment.RoleRequiredTraits.register(role, traitId);
+    }
+
+    /**
+     * Registers an item cooldown waiver, asked on both sides with a non-null player and item. While it answers true,
+     * every server cooldown write for that item lands as zero (exact writes included), forced melee floors do not
+     * apply to it and {@link #getForcedMeleeCooldownTicks} reads 0. Registering the same instance twice has no extra
+     * effect; {@code waiver} must not be null.
+     * 登记物品冷却豁免，两端都会以非空的玩家与物品询问它。它返回 true 期间，该物品的每次服务端冷却写入都按 0 落地（含精确
+     * 写入），强制近战冷却下限不作用于它，{@link #getForcedMeleeCooldownTicks} 读到 0。重复登记同一实例没有额外效果；
+     * {@code waiver} 不可为空。
+     */
+    public static void registerItemCooldownWaiver(java.util.function.BiPredicate<PlayerEntity, net.minecraft.item.Item> waiver) {
+        dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownWaivers.register(waiver);
+    }
+
+    /** Rewrites the duration of an ordinary server item cooldown write; see {@link #registerItemCooldownModifier}.
+     *  改写服务端普通物品冷却写入的时长；见 {@link #registerItemCooldownModifier}。 */
+    @FunctionalInterface
+    public interface ItemCooldownModifier {
+        /** Returns the new duration in ticks (return {@code ticks} to leave it). / 返回新的时长（tick；不改则返回 {@code ticks}）。 */
+        int modify(ServerPlayerEntity player, net.minecraft.item.Item item, int ticks);
+    }
+
+    /**
+     * Registers an item cooldown modifier, asked on the server with a non-null player and item for every ordinary
+     * cooldown write, after the HEAD cooldown modifiers (NoellesRoles' Stimulation among them) and before the forced
+     * melee floor. It is never asked for an exact write (such as {@link #setExactItemCooldownRemaining}, which keeps
+     * its length) nor while an {@link #registerItemCooldownWaiver item cooldown waiver} holds (that write is zero).
+     * Modifiers chain in registration order; registering the same instance twice has no extra effect; {@code modifier}
+     * must not be null.
+     * 登记物品冷却修正：服务端每次普通冷却写入都会以非空的玩家与物品询问它，位于 HEAD 冷却修正（含 NoellesRoles 的兴奋）之后、
+     * 强制近战冷却下限之前。精确写入从不询问它（如 {@link #setExactItemCooldownRemaining}，保持原时长），物品冷却豁免成立时
+     * 也不询问（该写入为 0）。各修正按登记顺序串联；重复登记同一实例没有额外效果；{@code modifier} 不可为空。
+     */
+    public static void registerItemCooldownModifier(ItemCooldownModifier modifier) {
+        dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownModifiers.register(modifier);
+    }
+
+    /**
+     * Registers traits a role never holds: while {@code role} matches a player's role, none of {@code traitIds} is
+     * rolled for them, forced onto them by trait planning (Conscience's balancing pick included), offered in a killer
+     * trait pool (Paranoid) or accepted as an admin lock. Rules add up; register once at start-up. Neither argument may
+     * be null.
+     * 登记某职业永不持有的天赋：只要 {@code role} 匹配玩家的职业，{@code traitIds} 中的天赋就不会被抽给他、不会被天赋规划强制
+     * 加给他（含善良的平衡抽取）、不会出现在杀手天赋池（偏执），也不会被接受为管理员锁定。各规则叠加生效；请在启动时登记一次。
+     * 两个参数均不可为空。
+     */
+    public static void registerRoleExcludedTraits(Predicate<Role> role, Set<Identifier> traitIds) {
+        dev.caecorthus.sparkdlc.trait.selection.RoleExcludedTraits.register(role, traitIds);
+    }
+
     /** Whether a death reason is registered terminal (an unprotectable penalty); a null reason answers false.
      * 该死亡原因是否已登记为终结原因（不可保护的惩罚）；原因为空时返回 false。 */
     public static boolean isTerminalDeathReason(Identifier reason) {
@@ -675,6 +745,46 @@ public final class SparkTraitsApi {
             return;
         }
         dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns.withWeaponHint(weapon, kill);
+    }
+
+    /**
+     * Runs {@code kill} while naming the weapon {@code actor} kills {@code victim} with, for
+     * {@link #halveKillWeaponCooldown} only: unlike {@link #runWithNonFinalKillWeapon} it never changes which weapon a
+     * Depression fake death discounts. The kill runs exactly once and whatever it throws surfaces unchanged.
+     * 在指明 {@code actor} 击杀 {@code victim} 所用武器的作用域内执行击杀，仅供 {@link #halveKillWeaponCooldown} 使用：与
+     * {@link #runWithNonFinalKillWeapon} 不同，它绝不改变抑郁假死所缩短的武器。击杀恰好执行一次，异常原样抛出。
+     */
+    public static void runWithKillWeapon(net.minecraft.item.Item weapon, ServerPlayerEntity actor,
+                                         ServerPlayerEntity victim, Runnable kill) {
+        dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns
+                .withThreatWeaponHint(weapon, actor, victim, kill);
+    }
+
+    /**
+     * Halves the remaining cooldown of the weapon {@code attacker} has just killed {@code victim} with (once per such
+     * kill, rounded up). The weapon is found the way a Depression fake kill finds it (a named weapon, the held item the
+     * attack wrote a cooldown to, or the death reason's delayed weapon), and the halving is applied when the attack
+     * settles, together with any pending fake-kill discount. {@code poisonedByNeedle} must be read before the death
+     * consumed the poison source ({@link #isNeedlePoisonKill}).
+     * 将 {@code attacker} 刚击杀 {@code victim} 所用武器的剩余冷却减半（每次击杀一次，向上取整）。武器的认定方式与抑郁假死
+     * 相同（指明的武器、攻击写入冷却的手持物品，或按死亡原因确定的延迟武器），减半在攻击结算时与待处理的假死缩短一同生效。
+     * {@code poisonedByNeedle} 必须在死亡消费毒源之前读取（{@link #isNeedlePoisonKill}）。
+     */
+    public static void halveKillWeaponCooldown(ServerPlayerEntity attacker, ServerPlayerEntity victim,
+                                               Identifier deathReason, boolean poisonedByNeedle) {
+        dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns
+                .onThreatKilled(attacker, victim, deathReason, poisonedByNeedle);
+    }
+
+    /**
+     * Whether a poison death of {@code victim} comes from the NoellesRoles needle; read it before the death decision
+     * consumes the poison source.
+     * {@code victim} 的中毒死亡是否来自 NoellesRoles 毒针；须在死亡判定消费毒源之前读取。
+     */
+    public static boolean isNeedlePoisonKill(UUID victim, Identifier deathReason) {
+        return dev.doctor4t.wathe.game.GameConstants.DeathReasons.POISON.equals(deathReason)
+                && org.agmas.noellesroles.Noellesroles.POISON_SOURCE_NEEDLE.equals(
+                dev.caecorthus.sparkdlc.trait.effective.death.EffectiveDeathConsequenceRules.peekPoisonSource(victim));
     }
 
     /**

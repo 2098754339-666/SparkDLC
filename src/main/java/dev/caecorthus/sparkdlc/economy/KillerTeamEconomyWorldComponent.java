@@ -61,6 +61,13 @@ public final class KillerTeamEconomyWorldComponent implements Component {
         return balance != previous;
     }
 
+    boolean creditBonus(int amount) {
+        if (!isEnabled() || amount <= 0) return false;
+        int previous = balance;
+        balance = KillerTeamEconomyRules.availableBalance(balance, amount);
+        return balance != previous;
+    }
+
     public boolean spend(int amount) {
         if (!isEnabled() || amount < 0 || amount > balance) {
             return false;

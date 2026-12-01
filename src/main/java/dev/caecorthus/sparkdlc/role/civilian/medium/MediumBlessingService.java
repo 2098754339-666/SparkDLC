@@ -3,7 +3,7 @@ package dev.caecorthus.sparkdlc.role.civilian.medium;
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesHiddenBodiesBridge;
 import dev.caecorthus.sparkdlc.role.killer.partyanimal.PartygoerCorpseComponent;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroFakeBodies;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.killer.magician.MagicianDecoyBodies;
 import dev.caecorthus.sparkdlc.role.neutral.ferryman.FerrymanFeignService;
 import dev.caecorthus.sparkdlc.role.neutral.fiend.FiendFakeBodies;
@@ -219,7 +219,7 @@ public final class MediumBlessingService {
                         && !NoellesHiddenBodiesBridge.isHidden(world, body.getPlayerUuid())
                         && !SparkTraitsApi.isFakeDeathBody(body)
                         && !FiendFakeBodies.isFake(body)
-                        && !HiroFakeBodies.isFake(body)
+                        && !FeigningVictims.isFakeBody(body)
                         && !FerrymanFeignService.isFakeBody(body)
                         && !PartygoerCorpseComponent.isPartygoerCorpse(body)
                         && !MagicianDecoyBodies.isDecoy(body)

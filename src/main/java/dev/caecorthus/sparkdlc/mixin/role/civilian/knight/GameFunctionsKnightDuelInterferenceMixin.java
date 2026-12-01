@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.mixin.role.civilian.knight;
 
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import dev.caecorthus.sparkdlc.role.civilian.knight.duel.KnightDuelInterference;
 import dev.doctor4t.wathe.game.GameFunctions;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -24,7 +26,18 @@ public abstract class GameFunctionsKnightDuelInterferenceMixin {
             at = @At("HEAD"), require = 1, allow = 1
     )
     private static void sparkdlc$punishDuelInterference(ServerPlayerEntity victim, boolean spawnBody,
-            @Nullable ServerPlayerEntity killer, Identifier deathReason, boolean force, CallbackInfo ci) {
-        KnightDuelInterference.onKillPlayer(victim, killer, deathReason);
+            @Nullable ServerPlayerEntity killer, Identifier deathReason, boolean force, CallbackInfo ci,
+            @Share("knightInterference") LocalRef<ServerPlayerEntity> knight) {
+        knight.set(KnightDuelInterference.onKillPlayer(victim, killer, deathReason));
+    }
+
+    @Inject(
+            method = "killPlayer(Lnet/minecraft/server/network/ServerPlayerEntity;ZLnet/minecraft/server/network/ServerPlayerEntity;Lnet/minecraft/util/Identifier;Z)V",
+            at = @At("TAIL"), require = 1, allow = 1
+    )
+    private static void sparkdlc$settleDuelInterference(ServerPlayerEntity victim, boolean spawnBody,
+            @Nullable ServerPlayerEntity killer, Identifier deathReason, boolean force, CallbackInfo ci,
+            @Share("knightInterference") LocalRef<ServerPlayerEntity> knight) {
+        KnightDuelInterference.afterKill(victim, knight.get());
     }
 }

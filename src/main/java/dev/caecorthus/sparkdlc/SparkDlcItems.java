@@ -921,6 +921,8 @@ public final class SparkDlcItems {
     private static Item ceremonialSword;
     private static Item crossSword;
     private static Item firePoker;
+    private static Item bladeOfJustice;
+    private static Item gunOfBenevolence;
     private static Item perfumeEssence;
     private static Item cologne;
     private static Item exoskeleton;
@@ -940,6 +942,16 @@ public final class SparkDlcItems {
     private static Item poisonApple;
     private static Item tofanaElixir;
     private static Item tollBell;
+    private static Item placedBell;
+    private static Item dreamBow;
+    private static Item detectiveBow;
+    private static Item poisonArrow;
+    private static Item dreamAxe;
+    private static Item dreamPearl;
+    private static Item dreamSpeedPotion;
+    private static Item dreamStrengthPotion;
+    private static Item dreamInvisibilityPotion;
+    private static Item dreamHastePotion;
     private static Item timeStealerClock;
     private static Item timeStealerGiftWatch;
     private static Item timeStamp;
@@ -1007,6 +1019,12 @@ public final class SparkDlcItems {
         if (roleItemsRegistered) {
             return;
         }
+        var diamond = net.minecraft.item.ToolMaterials.DIAMOND;
+        bladeOfJustice = Registry.register(Registries.ITEM, dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.BLADE,
+                new net.minecraft.item.SwordItem(diamond, new Item.Settings().attributeModifiers(
+                        net.minecraft.item.SwordItem.createAttributeModifiers(diamond, 3, -2.4F))));
+        gunOfBenevolence = Registry.register(Registries.ITEM, dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.GUN,
+                new dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.BenevolenceGunItem(new Item.Settings().maxCount(1)));
         ceremonialSword = Registry.register(
                 Registries.ITEM,
                 CEREMONIAL_SWORD_ID,
@@ -1113,6 +1131,21 @@ public final class SparkDlcItems {
                 TOLL_BELL_ID,
                 new TollBellItem(TollBellItem.createSettings())
         );
+        placedBell = Registry.register(Registries.ITEM, SparkDLC.id("placed_bell"), new Item(new Item.Settings().maxCount(1)));
+        dreamBow = Registry.register(Registries.ITEM, SparkDLC.id("dream_bow"),
+                new dev.caecorthus.sparkdlc.item.roundbow.RoundBowItem(new Item.Settings().maxCount(1), false));
+        detectiveBow = Registry.register(Registries.ITEM, SparkDLC.id("detective_bow"),
+                new dev.caecorthus.sparkdlc.item.roundbow.RoundBowItem(new Item.Settings().maxCount(1), true));
+        poisonArrow = Registry.register(Registries.ITEM, SparkDLC.id("poison_arrow"),
+                new net.minecraft.item.ArrowItem(new Item.Settings()));
+        dreamAxe = Registry.register(Registries.ITEM, SparkDLC.id("dream_axe"),
+                new dev.caecorthus.sparkdlc.role.killer.dream.DreamAxeItem());
+        dreamPearl = Registry.register(Registries.ITEM, SparkDLC.id("dream_pearl"),
+                new dev.caecorthus.sparkdlc.role.killer.dream.DreamPearlItem());
+        dreamSpeedPotion = registerDreamPotion("dream_speed_potion", 0);
+        dreamStrengthPotion = registerDreamPotion("dream_strength_potion", 1);
+        dreamInvisibilityPotion = registerDreamPotion("dream_invisibility_potion", 2);
+        dreamHastePotion = registerDreamPotion("dream_haste_potion", 3);
         timeStealerClock = Registry.register(
                 Registries.ITEM,
                 TIME_STEALER_CLOCK_ID,
@@ -1625,6 +1658,10 @@ public final class SparkDlcItems {
         return firePoker;
     }
 
+    public static Item bladeOfJustice() { return bladeOfJustice; }
+
+    public static Item gunOfBenevolence() { return gunOfBenevolence; }
+
     public static Item perfumeEssence() {
         if (perfumeEssence == null) {
             throw new IllegalStateException("SparkDLC role items are not registered yet");
@@ -1750,6 +1787,23 @@ public final class SparkDlcItems {
         }
         return tofanaElixir;
     }
+
+    private static Item registerDreamPotion(String path, int effect) {
+        return Registry.register(Registries.ITEM, SparkDLC.id(path),
+                new dev.caecorthus.sparkdlc.role.killer.dream.DreamPotionItem(effect));
+    }
+
+    public static Item dreamBow() { return dreamBow; }
+    public static Item detectiveBow() { return detectiveBow; }
+    public static Item poisonArrow() { return poisonArrow; }
+    public static Item dreamAxe() { return dreamAxe; }
+    public static Item dreamPearl() { return dreamPearl; }
+    public static Item dreamSpeedPotion() { return dreamSpeedPotion; }
+    public static Item dreamStrengthPotion() { return dreamStrengthPotion; }
+    public static Item dreamInvisibilityPotion() { return dreamInvisibilityPotion; }
+    public static Item dreamHastePotion() { return dreamHastePotion; }
+
+    public static Item placedBell() { return placedBell; }
 
     public static Item tollBell() {
         if (tollBell == null) {

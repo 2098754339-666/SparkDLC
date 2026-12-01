@@ -89,7 +89,7 @@ public final class SpecterOtherworldService {
      * Otherworld targeting rule (read by {@code GameFunctionsSpecterOtherworldTargetMixin}, the two
      * receiver seams below and the Raven Form kill link): while the world Otherworld window is open, a non-forced kill
      * credited to a Specter only lands on a player who is not effective-killer faction
-     * ({@link SpecterRules#isEffectiveKiller}) and is either cowardly or at effective real sanity 25 or below
+     * ({@link SpecterRules#isEffectiveKiller}) and is either cowardly or at effective real sanity 35 or below
      * ({@link SpecterRules#isLowSanity}), the same players the Specter sees framed. Any other victim takes no damage
      * and spends no shield or protection, whatever weapon delivered the blow (knife, gun, bat, grenade, poison, a
      * thrown item from another mod). The rule is judged when the kill resolves, so a grenade or poison follows the
@@ -99,7 +99,7 @@ public final class SpecterOtherworldService {
      * creative or role-less victims.
      * 里世界索敌规则（由 {@code GameFunctionsSpecterOtherworldTargetMixin}、下方两个接收器接缝与化鸦击杀链接读取）：
      * 世界里世界窗口开启时，记在幽魂名下的非强制击杀只能落在不属于有效杀手阵营（{@link SpecterRules#isEffectiveKiller}），
-     * 且处于怯懦或有效真实理智不高于 25（{@link SpecterRules#isLowSanity}）的玩家身上，也就是幽魂看到有边框的那批玩家。
+     * 且处于怯懦或有效真实理智不高于 35（{@link SpecterRules#isLowSanity}）的玩家身上，也就是幽魂看到有边框的那批玩家。
      * 其他受害者不受伤，也不消耗任何护盾或保护，无论致命一击来自小刀、枪、球棒、手雷、毒，还是其他模组投出的武器。规则在
      * 击杀结算时判定，因此手雷与毒以结算那一刻的窗口状态为准，而不是投出时。不参与该规则的有：强制击杀；自杀；
      * {@link #NON_ATTACK_REASONS}；支配者强迫幽魂开出的那一枪（那是支配者的攻击，不是幽魂的）；摆渡人宽恕扣住的击杀的
