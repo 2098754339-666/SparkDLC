@@ -72,7 +72,8 @@ public abstract class GameFunctionsHiroReturnMixin {
     ) {
         // Hiro's existing AFTER handler removes the fake body and camera on these two terminal deaths.
         // 这两种终结死亡沿用希罗已有的 AFTER 处理，移除假尸并恢复视角。
-        if (HiroVictimFeignService.blocksKill(victim) && !(force && DualFacedService.isTerminalDeathReason(deathReason))) {
+        if (HiroVictimFeignService.blocksKill(victim) && !(force && (DualFacedService.isTerminalDeathReason(deathReason)
+                || dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.EXECUTION.equals(deathReason)))) {
             ci.cancel();
         }
     }

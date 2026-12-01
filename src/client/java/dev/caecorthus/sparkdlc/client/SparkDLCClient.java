@@ -615,6 +615,7 @@ public final class SparkDLCClient implements ClientModInitializer {
         // request rides the shared ability key below. / 犯罪推理学家（PR #228）：推理菜单、隐身键、本能屏蔽与 HUD 行（职业自有）；
         // 菜单请求走下方的共享技能键。
         CriminalReasonerClientModule.register();
+        dev.caecorthus.sparkdlc.client.role.civilian.xiake.XiaKeClient.register();
         // BEAR smoke (spike): the S2C receivers that write SmokeClientState, and the disconnect cleanup.
         // BEAR 烟雾（原型）：写入 SmokeClientState 的 S2C 接收器与断线清理。
         dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeNetworkClient.register();
@@ -755,6 +756,8 @@ public final class SparkDLCClient implements ClientModInitializer {
                     }
                 } else if (DualFacedClient.ownsKey(role)) {
                     DualFacedClient.press();
+                } else if (dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.isRole(role)) {
+                    dev.caecorthus.sparkdlc.client.role.civilian.xiake.XiaKeClient.request();
                 } else if (JudgeRules.isJudge(role)) {
                     JudgeClientModule.requestSelection(client);
                 } else if (CriminalReasonerRules.isReasoner(role)) {

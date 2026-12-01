@@ -1,0 +1,175 @@
+package dev.caecorthus.sparkdlc.role.civilian.xiake;
+
+import dev.caecorthus.sparkdlc.SparkDLC;
+import dev.caecorthus.sparkdlc.SparkDlcItems;
+import dev.caecorthus.sparkdlc.cooldown.api.CooldownKind;
+import dev.caecorthus.sparkdlc.cooldown.api.ForcedCooldowns;
+import dev.caecorthus.sparkdlc.faction.api.FactionIds;
+import dev.caecorthus.sparkdlc.faction.api.FactionRoleDefinition;
+import dev.caecorthus.sparkdlc.faction.api.PoliceRoles;
+import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.role.civilian.usec.UsecRifleFireService;
+import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
+import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
+import dev.caecorthus.sparkdlc.util.ServerDisconnectCleanup;
+import dev.doctor4t.wathe.api.Faction;
+import dev.doctor4t.wathe.api.Role;
+import dev.doctor4t.wathe.api.WatheRoles;
+import dev.doctor4t.wathe.api.event.GameEvents;
+import dev.doctor4t.wathe.api.event.KillPlayer;
+import dev.doctor4t.wathe.api.event.ResetPlayer;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.game.GameFunctions;
+import dev.doctor4t.wathe.index.WatheItems;
+import dev.doctor4t.wathe.index.WatheSounds;
+import dev.doctor4t.wathe.record.GameRecordManager;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public final class XiaKe {
+    public static final Identifier ID = SparkDLC.id("xia_ke");
+    public static final Identifier BLADE = SparkDLC.id("blade_of_justice");
+    public static final Identifier GUN = SparkDLC.id("gun_of_benevolence");
+    public static final Identifier EXECUTION = SparkDLC.id("xia_ke_execution");
+    private static final Map<UUID, Strike> STRIKES = new HashMap<>();
+    private static Role role;
+
+    private XiaKe() {}
+
+    public static void registerRole() {
+        role = SparkFactionApi.registerRole(FactionRoleDefinition.builder(ID, FactionIds.CIVILIAN)
+                .color(0x398D79).nativeWatheFaction(Faction.CIVILIAN)
+                .moodType(WatheRoles.VETERAN.getMoodType()).maxSprintTime(WatheRoles.VETERAN.getMaxSprintTime())
+                .appearanceCondition(context -> false).build());
+        PoliceRoles.register(ID);
+    }
+
+    public static boolean isRole(@Nullable Role current) {
+        return current != null && ID.equals(current.identifier());
+    }
+
+    /** Replace at most one veteran seat. A lone seat is a coin flip; subsequent seats stay veteran. /
+     * 仅替换一个老兵警位；只有一个名额时二选一，后续名额仍归老兵。 */
+    public static Role chooseVeteranSeat(ServerWorld world, GameWorldComponent game, int players, int policeSeats) {
+        if (players < 18 || !game.isRoleEnabled(role) || !game.getAllWithRole(role).isEmpty()) return WatheRoles.VETERAN;
+        return policeSeats >= 6 || world.getRandom().nextBoolean() ? role : WatheRoles.VETERAN;
+    }
+
+    public static void registerGameplay() {
+        SparkTraitsApi.registerTerminalDeathReasonAllowingLastEscape(EXECUTION);
+        XiaKeInquest.register();
+        GameEvents.ON_FINISH_INITIALIZE.register((world, game) -> {
+            if (world instanceof ServerWorld server) {
+                for (ServerPlayerEntity player : server.getPlayers()) {
+                    if (isRole(game.getRole(player))) grantLoadout(player);
+                }
+            }
+        });
+        GameEvents.ON_FINISH_FINALIZE.register((world, game) ->
+                world.getPlayers().forEach(player -> STRIKES.remove(player.getUuid())));
+        ResetPlayer.EVENT.register(player -> STRIKES.remove(player.getUuid()));
+        ServerDisconnectCleanup.register((player, server) -> STRIKES.remove(player.getUuid()));
+        KillPlayer.AFTER.register((victim, killer, reason) -> {
+            STRIKES.remove(victim.getUuid());
+            GameWorldComponent game = GameWorldComponent.KEY.get(victim.getWorld());
+            if (isRole(game.getRole(victim)) && game.isPlayerDead(victim.getUuid())
+                    && !SparkTraitsApi.isLastStandDeathIntercepted(victim)) {
+                victim.dropItem(WatheItems.REVOLVER.getDefaultStack(), true, false);
+            }
+        });
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (!(player instanceof ServerPlayerEntity attacker) || !(entity instanceof ServerPlayerEntity target)
+                    || !player.getStackInHand(hand).isOf(SparkDlcItems.bladeOfJustice())
+                    || !GameWorldComponent.KEY.get(world).isRunning()) return ActionResult.PASS;
+            strike(attacker, target, player.getStackInHand(hand));
+            return ActionResult.SUCCESS;
+        });
+    }
+
+    static void grantLoadout(ServerPlayerEntity player) {
+        player.getInventory().offerOrDrop(SparkDlcItems.bladeOfJustice().getDefaultStack());
+        player.getInventory().offerOrDrop(SparkDlcItems.gunOfBenevolence().getDefaultStack());
+        ExactItemCooldowns.setPastModifiers(player, SparkDlcItems.gunOfBenevolence(), 1200);
+    }
+
+    static boolean canAct(ServerPlayerEntity player, GameWorldComponent game) {
+        return game.getGameStatus() == GameWorldComponent.GameStatus.ACTIVE && isRole(game.getRole(player))
+                && GameFunctions.isPlayerPlayingAndAlive(player) && GameFunctions.isPlayerAliveAndSurvival(player)
+                && !SparkTraitsApi.isLastStandPending(player);
+    }
+
+    static void strike(ServerPlayerEntity attacker, ServerPlayerEntity target, ItemStack sword) {
+        GameWorldComponent game = GameWorldComponent.KEY.get(attacker.getWorld());
+        if (!canAct(attacker, game) || attacker == target || !GameFunctions.isPlayerPlayingAndAlive(target)
+                || !GameFunctions.isPlayerAliveAndSurvival(target)
+                || !attacker.canInteractWithEntityIn(target.getBoundingBox(), 0)
+                || !attacker.canSee(target)
+                || attacker.getItemCooldownManager().isCoolingDown(sword.getItem())
+                || !SparkFactionApi.canAffectPlayer(attacker, target, BLADE, game)
+                || SparkTraitsApi.blocksWeaponAction(attacker, sword)) return;
+        long now = attacker.getWorld().getTime();
+        Strike previous = STRIKES.remove(attacker.getUuid());
+        if (SparkTraitsApi.shouldCancelMeleeAttack(attacker, target, sword)) return;
+        GameRecordManager.recordItemUse(attacker, BLADE, target, null);
+        if (previous == null || !previous.target().equals(target.getUuid()) || now > previous.until()) {
+            STRIKES.put(attacker.getUuid(), new Strike(target.getUuid(), now + 100));
+            target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 60, 0));
+            ForcedCooldowns.raiseAll(target, CooldownKind.ITEM, 40);
+            return;
+        }
+        GameFunctions.killPlayer(target, true, attacker, BLADE);
+        if (game.isPlayerDead(target.getUuid()) && !SparkTraitsApi.isLastStandDeathIntercepted(target)) {
+            ExactItemCooldowns.setPastModifiers(attacker, sword.getItem(), 600);
+        }
+    }
+
+    public static final class BenevolenceGunItem extends Item {
+        public BenevolenceGunItem(Settings settings) {
+            super(settings);
+        }
+
+        @Override
+        public TypedActionResult<ItemStack> use(World world, net.minecraft.entity.player.PlayerEntity user, Hand hand) {
+            ItemStack stack = user.getStackInHand(hand);
+            if (hand != Hand.MAIN_HAND) return TypedActionResult.pass(stack);
+            if (user instanceof ServerPlayerEntity player && !fire(player, stack)) return TypedActionResult.fail(stack);
+            return TypedActionResult.success(stack, world.isClient);
+        }
+    }
+
+    static boolean fire(ServerPlayerEntity shooter, ItemStack stack) {
+        ServerWorld world = shooter.getServerWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        if (!canAct(shooter, game) || shooter.getItemCooldownManager().isCoolingDown(stack.getItem())
+                || SparkTraitsApi.blocksWeaponAction(shooter, stack)) return false;
+        ExactItemCooldowns.setPastModifiers(shooter, stack.getItem(), 200);
+        world.playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(), WatheSounds.ITEM_REVOLVER_SHOOT,
+                SoundCategory.PLAYERS, 5F, 1F);
+        ServerPlayerEntity target = UsecRifleFireService.findPlayerAlongStraightShot(shooter, 30.0, 3);
+        if (target != null && SparkFactionApi.canAffectPlayer(shooter, target, GUN, game)) {
+            target.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, 100, 0));
+            target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 100, 2));
+            ForcedCooldowns.raiseAll(target, CooldownKind.ITEM, 100);
+        }
+        GameRecordManager.recordItemUse(shooter, GUN, target, null);
+        return true;
+    }
+
+    private record Strike(UUID target, long until) {}
+}

@@ -20,7 +20,8 @@ public abstract class DancerDeathCommitMixin {
     private static void sparkdlc$protectFeign(ServerPlayerEntity victim, boolean spawnBody,
                                                @Nullable ServerPlayerEntity killer, Identifier reason,
                                                boolean force, CallbackInfo ci) {
-        if (DancerFeignService.isFeigned(victim) && !DancerFeignService.isExecuting(victim)) ci.cancel();
+        if (DancerFeignService.isFeigned(victim) && !DancerFeignService.isExecuting(victim)
+                && !(force && dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.EXECUTION.equals(reason))) ci.cancel();
     }
 
     @Inject(method = "killPlayer(Lnet/minecraft/server/network/ServerPlayerEntity;ZLnet/minecraft/server/network/ServerPlayerEntity;Lnet/minecraft/util/Identifier;Z)V",

@@ -182,6 +182,11 @@ public final class SparkTraitsApi {
         dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.register(reason);
     }
 
+    /** Terminal for all other trait protections. / 对绝处逢生以外的词条保护属于终结死因。 */
+    public static void registerTerminalDeathReasonAllowingLastEscape(Identifier reason) {
+        dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.registerAllowingLastEscape(reason);
+    }
+
     /** Whether a death reason is registered terminal (an unprotectable penalty); a null reason answers false.
      * 该死亡原因是否已登记为终结原因（不可保护的惩罚）；原因为空时返回 false。 */
     public static boolean isTerminalDeathReason(Identifier reason) {

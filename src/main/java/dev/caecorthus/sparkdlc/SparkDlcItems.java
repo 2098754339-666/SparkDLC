@@ -921,6 +921,8 @@ public final class SparkDlcItems {
     private static Item ceremonialSword;
     private static Item crossSword;
     private static Item firePoker;
+    private static Item bladeOfJustice;
+    private static Item gunOfBenevolence;
     private static Item perfumeEssence;
     private static Item cologne;
     private static Item exoskeleton;
@@ -1007,6 +1009,12 @@ public final class SparkDlcItems {
         if (roleItemsRegistered) {
             return;
         }
+        var diamond = net.minecraft.item.ToolMaterials.DIAMOND;
+        bladeOfJustice = Registry.register(Registries.ITEM, dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.BLADE,
+                new net.minecraft.item.SwordItem(diamond, new Item.Settings().attributeModifiers(
+                        net.minecraft.item.SwordItem.createAttributeModifiers(diamond, 3, -2.4F))));
+        gunOfBenevolence = Registry.register(Registries.ITEM, dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.GUN,
+                new dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.BenevolenceGunItem(new Item.Settings().maxCount(1)));
         ceremonialSword = Registry.register(
                 Registries.ITEM,
                 CEREMONIAL_SWORD_ID,
@@ -1624,6 +1632,10 @@ public final class SparkDlcItems {
         }
         return firePoker;
     }
+
+    public static Item bladeOfJustice() { return bladeOfJustice; }
+
+    public static Item gunOfBenevolence() { return gunOfBenevolence; }
 
     public static Item perfumeEssence() {
         if (perfumeEssence == null) {

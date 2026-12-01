@@ -126,16 +126,25 @@ public final class UsecTracer {
      * （由 {@link UsecBallistics} 清理）。
      */
     public static Trace trace(Vec3d start, Vec3d direction, UsecAmmoType ammo, double marksman, BlockProbe probe) {
+        boolean usesEnergy = ammo != null && ammo.penetrates();
+        return trace(start, direction, ammo == null ? 0.0 : UsecBallistics.fmjRange(marksman), usesEnergy,
+                usesEnergy ? Integer.MAX_VALUE : 0, marksman, probe);
+    }
+
+    static Trace traceStraight(Vec3d start, Vec3d direction, double range, int penetrations, BlockProbe probe) {
+        return trace(start, direction, range, false, penetrations, 1.0, probe);
+    }
+
+    private static Trace trace(Vec3d start, Vec3d direction, double range, boolean usesEnergy,
+                               int penetrationLimit, double marksman, BlockProbe probe) {
         PathBuilder path = new PathBuilder(start);
         List<Penetration> penetrations = new ArrayList<>();
         double aimLength = direction == null ? 0.0 : direction.length();
-        if (!(aimLength > 1.0E-7) || ammo == null || probe == null) {
+        if (!(aimLength > 1.0E-7) || probe == null || !(range > 0.0)) {
             return new Trace(path.build(), penetrations, null, Stop.RANGE);
         }
         Vec3d aim = direction.multiply(1.0 / aimLength);
-        boolean piercing = ammo.penetrates();
-        double cost = piercing ? UsecBallistics.flightCostPerBlock(marksman) : 0.0;
-        double range = UsecBallistics.fmjRange(marksman);
+        double cost = usesEnergy ? UsecBallistics.flightCostPerBlock(marksman) : 0.0;
         Set<BlockPos> passed = new HashSet<>();
         Vec3d position = start;
         double flown = 0.0;
@@ -143,13 +152,13 @@ public final class UsecTracer {
         BlockStop blockStop = null;
         Stop stop = Stop.RANGE;
         for (int step = 0; step < MAX_STEPS; step++) {
-            double remaining = piercing ? UsecBallistics.remainingFlight(spent, cost) : range - flown;
+            double remaining = usesEnergy ? UsecBallistics.remainingFlight(spent, cost) : range - flown;
             if (!(remaining > MIN_FLIGHT)) {
-                stop = piercing ? Stop.EXHAUSTED : Stop.RANGE;
+                stop = usesEnergy ? Stop.EXHAUSTED : Stop.RANGE;
                 break;
             }
             double blocks = Math.min(STEP, remaining);
-            double sink = piercing ? UsecBallistics.sinkAfter(spent, blocks, cost) : 0.0;
+            double sink = usesEnergy ? UsecBallistics.sinkAfter(spent, blocks, cost) : 0.0;
             Vec3d delta = aim.multiply(blocks).add(0.0, -sink, 0.0);
             Vec3d next = position.add(delta);
             if (!probe.isLoaded(position, next)) {
@@ -179,21 +188,22 @@ public final class UsecTracer {
                 stop = Stop.MAP_WALL;
                 break;
             }
-            if (!piercing) {
+            if (penetrations.size() >= penetrationLimit) {
                 blockStop = new BlockStop(hit.pos(), position, atBlock);
                 stop = Stop.BLOCK;
                 break;
             }
-            double afterPenetration = UsecBallistics.spentAfterPenetration(spent);
+            double afterPenetration = usesEnergy ? UsecBallistics.spentAfterPenetration(spent) : spent;
             Vec3d exit = probe.exitPoint(hit.pos(), position, unit);
             double thickness = exit == null ? 0.0 : Math.max(0.0, exit.subtract(position).dotProduct(unit));
             // Blocks flown along the aim while crossing the block (the step's chord scaled back to the aim axis).
             // 穿过方块期间沿瞄准方向飞过的格数（按该步弦长换算回瞄准轴）。
             double crossing = thickness * (blocks / stepLength);
-            if (UsecBallistics.isExhausted(afterPenetration)
-                    || UsecBallistics.remainingFlight(afterPenetration, cost) < crossing) {
+            double remainingAfterEntry = usesEnergy
+                    ? UsecBallistics.remainingFlight(afterPenetration, cost) : range - flown;
+            if ((usesEnergy && UsecBallistics.isExhausted(afterPenetration)) || remainingAfterEntry < crossing) {
                 blockStop = new BlockStop(hit.pos(), position, atBlock);
-                stop = Stop.EXHAUSTED;
+                stop = usesEnergy ? Stop.EXHAUSTED : Stop.RANGE;
                 break;
             }
             Vec3d out = position.add(unit.multiply(thickness));

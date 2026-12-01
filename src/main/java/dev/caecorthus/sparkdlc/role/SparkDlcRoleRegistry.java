@@ -1364,6 +1364,7 @@ public final class SparkDlcRoleRegistry {
                 .nativeWatheFaction(Faction.CIVILIAN)
                 .build());
         DualFacedRoles.register();
+        dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.registerRole();
         // Appended last so existing registration order stays unchanged; a Team Jiahao member (native Wathe JIAHAO) with
         // the Corrupt Cop's profile (FAKE mood with tasks, civilian stamina, round clock). Never drawn by a Wathe pass:
         // the third-faction draw deals it beside the Corrupt Cop when Team Jiahao has a second slot

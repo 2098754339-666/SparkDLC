@@ -283,6 +283,7 @@ public final class SparkDLC implements ModInitializer {
      * 以及服务器启动后刷新的刺客猜测顺序。
      */
     private static void registerOwnRoleGameplay() {
+        dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.registerGameplay();
         dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPairing.register();
         // These five register event listeners (kill, death, attack, tick, disconnect and server-stop cleanup) next to
         // their own payloads, so they keep the place and the order they had inside the former packet hub of the

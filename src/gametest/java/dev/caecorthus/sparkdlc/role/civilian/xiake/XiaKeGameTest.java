@@ -1,0 +1,262 @@
+package dev.caecorthus.sparkdlc.role.civilian.xiake;
+
+import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.SparkDlcItems;
+import dev.caecorthus.sparkdlc.role.civilian.judge.PoliceSlotAssignmentService;
+import dev.caecorthus.sparkdlc.role.civilian.usec.UsecRifleFireService;
+import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
+import dev.caecorthus.sparkdlc.trait.api.TraitAssignmentReason;
+import dev.caecorthus.sparkdlc.trait.component.TraitPlayerComponent;
+import dev.caecorthus.sparkdlc.trait.killer.KillerTraits;
+import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
+import dev.doctor4t.wathe.api.Role;
+import dev.doctor4t.wathe.api.WatheRoles;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.cca.PlayerPsychoComponent;
+import dev.doctor4t.wathe.cca.PlayerShopComponent;
+import dev.doctor4t.wathe.cca.RoleHistoryComponent;
+import dev.doctor4t.wathe.cca.ScoreboardRoleSelectorComponent;
+import dev.doctor4t.wathe.entity.PlayerBodyEntity;
+import dev.doctor4t.wathe.game.GameConstants;
+import dev.doctor4t.wathe.game.GameFunctions;
+import dev.doctor4t.wathe.game.rotation.RoleCategory;
+import dev.doctor4t.wathe.index.WatheItems;
+import dev.doctor4t.wathe.record.GameRecordManager;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.test.GameTest;
+import net.minecraft.test.TestContext;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.GameMode;
+import net.minecraft.world.level.ServerWorldProperties;
+import org.agmas.noellesroles.professor.IronManPlayerComponent;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+public final class XiaKeGameTest implements FabricGameTest {
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void replacesOneVeteranWithoutAddingPoliceSeats(TestContext test) {
+        try (var game = new Round(test)) {
+            var selector = ScoreboardRoleSelectorComponent.KEY.get(game.world.getScoreboard());
+            // These are separate fictitious rounds; Emma's real round claim must not cross their shared fixture.
+            WatheRoles.ROLES.stream().filter(PoliceSlotAssignmentService::isVariant)
+                    .forEach(role -> game.state.setRoleEnabled(role, false));
+            for (int count : List.of(17, 18, 36, 54, 72)) {
+                List<ServerPlayerEntity> roster = new ArrayList<>();
+                for (int i = 0; i < count; i++) roster.add(fake(game.world));
+                selector.assignVigilantes(game.world, game.state, roster, count / 6);
+                long veteran = roster.stream().filter(player -> game.state.getRole(player) == WatheRoles.VETERAN).count();
+                long xiaKe = roster.stream().filter(player -> XiaKe.isRole(game.state.getRole(player))).count();
+                long assigned = roster.stream().filter(game.state::hasAnyRole).count();
+                test.assertEquals((long) count / 6, assigned, "police seats at " + count);
+                test.assertEquals((long) count / 18, veteran + xiaKe, "veteran share at " + count);
+                if (count >= 36) test.assertEquals(1L, xiaKe, "one Xia Ke at " + count);
+                for (ServerPlayerEntity player : roster) game.state.getRoles().remove(player.getUuid());
+            }
+            test.assertEquals(RoleCategory.VIGILANTE, RoleHistoryComponent.categoryOf(role()), "uses police rotation");
+        }
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void swordNeedsTheSameTargetAndRestartsAfterShield(TestContext test) {
+        try (var game = new Round(test)) {
+            FakePlayer actor = game.add(role(), 0, 0);
+            FakePlayer first = game.add(WatheRoles.KILLER, 1, 1);
+            FakePlayer second = game.add(WatheRoles.KILLER, -1, 1);
+            first.getInventory().setStack(0, WatheItems.KNIFE.getDefaultStack());
+            XiaKe.grantLoadout(actor);
+            test.assertEquals(1200, ExactItemCooldowns.remainingTicks(actor, SparkDlcItems.gunOfBenevolence()), "60 s opening gun cooldown");
+            test.assertEquals(0, ExactItemCooldowns.remainingTicks(actor, SparkDlcItems.bladeOfJustice()), "no opening sword cooldown");
+            actor.setStackInHand(Hand.MAIN_HAND, SparkDlcItems.bladeOfJustice().getDefaultStack());
+            attack(actor, first);
+            test.assertEquals(60, first.getStatusEffect(StatusEffects.SLOWNESS).getDuration(), "first hit slows for 3 s");
+            test.assertEquals(40, ExactItemCooldowns.remainingTicks(first, WatheItems.KNIFE), "first hit locks items for 2 s");
+            attack(actor, second);
+            attack(actor, first);
+            test.assertFalse(game.state.isPlayerDead(first.getUuid()), "different victims do not form a combo");
+            var shield = PlayerPsychoComponent.KEY.get(first);
+            shield.setPsychoTicks(100);
+            shield.setArmour(1);
+            attack(actor, first);
+            test.assertEquals(0, shield.getArmour(), "second hit reaches the shield");
+            test.assertEquals(0, ExactItemCooldowns.remainingTicks(actor, SparkDlcItems.bladeOfJustice()), "shielded kill has no cooldown");
+            attack(actor, first);
+            test.assertFalse(game.state.isPlayerDead(first.getUuid()), "next hit is the new first hit");
+            game.clock.setTime(game.start + 101);
+            attack(actor, first);
+            test.assertFalse(game.state.isPlayerDead(first.getUuid()), "a hit outside five seconds restarts the combo");
+            attack(actor, first);
+            test.assertTrue(game.state.isPlayerDead(first.getUuid()), "matching second hit kills");
+            test.assertEquals(600, ExactItemCooldowns.remainingTicks(actor, SparkDlcItems.bladeOfJustice()), "kill starts 30 s cooldown");
+        }
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void gunPiercesThreeBlocksAndAppliesTheThreeEffects(TestContext test) {
+        try (var game = new Round(test)) {
+            FakePlayer actor = game.add(role(), 0, 0);
+            FakePlayer victim = game.add(WatheRoles.KILLER, 0, 9);
+            for (int offset = 0; offset <= 30; offset += 5) game.world.getChunk(game.anchor.add(0, 0, offset));
+            victim.setStackInHand(Hand.MAIN_HAND, WatheItems.KNIFE.getDefaultStack());
+            actor.setStackInHand(Hand.MAIN_HAND, SparkDlcItems.gunOfBenevolence().getDefaultStack());
+            actor.setYaw(0);
+            actor.setPitch(0);
+            actor.setHeadYaw(20);
+            test.assertEquals(victim, UsecRifleFireService.findPlayerAlongStraightShot(actor, 30, 3),
+                    "the unobstructed ray hits");
+            for (int offset = 2; offset <= 4; offset++) {
+                game.world.setBlockState(game.anchor.add(0, 1, offset), Blocks.STONE.getDefaultState());
+            }
+            BlockPos fourth = game.anchor.add(0, 1, 5);
+            game.world.setBlockState(fourth, Blocks.STONE.getDefaultState());
+            test.assertTrue(SparkDlcItems.gunOfBenevolence().use(game.world, actor, Hand.MAIN_HAND).getResult().isAccepted(),
+                    "the blocked shot still fires");
+            test.assertFalse(victim.hasStatusEffect(StatusEffects.GLOWING), "fourth wall blocks the shot");
+            actor.getItemCooldownManager().remove(SparkDlcItems.gunOfBenevolence());
+            game.world.setBlockState(fourth, Blocks.AIR.getDefaultState());
+            test.assertTrue(SparkDlcItems.gunOfBenevolence().use(game.world, actor, Hand.MAIN_HAND).getResult().isAccepted(),
+                    "the next shot fires once its cooldown is removed");
+            test.assertTrue(victim.hasStatusEffect(StatusEffects.GLOWING),
+                    "the shot reaches the victim past three walls");
+            test.assertEquals(100, victim.getStatusEffect(StatusEffects.GLOWING).getDuration(), "three walls still allow a 5 s outline");
+            test.assertEquals(2, victim.getStatusEffect(StatusEffects.SLOWNESS).getAmplifier(), "slow III");
+            test.assertEquals(100, ExactItemCooldowns.remainingTicks(victim, WatheItems.KNIFE), "5 s item lock");
+            test.assertEquals(200, ExactItemCooldowns.remainingTicks(actor, SparkDlcItems.gunOfBenevolence()), "10 s shot cooldown");
+            test.assertFalse(game.state.isPlayerDead(victim.getUuid()), "gun is nonlethal");
+            actor.setStackInHand(Hand.MAIN_HAND, net.minecraft.item.ItemStack.EMPTY);
+            var dropped = new ItemEntity(game.world, actor.getX(), actor.getY(), actor.getZ(), WatheItems.REVOLVER.getDefaultStack());
+            dropped.onPlayerCollision(actor);
+            test.assertFalse(actor.getInventory().contains(stack -> stack.isOf(WatheItems.REVOLVER)), "Xia Ke cannot pick up guns");
+            GameFunctions.killPlayer(actor, false, victim, GameConstants.DeathReasons.GUN);
+            test.assertTrue(!game.world.getEntitiesByClass(ItemEntity.class, actor.getBoundingBox().expand(3),
+                    item -> item.getStack().isOf(WatheItems.REVOLVER)).isEmpty(), "Xia Ke drops a plain revolver upon death");
+        }
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void inquestChargesForGuessesAndOnlyLastEscapeStopsExecution(TestContext test) {
+        try (var game = new Round(test)) {
+            FakePlayer actor = game.add(role(), 0, 0);
+            FakePlayer killer = game.add(WatheRoles.KILLER, 0, 2);
+            FakePlayer victim = game.add(WatheRoles.CIVILIAN, 1, 1);
+            FakePlayer escapingKiller = game.add(WatheRoles.KILLER, 0, 3);
+            FakePlayer secondVictim = game.add(WatheRoles.CIVILIAN, -1, 1);
+            GameRecordManager.startMatch(game.world, game.state);
+            try {
+                var shop = PlayerShopComponent.KEY.get(actor);
+                shop.setBalance(450);
+                GameFunctions.killPlayer(victim, true, killer, GameConstants.DeathReasons.KNIFE);
+                PlayerBodyEntity body = game.body(victim);
+                game.state.addRole(killer, WatheRoles.CIVILIAN);
+                UUID token = XiaKeInquest.open(actor, body);
+                test.assertTrue(token != null, "real corpse can be inspected");
+                test.assertFalse(XiaKeInquest.submit(actor, new XiaKePackets.Submit(token, GameConstants.DeathReasons.KNIFE,
+                        killer.getUuid(), WatheRoles.CIVILIAN.identifier())), "current role is the wrong answer");
+                test.assertEquals(300, shop.getBalance(), "wrong verdict still costs 150");
+                test.assertTrue(XiaKeInquest.submit(actor, answer(actor, body, killer)), "same corpse can be guessed again");
+                test.assertEquals(150, shop.getBalance(), "correct verdict costs 150");
+                IronManPlayerComponent.KEY.get(killer).applyBuff();
+                var psycho = PlayerPsychoComponent.KEY.get(killer);
+                psycho.setPsychoTicks(200);
+                psycho.setArmour(1);
+
+                GameFunctions.killPlayer(secondVictim, true, escapingKiller, GameConstants.DeathReasons.KNIFE);
+                TraitPlayerComponent.KEY.get(escapingKiller).setActiveTraits(List.of(KillerTraits.LAST_ESCAPE),
+                        TraitAssignmentReason.COMMAND);
+                test.assertTrue(XiaKeInquest.submit(actor, answer(actor, game.body(secondVictim), escapingKiller)), "second verdict queues");
+                game.clock.setTime(game.start + 99);
+                XiaKeInquest.tick(game.world);
+                test.assertFalse(game.state.isPlayerDead(killer.getUuid()), "no execution before 5 s");
+                game.clock.setTime(game.start + 100);
+                XiaKeInquest.tick(game.world);
+                test.assertTrue(game.state.isPlayerDead(killer.getUuid()), "psycho and iron-man shields cannot block execution");
+                test.assertFalse(game.state.isPlayerDead(escapingKiller.getUuid()), "Last Escape prevents execution");
+                test.assertTrue(SparkTraitsApi.isLastEscapeActive(escapingKiller), "execution triggers the actual Last Escape trait");
+            } finally {
+                GameRecordManager.endMatch(game.world);
+            }
+        }
+        test.complete();
+    }
+
+    private static XiaKePackets.Submit answer(FakePlayer actor, PlayerBodyEntity corpse, FakePlayer killer) {
+        return new XiaKePackets.Submit(XiaKeInquest.open(actor, corpse), GameConstants.DeathReasons.KNIFE,
+                killer.getUuid(), WatheRoles.KILLER.identifier());
+    }
+
+    private static void attack(FakePlayer actor, FakePlayer target) {
+        AttackEntityCallback.EVENT.invoker().interact(actor, actor.getWorld(), Hand.MAIN_HAND, target, null);
+    }
+
+    private static Role role() {
+        return WatheRoles.getRole(XiaKe.ID);
+    }
+
+    private static FakePlayer fake(ServerWorld world) {
+        UUID id = UUID.randomUUID();
+        return FakePlayer.get(world, new GameProfile(id, "xiake-" + id.toString().substring(0, 8)));
+    }
+
+    private static final class Round implements AutoCloseable {
+        final ServerWorld world;
+        final GameWorldComponent state;
+        final BlockPos anchor;
+        final ServerWorldProperties clock;
+        final long start;
+        final NbtCompound previous = new NbtCompound();
+        final List<FakePlayer> players = new ArrayList<>();
+
+        Round(TestContext test) {
+            world = test.getWorld();
+            state = GameWorldComponent.KEY.get(world);
+            anchor = test.getAbsolutePos(new BlockPos(1, 12, 1));
+            clock = (ServerWorldProperties) world.getLevelProperties();
+            start = clock.getTime();
+            state.writeToNbt(previous, world.getRegistryManager());
+            state.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
+        }
+
+        FakePlayer add(Role role, int x, int z) {
+            FakePlayer player = fake(world);
+            Vec3d at = Vec3d.ofBottomCenter(anchor.add(x, 0, z));
+            player.refreshPositionAndAngles(at.x, at.y, at.z, 0, 0);
+            player.changeGameMode(GameMode.SURVIVAL);
+            world.onPlayerConnected(player);
+            players.add(player);
+            state.addRole(player, role);
+            return player;
+        }
+
+        PlayerBodyEntity body(FakePlayer player) {
+            return world.getEntitiesByClass(PlayerBodyEntity.class, player.getBoundingBox().expand(4),
+                    body -> body.getPlayerUuid().equals(player.getUuid())).getFirst();
+        }
+
+        @Override public void close() {
+            clock.setTime(start);
+            world.getEntitiesByClass(Entity.class, new Box(anchor).expand(14),
+                    entity -> entity instanceof ItemEntity || entity instanceof PlayerBodyEntity).forEach(Entity::discard);
+            for (FakePlayer player : players) world.removePlayer(player, Entity.RemovalReason.DISCARDED);
+            state.readFromNbt(previous, world.getRegistryManager());
+            for (int offset = 2; offset <= 5; offset++) {
+                world.setBlockState(anchor.add(0, 1, offset), Blocks.AIR.getDefaultState());
+            }
+        }
+    }
+}

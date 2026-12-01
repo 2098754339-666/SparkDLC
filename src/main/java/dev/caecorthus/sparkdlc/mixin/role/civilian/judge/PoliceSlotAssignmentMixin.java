@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.caecorthus.sparkdlc.role.civilian.judge.PoliceSlotAssignmentService;
+import dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheRoles;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
@@ -24,6 +25,7 @@ public abstract class PoliceSlotAssignmentMixin {
             target = "Ldev/doctor4t/wathe/cca/GameWorldComponent;getRole(Lnet/minecraft/entity/player/PlayerEntity;)Ldev/doctor4t/wathe/api/Role;"))
     private Role sparkdlc$countForcedPoliceVariants(GameWorldComponent game, PlayerEntity player, Operation<Role> original) {
         Role role = original.call(game, player);
+        if (XiaKe.isRole(role)) return WatheRoles.VETERAN;
         return PoliceSlotAssignmentService.isVariant(role) ? WatheRoles.VIGILANTE : role;
     }
 
@@ -32,11 +34,14 @@ public abstract class PoliceSlotAssignmentMixin {
     private void sparkdlc$choosePoliceVariant(GameWorldComponent game, PlayerEntity player, Role role,
                                                Operation<Void> original,
                                                @Local(argsOnly = true) ServerWorld world,
-                                               @Local(argsOnly = true) List<ServerPlayerEntity> players) {
+                                               @Local(argsOnly = true) List<ServerPlayerEntity> players,
+                                               @Local(argsOnly = true) int policeSeats) {
         Role selected = role;
         if (role == WatheRoles.VIGILANTE) {
             ScoreboardRoleSelectorComponent selector = (ScoreboardRoleSelectorComponent) (Object) this;
             selected = PoliceSlotAssignmentService.choose(selector.createSelectionContext(world, game, players));
+        } else if (role == WatheRoles.VETERAN) {
+            selected = XiaKe.chooseVeteranSeat(world, game, players.size(), policeSeats);
         }
         original.call(game, player, selected);
     }
