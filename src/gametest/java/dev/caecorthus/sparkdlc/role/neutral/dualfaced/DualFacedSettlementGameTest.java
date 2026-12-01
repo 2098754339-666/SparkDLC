@@ -2,6 +2,8 @@ package dev.caecorthus.sparkdlc.role.neutral.dualfaced;
 
 import com.mojang.authlib.GameProfile;
 import dev.caecorthus.sparkdlc.SparkDlcRoles;
+import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroReturnComponent;
+import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroVictimFeignService;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheRoles;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
@@ -12,10 +14,14 @@ import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.GameMode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -116,6 +122,118 @@ public final class DualFacedSettlementGameTest implements FabricGameTest {
         test.assertEquals(DualFacedRound.Phase.CURTAIN, DualFacedRound.nextPhase(23, 4, true, false), "23 ends at four kills");
         test.assertEquals(DualFacedRound.Phase.HARVEST, DualFacedRound.nextPhase(24, 4, false, true), "24 requires five kills");
         test.assertEquals(DualFacedRound.Phase.CURTAIN, DualFacedRound.nextPhase(24, 5, false, true), "fifth beats harvest");
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void terminalDeathsEndHirosFeignImmediately(TestContext test) {
+        ServerWorld world = test.getWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        DualFacedRound round = DualFacedRound.KEY.get(world);
+        NbtCompound oldGame = new NbtCompound();
+        NbtCompound oldRound = new NbtCompound();
+        game.writeToNbt(oldGame, world.getRegistryManager());
+        round.writeToNbt(oldRound, world.getRegistryManager());
+        List<FakePlayer> players = new ArrayList<>();
+        List<Entity> fakeBodies = new ArrayList<>();
+        try {
+            game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
+            round.reset(18);
+            Role initial = DualFacedRoles.resolve(DualFacedRoles.INITIAL);
+            FakePlayer hiro = add(world, players, "Hiro", SparkDlcRoles.nikaidoHiro());
+            FakePlayer gun = add(world, players, "BoundGun", initial);
+            FakePlayer blade = add(world, players, "BoundBlade", initial);
+            FakePlayer avenger = add(world, players, "Avenger", initial);
+            FakePlayer partner = add(world, players, "FallenPartner", initial);
+            FakePlayer target = add(world, players, "RevengeTarget", WatheRoles.KILLER);
+            Vec3d at = Vec3d.ofCenter(test.getAbsolutePos(new BlockPos(1, 3, 1)));
+            for (FakePlayer player : players) {
+                player.refreshPositionAndAngles(at.x, at.y, at.z, 0, 0);
+                player.changeGameMode(GameMode.SURVIVAL);
+            }
+            HiroReturnComponent.KEY.get(hiro).openWindow(world.getTime() + 300, HiroReturnComponent.RecordPoint.of(hiro));
+            DualFacedService.onOath(gun, blade);
+            GameFunctions.killPlayer(blade, true, hiro, GameConstants.DeathReasons.GUN);
+            test.assertTrue(HiroVictimFeignService.isFeigned(blade), "the shadow blade is fake-dead first");
+            Entity bladeBody = blade.getCameraEntity();
+            test.assertTrue(bladeBody != blade, "shadow blade is watching the fake body");
+            fakeBodies.add(bladeBody);
+            GameFunctions.killPlayer(blade, true, null, GameConstants.DeathReasons.GUN, true);
+            test.assertFalse(game.isPlayerDead(blade.getUuid()), "unrelated forced death is still blocked");
+            GameFunctions.killPlayer(gun, false, target, GameConstants.DeathReasons.GUN, true);
+            test.assertTrue(game.isPlayerDead(blade.getUuid()), "oath death commits before Hiro's timer ends");
+            test.assertFalse(HiroVictimFeignService.isFeigned(blade), "oath death clears the feign");
+            test.assertTrue(bladeBody.isRemoved() && blade.getCameraEntity() == blade, "oath death clears the fake body and camera");
+
+            DualFacedPair.KEY.get(avenger).reset(partner.getUuid());
+            DualFacedPair.KEY.get(partner).reset(avenger.getUuid());
+            GameFunctions.killPlayer(partner, false, target, GameConstants.DeathReasons.GUN, true);
+            test.assertEquals(target.getUuid(), DualFacedService.revengeTarget(avenger), "avenger tracks the real target");
+            GameFunctions.killPlayer(avenger, true, hiro, GameConstants.DeathReasons.GUN);
+            test.assertTrue(HiroVictimFeignService.isFeigned(avenger), "the avenger is fake-dead first");
+            Entity avengerBody = avenger.getCameraEntity();
+            test.assertTrue(avengerBody != avenger, "avenger is watching the fake body");
+            fakeBodies.add(avengerBody);
+            GameFunctions.killPlayer(target, false, null, GameConstants.DeathReasons.GUN, true);
+            test.assertTrue(game.isPlayerDead(avenger.getUuid()), "anger spent commits before Hiro's timer ends");
+            test.assertFalse(HiroVictimFeignService.isFeigned(avenger), "anger spent clears the feign");
+            test.assertTrue(avengerBody.isRemoved() && avenger.getCameraEntity() == avenger,
+                    "anger spent clears the fake body and camera");
+        } finally {
+            fakeBodies.forEach(Entity::discard);
+            for (FakePlayer player : players) world.removePlayer(player, Entity.RemovalReason.DISCARDED);
+            game.readFromNbt(oldGame, world.getRegistryManager());
+            round.readFromNbt(oldRound, world.getRegistryManager());
+        }
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void harvestClearsBothPersonalCraftingGridsAndCursors(TestContext test) {
+        ServerWorld world = test.getWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        DualFacedRound round = DualFacedRound.KEY.get(world);
+        NbtCompound oldGame = new NbtCompound();
+        NbtCompound oldRound = new NbtCompound();
+        game.writeToNbt(oldGame, world.getRegistryManager());
+        round.writeToNbt(oldRound, world.getRegistryManager());
+        List<FakePlayer> players = new ArrayList<>();
+        try {
+            game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
+            round.reset(18);
+            Role initial = DualFacedRoles.resolve(DualFacedRoles.INITIAL);
+            FakePlayer gun = add(world, players, "HarvestGun", initial);
+            FakePlayer blade = add(world, players, "HarvestBlade", initial);
+            FakePlayer killer = add(world, players, "HarvestKiller", WatheRoles.KILLER);
+            add(world, players, "HarvestCivilian", WatheRoles.CIVILIAN);
+            DualFacedService.onOath(gun, blade);
+            for (FakePlayer member : List.of(gun, blade)) {
+                member.getInventory().setStack(8, Items.DIAMOND.getDefaultStack());
+                member.playerScreenHandler.setCursorStack(Items.GOLD_INGOT.getDefaultStack());
+                member.playerScreenHandler.getCraftingInput().setStack(0, Items.OAK_LOG.getDefaultStack());
+                member.playerScreenHandler.onContentChanged(member.playerScreenHandler.getCraftingInput());
+                test.assertTrue(member.playerScreenHandler.getSlot(0).getStack().isOf(Items.OAK_PLANKS),
+                        "the test starts with a real crafting result");
+            }
+            GameFunctions.killPlayer(killer, false, gun, GameConstants.DeathReasons.GUN, true);
+            test.assertEquals(DualFacedRound.Phase.HARVEST, round.phase, "harvest starts before four kills");
+            for (FakePlayer member : List.of(gun, blade)) {
+                test.assertTrue(member.getInventory().getStack(8).isEmpty(), "old inventory is cleared");
+                test.assertTrue(member.playerScreenHandler.getCursorStack().isEmpty(), "cursor is cleared");
+                test.assertTrue(member.playerScreenHandler.getCraftingInput().isEmpty(), "personal crafting input is cleared");
+                test.assertTrue(member.playerScreenHandler.getSlot(0).getStack().isEmpty(), "crafting output is cleared");
+                test.assertTrue(member.getInventory().contains(stack -> stack.isOf(WatheItems.DERRINGER)),
+                        "harvest issued the derringer");
+                test.assertTrue(member.getInventory().contains(stack -> stack.isOf(WatheItems.KNIFE)
+                        && !DualFacedWeapons.isMarked(stack)), "harvest issued an ordinary knife");
+                test.assertTrue(member.getInventory().contains(stack -> stack.isOf(WatheItems.CROWBAR)),
+                        "harvest issued the crowbar");
+            }
+        } finally {
+            for (FakePlayer player : players) world.removePlayer(player, Entity.RemovalReason.DISCARDED);
+            game.readFromNbt(oldGame, world.getRegistryManager());
+            round.readFromNbt(oldRound, world.getRegistryManager());
+        }
         test.complete();
     }
 }

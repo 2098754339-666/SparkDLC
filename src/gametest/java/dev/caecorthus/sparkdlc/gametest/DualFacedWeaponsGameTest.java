@@ -1,22 +1,29 @@
 package dev.caecorthus.sparkdlc.gametest;
 
 import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DancerFeignService;
 import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRoles;
 import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPair;
 import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRound;
 import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedWeapons;
+import dev.caecorthus.sparkdlc.trait.api.TraitAssignmentReason;
+import dev.caecorthus.sparkdlc.trait.component.TraitPlayerComponent;
+import dev.caecorthus.sparkdlc.trait.killer.KillerTraits;
+import dev.caecorthus.sparkdlc.trait.killer.combat.ForcedMeleeCooldownService;
 import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
 import dev.doctor4t.wathe.api.WatheRoles;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.cca.PlayerPsychoComponent;
 import dev.doctor4t.wathe.index.WatheDataComponentTypes;
 import dev.doctor4t.wathe.index.WatheItems;
+import dev.doctor4t.wathe.util.GunShootPayload;
 import dev.doctor4t.wathe.util.KnifeStabPayload;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.MinecraftServer;
@@ -28,11 +35,13 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
+import net.minecraft.world.level.ServerWorldProperties;
 
+import java.util.List;
 import java.util.UUID;
 
 public final class DualFacedWeaponsGameTest implements FabricGameTest {
-    private record KnifeContext(MinecraftServer server, ServerPlayerEntity player,
+    private record WeaponContext(MinecraftServer server, ServerPlayerEntity player,
                                PacketSender responseSender) implements ServerPlayNetworking.Context {}
 
     @GameTest(templateName = EMPTY_STRUCTURE)
@@ -67,24 +76,35 @@ public final class DualFacedWeaponsGameTest implements FabricGameTest {
             game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
             game.addRole(actor.getUuid(), DualFacedRoles.resolve(DualFacedRoles.GUN));
             game.addRole(target.getUuid(), WatheRoles.CIVILIAN);
+            var context = new WeaponContext(world.getServer(), actor, ServerPlayNetworking.getSender(actor));
             ItemStack oathGun = DualFacedWeapons.oathGun();
             ItemStack oathBlade = DualFacedWeapons.oathBlade();
             actor.setStackInHand(Hand.MAIN_HAND, oathGun);
             actor.getInventory().setStack(1, oathBlade);
             actor.getItemCooldownManager().set(WatheItems.REVOLVER, 80);
             actor.getItemCooldownManager().set(WatheItems.KNIFE, 90);
-            test.assertTrue(DualFacedWeapons.blocksOathGunPickup(target, oathGun), "civilian cannot pick up oath gun");
-            test.assertFalse(DualFacedWeapons.blocksOathGunPickup(target, WatheItems.REVOLVER.getDefaultStack()),
-                    "civilian can still pick up an ordinary gun");
-            DualFacedWeapons.receive(actor, target.getId(), false, id -> {
-                test.assertEquals(target.getId(), id, "oath gun hits the claimed target");
-                DualFacedWeapons.accepted(actor);
-            });
+            ItemEntity droppedOathGun = new ItemEntity(world, at.x, at.y, at.z + 2, oathGun.copy());
+            droppedOathGun.onPlayerCollision(target);
+            test.assertFalse(target.getInventory().contains(stack -> stack.isOf(WatheItems.REVOLVER)),
+                    "civilian cannot pick up oath gun");
+            ItemEntity droppedRevolver = new ItemEntity(world, at.x, at.y, at.z + 2, WatheItems.REVOLVER.getDefaultStack());
+            droppedRevolver.onPlayerCollision(target);
+            test.assertTrue(target.getInventory().contains(stack -> stack.isOf(WatheItems.REVOLVER)),
+                    "civilian can still pick up ordinary gun");
+            target.getInventory().clear();
+            PlayerPsychoComponent shield = PlayerPsychoComponent.KEY.get(target);
+            shield.setPsychoTicks(100);
+            shield.setArmour(2);
+            new GunShootPayload.Receiver().receive(new GunShootPayload(target.getId()), context);
+            test.assertEquals(1, shield.getArmour(), "oath gun actually hits through an ordinary gun timer");
             test.assertEquals(200, DualFacedWeapons.oathCooldownRemaining(actor, oathGun), "oath gun cooldown");
+            new GunShootPayload.Receiver().receive(new GunShootPayload(target.getId()), context);
+            test.assertEquals(1, shield.getArmour(), "oath gun cannot fire during its own timer");
             test.assertEquals(0, DualFacedWeapons.oathCooldownRemaining(actor, oathBlade), "gun hit clears blade");
             actor.getInventory().setStack(1, oathGun);
             actor.setStackInHand(Hand.MAIN_HAND, oathBlade);
-            DualFacedWeapons.receive(actor, target.getId(), true, id -> DualFacedWeapons.accepted(actor));
+            new KnifeStabPayload.Receiver().receive(new KnifeStabPayload(target.getId()), context);
+            test.assertEquals(0, shield.getArmour(), "oath blade actually hits through an ordinary knife timer");
             test.assertEquals(200, DualFacedWeapons.oathCooldownRemaining(actor, oathBlade), "oath blade cooldown");
             test.assertEquals(0, DualFacedWeapons.oathCooldownRemaining(actor, oathGun), "blade hit clears gun");
             test.assertEquals(90, ExactItemCooldowns.remainingTicks(actor, WatheItems.KNIFE), "ordinary knife timer stays");
@@ -110,11 +130,9 @@ public final class DualFacedWeaponsGameTest implements FabricGameTest {
             target.refreshPositionAndAngles(at.x, at.y, at.z + 2, 0, 0);
             actor.getItemCooldownManager().remove(WatheItems.KNIFE);
             actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.dancerBlade());
-            PlayerPsychoComponent shield = PlayerPsychoComponent.KEY.get(target);
             shield.setPsychoTicks(100);
             shield.setArmour(1);
-            new KnifeStabPayload.Receiver().receive(new KnifeStabPayload(target.getId()),
-                    new KnifeContext(world.getServer(), actor, ServerPlayNetworking.getSender(actor)));
+            new KnifeStabPayload.Receiver().receive(new KnifeStabPayload(target.getId()), context);
             test.assertEquals(0, shield.getArmour(), "dancer stab actually hit the shield");
             test.assertFalse(target.isSpectator(), "shield prevents dancer feign");
             test.assertFalse(game.isPlayerDead(target.getUuid()), "shield prevents real death");
@@ -148,6 +166,60 @@ public final class DualFacedWeaponsGameTest implements FabricGameTest {
             game.getRoles().remove(target.getUuid());
             game.setGameStatus(previous);
             world.removePlayer(target, Entity.RemovalReason.DISCARDED);
+        }
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void dancerParryLocksBladeForExactlyThreeHundredTicks(TestContext test) {
+        ServerWorld world = test.getWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        var previous = game.getGameStatus();
+        var clock = (ServerWorldProperties) world.getServer().getOverworld().getLevelProperties();
+        long start = clock.getTime();
+        FakePlayer dancer = FakePlayer.get(world, new GameProfile(UUID.randomUUID(), "parried-dancer"));
+        FakePlayer blocker = FakePlayer.get(world, new GameProfile(UUID.randomUUID(), "knife-blocker"));
+        Vec3d at = Vec3d.ofCenter(test.getAbsolutePos(new BlockPos(1, 12, 1)));
+        dancer.refreshPositionAndAngles(at.x, at.y, at.z, 0, 0);
+        blocker.refreshPositionAndAngles(at.x, at.y, at.z + 2, 180, 0);
+        dancer.changeGameMode(GameMode.SURVIVAL);
+        blocker.changeGameMode(GameMode.SURVIVAL);
+        world.onPlayerConnected(blocker);
+        try {
+            game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
+            game.addRole(dancer.getUuid(), DualFacedRoles.resolve(DualFacedRoles.DANCER));
+            game.addRole(blocker.getUuid(), WatheRoles.KILLER);
+            TraitPlayerComponent.KEY.get(blocker).setActiveTraits(List.of(KillerTraits.CLOSE_QUARTERS), TraitAssignmentReason.COMMAND);
+            blocker.setStackInHand(Hand.MAIN_HAND, WatheItems.KNIFE.getDefaultStack());
+            WatheItems.KNIFE.use(world, blocker, Hand.MAIN_HAND);
+            dancer.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.dancerBlade());
+            var receiver = new KnifeStabPayload.Receiver();
+            var stab = new KnifeStabPayload(blocker.getId());
+            var context = new WeaponContext(world.getServer(), dancer, ServerPlayNetworking.getSender(dancer));
+            receiver.receive(stab, context);
+            test.assertEquals(300, ForcedMeleeCooldownService.remainingTicks(dancer, WatheItems.KNIFE),
+                    "a real parry locks the dancer blade for 15 seconds");
+            test.assertFalse(DancerFeignService.isFeigned(blocker), "a parried blade does not feign the blocker");
+
+            PlayerPsychoComponent shield = PlayerPsychoComponent.KEY.get(blocker);
+            shield.setPsychoTicks(100);
+            shield.setArmour(1);
+            clock.setTime(start + 299);
+            receiver.receive(stab, context);
+            test.assertEquals(1, shield.getArmour(), "the stab is still blocked at tick 299");
+            clock.setTime(start + 300);
+            receiver.receive(stab, context);
+            test.assertEquals(0, shield.getArmour(), "the blade hits again at tick 300");
+            test.assertEquals(0, ForcedMeleeCooldownService.remainingTicks(dancer, WatheItems.KNIFE),
+                    "a normal dancer hit does not reapply the lock");
+        } finally {
+            clock.setTime(start);
+            ForcedMeleeCooldownService.clearPlayer(dancer);
+            ForcedMeleeCooldownService.clearPlayer(blocker);
+            game.getRoles().remove(dancer.getUuid());
+            game.getRoles().remove(blocker.getUuid());
+            game.setGameStatus(previous);
+            world.removePlayer(blocker, Entity.RemovalReason.DISCARDED);
         }
         test.complete();
     }
