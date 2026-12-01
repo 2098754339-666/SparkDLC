@@ -11,6 +11,7 @@ import dev.doctor4t.wathe.index.WatheDataComponentTypes;
 import dev.doctor4t.wathe.index.WatheItems;
 import dev.doctor4t.wathe.index.WatheSounds;
 import dev.doctor4t.wathe.item.RevolverItem;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.ItemCooldownManager;
 import net.minecraft.entity.projectile.ProjectileUtil;
@@ -18,13 +19,14 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 import java.util.function.IntConsumer;
 
-/** The issued stacks keep Wathe's presentation and input path. / 发放的刀枪沿用 Wathe 的外观和操作。 */
+/** The issued stacks keep Wathe's item, model and input path, under their own names. / 发放的刀枪沿用 Wathe 的物品、外观和操作，只换上自己的名称。 */
 public final class DualFacedWeapons {
     public static final int OATH_COOLDOWN_TICKS = 200;
 
@@ -49,6 +51,9 @@ public final class DualFacedWeapons {
         ItemStack stack() {
             ItemStack stack = item.getDefaultStack();
             stack.set(SparkDlcDataComponents.DUAL_FACED_WEAPON, id);
+            // Only the shown name differs; the Wathe item and the marker stay what the input paths match on.
+            // 仅显示名称不同；Wathe 物品与标记保持不变，输入路径仍按它们识别。
+            stack.set(DataComponentTypes.ITEM_NAME, Text.translatable("item.sparkdlc.dual_faced." + id));
             return stack;
         }
 
