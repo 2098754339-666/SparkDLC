@@ -46,6 +46,7 @@
   "message.sparkdlc.detective.cannot_pay": "你需要 50 金币才能确认推理。",
   "message.sparkdlc.detective.wrong_guess": "推理错误。",
   "message.sparkdlc.detective.marked": "正义终将到来，你感觉有点脊背发凉。",
+  "message.sparkdlc.detective.already_marked": "该嫌疑人已被标记，未扣除金币。",
   "message.sparkdlc.natsume.invalid_target": "无法催眠该目标，冷却 5 秒。",
   "message.sparkdlc.natsume.task_failed": "催眠任务失败，物品冷却 15 秒。",
   "message.sparkdlc.natsume.mania": "特殊疯魔开始，你还有 20 秒。",

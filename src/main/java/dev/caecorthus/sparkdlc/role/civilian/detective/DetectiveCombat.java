@@ -1,9 +1,14 @@
 package dev.caecorthus.sparkdlc.role.civilian.detective;
 
+import com.mojang.authlib.GameProfile;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.role.AbilityLocks;
 import dev.caecorthus.sparkdlc.role.FeigningVictims;
+import dev.caecorthus.sparkdlc.role.civilian.seeker.remote.SeekerRemoteSessionService;
+import dev.caecorthus.sparkdlc.role.witch.grandwitch.GrandWitchFearService;
+import dev.caecorthus.sparkdlc.role.witch.riftwalker.session.RiftSessionService;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.trait.api.TraitIds;
 import dev.doctor4t.wathe.api.event.CanSeeMoney;
@@ -31,6 +36,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.UserCache;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -44,6 +50,8 @@ public final class DetectiveCombat {
     public static final Identifier SHAME = SparkDLC.id("shame");
     public static final Identifier ARROW = SparkDLC.id("poison_arrow");
     private static final int PRICE = 50;
+    private static final Set<AbilityLocks.Lock> DEDUCTION_LOCKS = AbilityLocks.of(AbilityLocks.Lock.ROLE_SKILL_BLOCK,
+            AbilityLocks.Lock.CONTROL_EXPERT_STUN, AbilityLocks.Lock.ENGINEER_STUN, AbilityLocks.Lock.TAOTIE_DAZE);
     private static final Map<ServerWorld, Map<UUID, Long>> RECENT_KILLS = new HashMap<>();
     private static final Map<UUID, State> DETECTIVES = new HashMap<>();
 
@@ -87,18 +95,13 @@ public final class DetectiveCombat {
         });
         CanSeeMoney.EVENT.register(player -> isDetective(player) && GameFunctions.isPlayerPlayingAndAlive(player)
                 ? CanSeeMoney.Result.ALLOW : null);
-        UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-            if (player instanceof ServerPlayerEntity detective && hand == Hand.MAIN_HAND
-                    && entity instanceof PlayerBodyEntity body && eligible(detective)
-                    && detective.getMainHandStack().isEmpty()
-                    && !dev.caecorthus.sparkdlc.role.AbilityLocks.isLocked(detective, dev.caecorthus.sparkdlc.role.AbilityLocks.of(
-                        dev.caecorthus.sparkdlc.role.AbilityLocks.Lock.ROLE_SKILL_BLOCK,
-                        dev.caecorthus.sparkdlc.role.AbilityLocks.Lock.CONTROL_EXPERT_STUN))) {
-                open(detective, body);
-                return ActionResult.SUCCESS;
-            }
-            return ActionResult.PASS;
-        });
+        // Empty-hand right-click on a body opens the deduction. Only an opened menu consumes the click; anything else
+        // passes, so other interactions with the body still run. / 空手右键尸体打开推理。只有真正打开菜单才消耗这次点击，
+        // 其余情况一律放行，使对尸体的其他交互照常执行。
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
+                player instanceof ServerPlayerEntity detective && hand == Hand.MAIN_HAND
+                        && entity instanceof PlayerBodyEntity body && detective.getMainHandStack().isEmpty()
+                        && canDeduce(detective) && open(detective, body) != null ? ActionResult.SUCCESS : ActionResult.PASS);
         ServerTickEvents.END_WORLD_TICK.register(DetectiveCombat::tick);
         ServerLifecycleEvents.SERVER_STARTING.register(server -> SparkTraitsApi.registerTerminalDeathReason(SHAME));
     }
@@ -110,6 +113,21 @@ public final class DetectiveCombat {
     private static boolean eligible(PlayerEntity player) {
         return isDetective(player) && GameFunctions.isPlayerPlayingAndAlive(player)
                 && GameWorldComponent.KEY.get(player.getWorld()).getGameStatus() == GameWorldComponent.GameStatus.ACTIVE;
+    }
+
+    /**
+     * Whether the detective may open a deduction now: the states in which the payload policy drops its confirmation,
+     * {@code sparkdlc:detective_deduction_submit} (config/payload-policy/actions.tsv: Control Expert and Engineer stun,
+     * Taotie daze, Seeker remote view, inside a Rift Gate, Fear), plus the trait role-skill block, so a menu never
+     * opens whose answer would be dropped.
+     * 侦探此刻能否打开推理：即负载策略丢弃其确认包 {@code sparkdlc:detective_deduction_submit} 的那些状态
+     * （config/payload-policy/actions.tsv：控场专家与工程师定身、饕餮眩晕、搜寻者遥控视角、身处裂隙门内、恐惧），外加词条的
+     * 职业技能封锁，从而不会打开一个其答案必被丢弃的菜单。
+     */
+    static boolean canDeduce(ServerPlayerEntity detective) {
+        return eligible(detective) && !AbilityLocks.isLocked(detective, DEDUCTION_LOCKS)
+                && !SeekerRemoteSessionService.isLocked(detective) && !RiftSessionService.isInside(detective)
+                && !GrandWitchFearService.denyRoleSkillIfFeared(detective);
     }
 
     private static boolean hasImpostor(PlayerEntity player) {
@@ -149,15 +167,15 @@ public final class DetectiveCombat {
         State state = DETECTIVES.computeIfAbsent(player.getUuid(), ignored -> new State());
         GameWorldComponent game = GameWorldComponent.KEY.get(player.getWorld());
         PlayerShopComponent wallet = PlayerShopComponent.KEY.get(player);
-        if (impostor) {
-            if (wallet.getBalance() < PRICE || player.getItemCooldownManager().isCoolingDown(SparkDlcItems.detectiveBow())) {
-                return;
-            }
-        } else if (!state.marked.contains(target.getUuid()) && !killedRecently(target)) {
+        if (impostor && (wallet.getBalance() < PRICE
+                || player.getItemCooldownManager().isCoolingDown(SparkDlcItems.detectiveBow()))) return;
+        // A protected target makes the arrow a no-op, so protection is asked before the shame rule: a blocked arrow
+        // never kills the detective. / 受保护的目标使这一箭无效，因此先询问保护再判定羞愧规则：被挡下的箭绝不会害死侦探。
+        if (!SparkFactionApi.canAffectPlayer(player, target, ARROW, game)) return;
+        if (!impostor && !state.marked.contains(target.getUuid()) && !killedRecently(target)) {
             GameFunctions.killPlayer(player, true, null, SHAME, true);
             return;
         }
-        if (!SparkFactionApi.canAffectPlayer(player, target, ARROW, game)) return;
         GameFunctions.killPlayer(target, true, player, ARROW);
         if (impostor && game.isPlayerDead(target.getUuid()) && !SparkTraitsApi.isLastStandDeathIntercepted(target)) {
             // The arrow costs 50 from the pre-hit wallet; native kill rewards may have already been applied.
@@ -173,20 +191,27 @@ public final class DetectiveCombat {
         return tick != null && target.getWorld().getTime() - tick <= 600;
     }
 
-    private static void open(ServerPlayerEntity detective, PlayerBodyEntity body) {
-        if (!withinReach(detective, body)) return;
+    /** Opens the deduction menu; its session token, or null when nothing opened. / 打开推理菜单；返回会话令牌，未打开时为 null。 */
+    static @Nullable UUID open(ServerPlayerEntity detective, PlayerBodyEntity body) {
+        if (!withinReach(detective, body)) return null;
         UUID killer = killerOf(body);
         if (killer == null) {
             detective.sendMessage(Text.translatable("message.sparkdlc.detective.no_evidence"), true);
-            return;
+            return null;
         }
         Map<UUID, String> candidates = new LinkedHashMap<>();
         var match = GameRecordManager.getCurrentMatch();
         if (match != null) {
-            for (UUID id : GameWorldComponent.KEY.get(detective.getWorld()).getAllPlayers()) {
+            GameWorldComponent game = GameWorldComponent.KEY.get(detective.getWorld());
+            // The server's user cache may be absent (it is nullable); the round's own profiles come next.
+            // 服务端的用户缓存可能不存在（可为 null）；其次使用本局自身记录的档案。
+            UserCache cache = detective.getServer().getUserCache();
+            for (UUID id : game.getAllPlayers()) {
                 if (id.equals(body.getPlayerUuid())) continue;
-                var profile = detective.getServer().getUserCache().getByUuid(id);
-                candidates.put(id, profile.map(com.mojang.authlib.GameProfile::getName).orElse(id.toString()));
+                GameProfile known = game.getGameProfiles().get(id);
+                String fallback = known != null ? known.getName() : id.toString();
+                candidates.put(id, cache == null ? fallback
+                        : cache.getByUuid(id).map(GameProfile::getName).orElse(fallback));
             }
         }
         State state = DETECTIVES.computeIfAbsent(detective.getUuid(), ignored -> new State());
@@ -195,12 +220,21 @@ public final class DetectiveCombat {
         NbtCompound names = new NbtCompound();
         candidates.forEach((uuid, name) -> names.putString(uuid.toString(), name));
         ServerPlayNetworking.send(detective, new DetectiveDeductionPackets.Menu(token, names));
+        return token;
     }
 
     static void submit(ServerPlayerEntity detective, UUID token, UUID guess) {
         State state = DETECTIVES.get(detective.getUuid());
         if (!eligible(detective) || state == null || state.session == null || !state.session.token.equals(token)
                 || !state.session.choices.contains(guess)) return;
+        // An already-marked suspect gains nothing from another verdict, right or wrong, so it is refused before the fee
+        // and the session stays open for another pick; refusing every marked name says nothing about this body.
+        // 已被标记的嫌疑人无论推理对错都不会再有收益，因此在收费前拒绝并保留会话以便重选；对所有已标记的名字一律拒绝，
+        // 不会透露这具尸体的任何信息。
+        if (state.marked.contains(guess)) {
+            detective.sendMessage(Text.translatable("message.sparkdlc.detective.already_marked"), true);
+            return;
+        }
         Session session = state.session;
         state.session = null;
         if (!(detective.getServerWorld().getEntity(session.body) instanceof PlayerBodyEntity body)

@@ -46,6 +46,7 @@
   "message.sparkdlc.detective.cannot_pay": "You need 50 coins to confirm.",
   "message.sparkdlc.detective.wrong_guess": "Incorrect deduction.",
   "message.sparkdlc.detective.marked": "Justice will come. You feel a chill down your spine.",
+  "message.sparkdlc.detective.already_marked": "This suspect is already marked. No coins were spent.",
   "message.sparkdlc.natsume.invalid_target": "Cannot hypnotize this target. Try again in 5 seconds.",
   "message.sparkdlc.natsume.task_failed": "Hypnosis task failed. Items are on cooldown for 15 seconds.",
   "message.sparkdlc.natsume.mania": "Mania has started. You have 20 seconds.",
