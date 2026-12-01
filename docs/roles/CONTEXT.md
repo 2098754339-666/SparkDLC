@@ -1002,13 +1002,15 @@ Current build baseline:
   - Caster gate (`SpecterRules.mayCast`, Dominator pattern): ACTIVE round, raw role, alive, not spectating/creative, not
     swallowed, not held (`NinjaGrappleService.isHeld`), not silenced, not SparkTraits role-skill-blocked; then
     `GrandWitchFearService.denyRoleSkillIfFeared`. Effective sanity everywhere is `SpecterRules.hasRealSanity`
-    (`AbyssSuppression.hasRealSanity`: SparkTraits Conscience/Impostor/Wraith aware); low sanity is ≤25.
+    (`AbyssSuppression.hasRealSanity`: SparkTraits Conscience/Impostor/Wraith aware). Low sanity is ≤35.
   - Skill one (`SpecterSkillService`, empty C2S `sparkdlc:use_specter_skill`, G): marks the crosshair player within
     3 blocks with line of sight (`SpecterRules.isMarkable`: not invisible to the caster, not swallowed, not an active
     Wraith, not SparkTraits instinct-hidden, not creative; then SparkFactionAPI `canAffectPlayer` with
     `sparkdlc:specter_mark`) for 10 s; the next press makes the marked player shriek (same world, same gates,
-    `sparkdlc:specter_shriek`), giving fear to effective-real-sanity players within 5 blocks (+2 to the target,
+    `sparkdlc:specter_shriek`), giving fear to effective-real-sanity players in the sound's broadcast range (+2 to the target,
     `sparkdlc:specter_fear`). 45 s opening cooldown and 45 s after a shriek; an expired mark costs nothing.
+  - Kill bounty: the Specter gains 75 coins on a confirmed kill of a player whose real sanity was below 50 before
+    Wathe reset it. The death hook uses the committed killer attribution and lets Last Stand settle before paying.
   - Otherworld (`SpecterSecondSkillService`, empty C2S `sparkdlc:use_specter_second_skill`, Role Skill 2): unlocks
     120 s after role assignment, lasts 30 s, 120 s cooldown from the end. The window is world-level and outlives the
     Specter's death. The Specter gets invisibility, +40 % speed and a Specter-owned shield of 3 layers per alive

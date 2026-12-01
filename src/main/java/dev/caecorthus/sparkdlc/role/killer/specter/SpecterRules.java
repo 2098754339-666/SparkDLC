@@ -31,8 +31,10 @@ public final class SpecterRules {
     public static final int COLOR = 0x6B2F2F;
     // Owner-provided outline colours: 25.png is #485FAD, 50.png is #05AC99.
     // 所有者提供的描边颜色：25.png 为 #485FAD，50.png 为 #05AC99。
-    public static final float LOW_SANITY_THRESHOLD = 25.0F;
+    public static final float LOW_SANITY_THRESHOLD = 35.0F;
     public static final float MID_SANITY_THRESHOLD = 50.0F;
+    public static final float KILL_BOUNTY_SANITY_THRESHOLD = 50.0F;
+    public static final int LOW_SANITY_KILL_BOUNTY = 75;
     public static final int LOW_SANITY_COLOR = 0x485FAD;
     public static final int MID_SANITY_COLOR = 0x05AC99;
     public static final int OUTLINE_PRIORITY = 300;
@@ -74,7 +76,6 @@ public final class SpecterRules {
     public static final float TRIGGER_SANITY_DRAIN = 30.0F;
     public static final int FEAR_DECAY_TICKS = 60 * 20;
     public static final float FEAR_MIN_SANITY = 5.0F;
-    public static final double FEAR_SHRIEK_RADIUS = 5.0D;
     // Skill two (Otherworld): unlock 120 s after role assignment, 30 s active, 120 s cooldown counted from the end.
     // 技能二（里世界）：分配职业后 120 秒解锁，持续 30 秒，冷却 120 秒从结束时开始算。
     public static final int SECOND_SKILL_UNLOCK_TICKS = 120 * 20;
@@ -84,8 +85,8 @@ public final class SpecterRules {
     // 速度 II 用移速属性修饰符实现（+40%），窗口结束时移除。
     public static final Identifier SECOND_SKILL_SPEED_MODIFIER_ID = SparkDLC.id("specter_otherworld_speed");
     public static final double SECOND_SKILL_SPEED_BONUS = 0.40D;
-    // Opening shields: 3 layers per alive real-mood player below 25 sanity. Shields clear with the window.
-    // 开启护盾：每个存活的真实理智低于 25 的玩家提供 3 层，窗口结束时清空。
+    // Opening shields: 3 layers per alive low-sanity player. Shields clear with the window.
+    // 开启护盾：每个存活的低理智玩家提供 3 层，窗口结束时清空。
     public static final int SECOND_SKILL_SHIELD_PER_LOW_SANITY = 3;
     // The HUD colour blends 1:1 with 0x2F2F2F to COLOR: (0xA72F2F + 0x2F2F2F) / 2 = 0x6B2F2F.
     // HUD 颜色与 0x2F2F2F 按 1:1 平均正好是职业色 0x6B2F2F。
@@ -184,8 +185,7 @@ public final class SpecterRules {
         };
     }
 
-    /** Sanity band colour: {@code <=25} uses the 25.png colour, {@code 25 < san <= 50} the 50.png colour.
-     *  理智区间颜色：{@code <=25} 用 25.png 的颜色，{@code 25 < san <= 50} 用 50.png 的颜色。 */
+    /** Low sanity uses the blue outline and the next band uses teal. / 低理智使用蓝色描边，下一档使用青绿色。 */
     public static @Nullable Integer sanityHighlightColor(float sanityPercent) {
         if (sanityPercent <= LOW_SANITY_THRESHOLD) {
             return LOW_SANITY_COLOR;

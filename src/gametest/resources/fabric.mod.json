@@ -23,6 +23,7 @@
       "dev.caecorthus.sparkdlc.gametest.BodyHealthGameTest",
       "dev.caecorthus.sparkdlc.gametest.LoneDancerGameTest",
       "dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKeGameTest",
+      "dev.caecorthus.sparkdlc.role.killer.specter.SpecterBuffGameTest",
       "dev.caecorthus.sparkdlc.gametest.BodyHitboxGameTest"
     ],
     "client": [
