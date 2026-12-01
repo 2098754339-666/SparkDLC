@@ -88,6 +88,11 @@ public final class CommanderRole {
 
     public static void register() {
         CommanderShop.register();
+        // Fixed Master Saboteur, never Conscience or Paranoid (owner rule), through the trait feature's role hooks.
+        // 固定破坏大师，永不获得善良或偏执（所有者规则），经由天赋功能的职业钩子登记。
+        SparkTraitsApi.registerRoleRequiredTrait(CommanderRole::isCommander, TraitIds.MASTER_SABOTEUR);
+        SparkTraitsApi.registerRoleExcludedTraits(CommanderRole::isCommander,
+                Set.of(TraitIds.CONSCIENCE, TraitIds.PARANOID));
         // Common start-up on both sides, so the client knows the alias key. / 双端公共启动，客户端因此知道别名键。
         TabletAnonymousAliases.register(NAME_KEY, (game, channel, member) ->
                 channel == TabletChannel.KILLER && isCommander(game.getRole(member)));

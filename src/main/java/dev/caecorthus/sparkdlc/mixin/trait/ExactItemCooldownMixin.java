@@ -3,6 +3,7 @@ package dev.caecorthus.sparkdlc.mixin.trait;
 import dev.caecorthus.sparkdlc.mixin.cooldown.ServerItemCooldownManagerAccessor;
 import dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns;
 import dev.caecorthus.sparkdlc.trait.killer.combat.ForcedMeleeCooldownService;
+import dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownModifiers;
 import dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownWaivers;
 import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
 import net.minecraft.entity.player.ItemCooldownManager;
@@ -35,7 +36,10 @@ public abstract class ExactItemCooldownMixin {
         } else {
             int ticks = end - start;
             if (!ExactItemCooldowns.isExactWrite(manager, item)) {
-                ticks = dev.caecorthus.sparkdlc.role.killer.commander.CommanderShop.weaponCooldown(owner, item, ticks);
+                // Registered modifiers (SparkTraitsApi.registerItemCooldownModifier) see ordinary writes only, before the
+                // forced melee floor. / 已登记的修正（SparkTraitsApi.registerItemCooldownModifier）只处理普通写入，
+                // 位于强制近战下限之前。
+                ticks = ItemCooldownModifiers.apply(owner, item, ticks);
             }
             args.set(1, start + ForcedMeleeCooldownService.durationForWrite(manager, item, ticks, owner));
         }

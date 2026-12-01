@@ -1034,8 +1034,11 @@ Current build baseline:
     (`SparkTraitsApi.halveKillWeaponCooldown`, knife named by `CommanderThreatKnifeMixin`) and locks marking for 30 s.
   - Last killer (counted from the round's death record, offline killers included): grenade and psycho mode join his
     shop (appended, indices stable), revolver cooldowns -30%, psycho (`CommanderPsychoMixin`: Wathe's timer, shield
-    and music, no bat) caps revolver and knife cooldowns at 5 s. His shop drops the M67.
-  - Fixed Master Saboteur; never Conscience or Paranoid. Learns Conscience traitors' roles at the start and hears of
+    and music, no bat) caps revolver and knife cooldowns at 5 s, through the role-neutral
+    `SparkTraitsApi.registerItemCooldownModifier` (ordinary writes only, before the forced melee floor). His shop
+    drops the M67 through `M67ShopService.registerExclusion`.
+  - Fixed Master Saboteur (`SparkTraitsApi.registerRoleRequiredTrait`: skipped when the trait is disabled or his locks
+    conflict or fill the slots); never Conscience or Paranoid (`SparkTraitsApi.registerRoleExcludedTraits`). Learns Conscience traitors' roles at the start and hears of
     traitor and Undercover deaths. In the killer tablet channel an unlinked Commander reads as his role name, through
     the role-neutral `tablet.TabletAnonymousAliases`.
 - `role/killer/specter/`: the Specter (`sparkdlc:specter`, 幽魂, color `0x6B2F2F`), contributed in PR #207 and

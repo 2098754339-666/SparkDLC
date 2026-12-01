@@ -1,9 +1,15 @@
 package dev.caecorthus.sparkdlc.trait.assignment;
 
 import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole;
 import dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeRules;
+import dev.caecorthus.sparkdlc.trait.api.TraitIds;
+import dev.caecorthus.sparkdlc.trait.api.TraitRegistry;
 import dev.caecorthus.sparkdlc.trait.component.TraitWorldComponent;
+import dev.caecorthus.sparkdlc.trait.effective.EffectiveTraitEligibility;
+import dev.caecorthus.sparkdlc.trait.killer.KillerTraitService;
 import dev.caecorthus.sparkdlc.trait.killer.KillerTraits;
+import dev.caecorthus.sparkdlc.trait.selection.TraitRoleEligibility;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheRoles;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
@@ -67,6 +73,63 @@ public final class RoleRequiredTraitsGameTest implements FabricGameTest {
             test.complete();
         } finally {
             traits.setTraitEnabled(CQ, wasEnabled);
+            game.readFromNbt(savedGame, world.getRegistryManager());
+        }
+    }
+
+    /**
+     * The Commander through the same hooks: Master Saboteur is his required trait (same rules as above: replaces a
+     * random trait, skipped beside full locks or when disabled), and Conscience and Paranoid are excluded traits that
+     * candidate filtering, the Conscience gate and the Paranoid pool all refuse, while a plain killer keeps them.
+     * 指挥官经由同样的钩子：破坏大师是其必带天赋（规则同上：替换随机天赋，锁定占满或被禁用时跳过）；善良与偏执是排除天赋，
+     * 候选过滤、善良闸门与偏执抽取池都会拒绝，而普通杀手仍可获得。
+     */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void commanderRequiredAndExcludedTraits(TestContext test) {
+        ServerWorld world = test.getWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        TraitWorldComponent traits = TraitWorldComponent.KEY.get(world);
+        NbtCompound savedGame = new NbtCompound();
+        game.writeToNbt(savedGame, world.getRegistryManager());
+        Identifier saboteur = TraitIds.MASTER_SABOTEUR;
+        boolean wasEnabled = traits.isTraitEnabled(saboteur);
+        try {
+            Role commander = WatheRoles.getRole(CommanderRole.ID);
+            var fullRandom = new TraitAssignmentService.PlayerPlan(player(world, game, commander), List.of(), THREE);
+            var fullLocked = new TraitAssignmentService.PlayerPlan(player(world, game, commander), THREE, List.of());
+            var killer = new TraitAssignmentService.PlayerPlan(
+                    player(world, game, WatheRoles.KILLER), List.of(), List.of());
+            traits.setTraitEnabled(saboteur, true);
+            TraitAssignmentService.forceRoleRequiredTraits(game, traits, List.of(fullRandom, fullLocked, killer));
+            test.assertTrue(fullRandom.traits().contains(saboteur), "the Commander gets Master Saboteur");
+            test.assertEquals(3, fullRandom.traits().size(), "it replaces a random trait");
+            test.assertEquals(THREE, fullLocked.traits(), "full locks are kept and the required trait is skipped");
+            test.assertTrue(killer.traits().isEmpty(), "a plain killer is untouched");
+            var disabled = new TraitAssignmentService.PlayerPlan(player(world, game, commander), List.of(), List.of());
+            traits.setTraitEnabled(saboteur, false);
+            TraitAssignmentService.forceRoleRequiredTraits(game, traits, List.of(disabled));
+            test.assertTrue(disabled.traits().isEmpty(), "a disabled Master Saboteur is not forced");
+
+            var conscience = TraitRegistry.get(TraitIds.CONSCIENCE);
+            var paranoid = TraitRegistry.get(TraitIds.PARANOID);
+            var plunderer = TraitRegistry.get(KillerTraits.PLUNDERER);
+            test.assertFalse(TraitRoleEligibility.canReceiveTrait(commander, conscience), "no Conscience candidate");
+            test.assertFalse(TraitRoleEligibility.canReceiveTrait(commander, paranoid), "no Paranoid candidate");
+            test.assertTrue(TraitRoleEligibility.canReceiveTrait(commander, plunderer), "other killer traits stay");
+            test.assertTrue(TraitRoleEligibility.canReceiveTrait(WatheRoles.KILLER, conscience), "a killer keeps Conscience");
+            test.assertTrue(TraitRoleEligibility.canReceiveTrait(WatheRoles.KILLER, paranoid), "a killer keeps Paranoid");
+            test.assertTrue(EffectiveTraitEligibility.isConscienceBlockedRole(commander), "Conscience gate refuses him");
+            test.assertFalse(EffectiveTraitEligibility.isConscienceBlockedRole(WatheRoles.KILLER), "not a plain killer");
+            test.assertFalse(EffectiveTraitEligibility.canSelectConscience(commander, 2, List.of()),
+                    "no balancing Conscience pick");
+            test.assertTrue(EffectiveTraitEligibility.canSelectConscience(WatheRoles.KILLER, 2, List.of()),
+                    "a plain killer can take the balancing pick");
+            test.assertFalse(KillerTraitService.canSelectParanoid(commander, List.of(), true), "no Paranoid pool");
+            test.assertTrue(KillerTraitService.canSelectParanoid(WatheRoles.KILLER, List.of(), true),
+                    "a plain killer keeps the Paranoid pool");
+            test.complete();
+        } finally {
+            traits.setTraitEnabled(saboteur, wasEnabled);
             game.readFromNbt(savedGame, world.getRegistryManager());
         }
     }

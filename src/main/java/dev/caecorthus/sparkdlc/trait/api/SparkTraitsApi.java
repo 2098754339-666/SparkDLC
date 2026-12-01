@@ -216,6 +216,42 @@ public final class SparkTraitsApi {
         dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownWaivers.register(waiver);
     }
 
+    /** Rewrites the duration of an ordinary server item cooldown write; see {@link #registerItemCooldownModifier}.
+     *  改写服务端普通物品冷却写入的时长；见 {@link #registerItemCooldownModifier}。 */
+    @FunctionalInterface
+    public interface ItemCooldownModifier {
+        /** Returns the new duration in ticks (return {@code ticks} to leave it). / 返回新的时长（tick；不改则返回 {@code ticks}）。 */
+        int modify(ServerPlayerEntity player, net.minecraft.item.Item item, int ticks);
+    }
+
+    /**
+     * Registers an item cooldown modifier, asked on the server with a non-null player and item for every ordinary
+     * cooldown write, after the HEAD cooldown modifiers (NoellesRoles' Stimulation among them) and before the forced
+     * melee floor. It is never asked for an exact write (such as {@link #setExactItemCooldownRemaining}, which keeps
+     * its length) nor while an {@link #registerItemCooldownWaiver item cooldown waiver} holds (that write is zero).
+     * Modifiers chain in registration order; registering the same instance twice has no extra effect; {@code modifier}
+     * must not be null.
+     * 登记物品冷却修正：服务端每次普通冷却写入都会以非空的玩家与物品询问它，位于 HEAD 冷却修正（含 NoellesRoles 的兴奋）之后、
+     * 强制近战冷却下限之前。精确写入从不询问它（如 {@link #setExactItemCooldownRemaining}，保持原时长），物品冷却豁免成立时
+     * 也不询问（该写入为 0）。各修正按登记顺序串联；重复登记同一实例没有额外效果；{@code modifier} 不可为空。
+     */
+    public static void registerItemCooldownModifier(ItemCooldownModifier modifier) {
+        dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownModifiers.register(modifier);
+    }
+
+    /**
+     * Registers traits a role never holds: while {@code role} matches a player's role, none of {@code traitIds} is
+     * rolled for them, forced onto them by trait planning (Conscience's balancing pick included), offered in a killer
+     * trait pool (Paranoid) or accepted as an admin lock. Rules add up; register once at start-up. Neither argument may
+     * be null.
+     * 登记某职业永不持有的天赋：只要 {@code role} 匹配玩家的职业，{@code traitIds} 中的天赋就不会被抽给他、不会被天赋规划强制
+     * 加给他（含善良的平衡抽取）、不会出现在杀手天赋池（偏执），也不会被接受为管理员锁定。各规则叠加生效；请在启动时登记一次。
+     * 两个参数均不可为空。
+     */
+    public static void registerRoleExcludedTraits(Predicate<Role> role, Set<Identifier> traitIds) {
+        dev.caecorthus.sparkdlc.trait.selection.RoleExcludedTraits.register(role, traitIds);
+    }
+
     /** Whether a death reason is registered terminal (an unprotectable penalty); a null reason answers false.
      * 该死亡原因是否已登记为终结原因（不可保护的惩罚）；原因为空时返回 false。 */
     public static boolean isTerminalDeathReason(Identifier reason) {

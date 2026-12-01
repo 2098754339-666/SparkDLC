@@ -40,6 +40,9 @@ public final class TraitIds {
     /** Close Quarters (狭路相逢), a killer melee trait; 夏目安安 registers it as her required trait.
      *  狭路相逢，杀手近战天赋；夏目安安将其登记为必带天赋。 */
     public static final Identifier CLOSE_QUARTERS = KillerTraits.CLOSE_QUARTERS;
+    /** Paranoid (偏执), a killer psycho-mode trait; the Commander registers it as excluded.
+     *  偏执，杀手疯魔模式天赋；指挥官将其登记为排除天赋。 */
+    public static final Identifier PARANOID = KillerTraits.PARANOID;
     /** Fast Reload (快速装填), a police gun trait. / 快速装填，警用枪械天赋。 */
     public static final Identifier FAST_RELOAD = PoliceTraits.FAST_RELOAD;
 

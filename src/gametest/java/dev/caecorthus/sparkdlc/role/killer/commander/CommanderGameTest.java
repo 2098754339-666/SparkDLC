@@ -3,6 +3,7 @@ package dev.caecorthus.sparkdlc.role.killer.commander;
 import com.mojang.authlib.GameProfile;
 import dev.caecorthus.sparkdlc.economy.KillerTeamEconomyRules;
 import dev.caecorthus.sparkdlc.economy.KillerTeamEconomyWorldComponent;
+import dev.caecorthus.sparkdlc.item.m67.M67ShopService;
 import dev.caecorthus.sparkdlc.tablet.TabletAnonymousAliases;
 import dev.caecorthus.sparkdlc.tablet.TabletChannel;
 import dev.caecorthus.sparkdlc.tablet.net.TabletSnapshot;
@@ -127,11 +128,29 @@ public final class CommanderGameTest implements FabricGameTest {
             commander.getItemCooldownManager().set(WatheItems.REVOLVER, 400);
             test.assertEquals(280, ExactItemCooldowns.remainingTicks(commander, WatheItems.REVOLVER),
                     "new revolver cooldowns also get the 30 percent reduction");
+            // The cooldown modifier hook sees ordinary writes only; an exact write keeps its length.
+            // 冷却修正钩子只处理普通写入；精确写入保持原时长。
+            ExactItemCooldowns.setPastModifiers(commander, WatheItems.REVOLVER, 400);
+            test.assertEquals(400, ExactItemCooldowns.remainingTicks(commander, WatheItems.REVOLVER),
+                    "an exact revolver write is not shortened");
+            commander.getItemCooldownManager().set(WatheItems.REVOLVER, 400);
+            commander.getItemCooldownManager().set(WatheItems.KNIFE, 400);
+            test.assertEquals(400, ExactItemCooldowns.remainingTicks(commander, WatheItems.KNIFE),
+                    "outside psycho the knife keeps its cooldown");
+            commander.getItemCooldownManager().remove(WatheItems.KNIFE);
+            commander.getItemCooldownManager().set(WatheItems.REVOLVER, 400);
+            ally.getItemCooldownManager().set(WatheItems.REVOLVER, 400);
+            test.assertEquals(400, ExactItemCooldowns.remainingTicks(ally, WatheItems.REVOLVER),
+                    "another player's revolver is untouched");
 
             var unlocked = ShopUtils.getShopEntriesForPlayer(commander);
             test.assertEquals(opening.stream().map(ShopEntry::id).toList(),
                     unlocked.subList(0, opening.size()).stream().map(ShopEntry::id).toList(), "normal shop indices stay stable");
             test.assertEquals(6, unlocked.size(), "only grenade and psycho unlock");
+            // The M67 exclusion hook keeps the M67 out although the grenade row is sellable.
+            // M67 排除钩子使 M67 不出现，尽管手雷条目可购买。
+            test.assertTrue(unlocked.stream().noneMatch(entry -> M67ShopService.ENTRY_ID.equals(entry.id())),
+                    "the Commander's shop never appends the M67");
             test.assertEquals(350, find(unlocked, "grenade").price(), "grenade keeps the native price");
             int psychoIndex = unlocked.indexOf(find(unlocked, "psycho_mode"));
             test.assertEquals(350, unlocked.get(psychoIndex).price(), "psycho keeps the native price");

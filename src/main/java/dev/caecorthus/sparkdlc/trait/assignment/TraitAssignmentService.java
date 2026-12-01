@@ -131,12 +131,6 @@ public final class TraitAssignmentService {
         );
         forcePigOntoPigGod(gameComponent, traitWorld, plans);
         forceRoleRequiredTraits(gameComponent, traitWorld, plans);
-        for (PlayerPlan plan : plans) {
-            Role role = gameComponent.getRole(plan.player());
-            if (dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.isCommander(role)) {
-                plan.forceRequiredTrait(dev.caecorthus.sparkdlc.trait.killer.KillerTraits.MASTER_SABOTEUR);
-            }
-        }
         enforceRandomDepressionCap(plans, players.size());
         return new RoundPlan(plans);
     }
