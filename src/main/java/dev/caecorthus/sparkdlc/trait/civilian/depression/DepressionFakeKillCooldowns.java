@@ -61,6 +61,7 @@ public final class DepressionFakeKillCooldowns {
     );
     private static final Identifier POISON_NEEDLE = Identifier.of("noellesroles", "poison_needle");
     private static final ThreadLocal<Item> WEAPON_HINT = new ThreadLocal<>();
+    private static final ThreadLocal<ThreatWeapon> THREAT_WEAPON_HINT = new ThreadLocal<>();
     private static final Map<UUID, FakeKills> pendingFakeKills = new HashMap<>();
     /** Length of each item's latest ordinary cooldown write; exact rewrites keep it. 每件物品最近一次普通冷却写入的时长；精确改写不改变它。 */
     private static final Map<UUID, Map<Item, OriginalCooldown>> originalCooldowns = new HashMap<>();
@@ -156,7 +157,43 @@ public final class DepressionFakeKillCooldowns {
         }
     }
 
+    /** Adds an exact source for threat settlement while preserving existing fake-death attribution.
+     *  为威胁击杀结算记录确切武器，并保留既有假死归因。 */
+    public static void withThreatWeaponHint(Item weapon, ServerPlayerEntity actor, ServerPlayerEntity victim,
+                                            Runnable kill) {
+        ThreatWeapon previous = THREAT_WEAPON_HINT.get();
+        THREAT_WEAPON_HINT.set(new ThreatWeapon(weapon, actor, victim));
+        try {
+            kill.run();
+        } finally {
+            if (previous == null) THREAT_WEAPON_HINT.remove();
+            else THREAT_WEAPON_HINT.set(previous);
+        }
+    }
+
     public static void onFakeDeathStarted(ServerPlayerEntity attacker, ServerPlayerEntity victim, Identifier deathReason) {
+        boolean poisonedByNeedle = GameConstants.DeathReasons.POISON.equals(deathReason)
+                && Noellesroles.POISON_SOURCE_NEEDLE.equals(EffectiveDeathConsequenceRules.peekPoisonSource(victim.getUuid()));
+        queueKill(attacker, deathReason, poisonedByNeedle, false, WEAPON_HINT.get());
+    }
+
+    /** Track the actual weapon through the same attack scope, then halve its remaining cooldown.
+     *  在同一攻击作用域追踪实际使用的武器，随后将其剩余冷却减半。 */
+    public static void onThreatKilled(ServerPlayerEntity attacker, ServerPlayerEntity victim, Identifier deathReason,
+                                      boolean poisonedByNeedle) {
+        Item hint = WEAPON_HINT.get();
+        ThreatWeapon weapon = THREAT_WEAPON_HINT.get();
+        if (hint == null && weapon != null && weapon.actor() == attacker && weapon.victim() == victim) {
+            hint = weapon.item();
+        }
+        if (hint == null && GameConstants.DeathReasons.GUN.equals(deathReason)) {
+            hint = dev.caecorthus.sparkdlc.trait.civilian.police.GunShotCycles.currentWeapon(attacker);
+        }
+        queueKill(attacker, deathReason, poisonedByNeedle, true, hint);
+    }
+
+    private static void queueKill(ServerPlayerEntity attacker, Identifier deathReason, boolean poisonedByNeedle,
+                                  boolean threat, @Nullable Item hint) {
         FakeKills fakeKills = pendingFakeKills.get(attacker.getUuid());
         if (fakeKills != null && fakeKills.phase != phase) {
             pendingFakeKills.remove(attacker.getUuid());
@@ -167,12 +204,8 @@ public final class DepressionFakeKillCooldowns {
             fakeKills = new FakeKills(phase);
             pendingFakeKills.put(attacker.getUuid(), fakeKills);
         }
-        // Only a needle-applied poison makes the needle the weapon; vials, scorpions and gas bombs have no cooldown.
-        // 只有毒针施加的毒才算毒针击杀；毒药瓶、蝎子、毒气弹没有冷却。
-        boolean poisonedByNeedle = GameConstants.DeathReasons.POISON.equals(deathReason)
-                && Noellesroles.POISON_SOURCE_NEEDLE.equals(EffectiveDeathConsequenceRules.peekPoisonSource(victim.getUuid()));
         fakeKills.kills.add(new FakeKill(
-                deathReason, WEAPON_HINT.get(), heldItems(attacker), poisonedByNeedle, taskDepth > 0, managerTick(attacker)));
+                deathReason, hint, heldItems(attacker), poisonedByNeedle, taskDepth > 0, managerTick(attacker), threat));
     }
 
     /**
@@ -233,7 +266,8 @@ public final class DepressionFakeKillCooldowns {
 
     /** Opaque marker of the attacker's pending fake kills, taken before a known attack handler runs. */
     public static @Nullable Object pendingFakeKill(ServerPlayerEntity attacker) {
-        return pendingFakeKills.get(attacker.getUuid());
+        FakeKills pending = pendingFakeKills.get(attacker.getUuid());
+        return pending == null ? null : new Pending(pending, pending.kills.size());
     }
 
     /**
@@ -242,7 +276,8 @@ public final class DepressionFakeKillCooldowns {
      */
     public static void flushStartedSince(ServerPlayerEntity attacker, @Nullable Object before) {
         FakeKills fakeKills = pendingFakeKills.get(attacker.getUuid());
-        if (fakeKills != null && fakeKills != before) {
+        if (fakeKills != null && (!(before instanceof Pending pending)
+                || pending.kills() != fakeKills || pending.count() != fakeKills.kills.size())) {
             pendingFakeKills.remove(attacker.getUuid());
             apply(attacker, fakeKills);
         }
@@ -280,14 +315,20 @@ public final class DepressionFakeKillCooldowns {
 
     private static void apply(ServerPlayerEntity attacker, FakeKills fakeKills) {
         Map<Item, Integer> killTicks = new LinkedHashMap<>();
+        Map<Item, Integer> threatKills = new LinkedHashMap<>();
         for (FakeKill kill : fakeKills.kills) {
-            for (Item weapon : weaponsForKill(kill.hint(), kill.direct(), fakeKills.written, kill.held(), delayedWeapons(kill))) {
-                killTicks.merge(weapon, kill.killTick(), Math::min);
+            Set<Item> delayed = delayedWeapons(kill);
+            boolean direct = kill.direct() && !(kill.threat() && kill.poisonedByNeedle());
+            Set<Item> weapons = weaponsForKill(kill.hint(), direct, fakeKills.written, kill.held(), delayed);
+            for (Item weapon : weapons) {
+                if (kill.threat()) threatKills.merge(weapon, 1, Integer::sum);
+                else killTicks.merge(weapon, kill.killTick(), Math::min);
             }
         }
         // The ceremonial sword keeps its own kill cooldown through the API; its item cooldown is the dash.
         // 仪礼剑通过 API 自管击杀冷却；其物品冷却是冲刺。
         killTicks.remove(SparkDlcItems.ceremonialSword());
+        threatKills.remove(SparkDlcItems.ceremonialSword());
         ItemCooldownManagerAccessor manager = (ItemCooldownManagerAccessor) attacker.getItemCooldownManager();
         Map<Item, OriginalCooldown> originals = originalCooldowns.getOrDefault(attacker.getUuid(), Map.of());
         int now = manager.sparkdlc$getTick();
@@ -306,9 +347,24 @@ public final class DepressionFakeKillCooldowns {
                 ExactItemCooldowns.setPastModifiers(attacker, weapon.getKey(), Math.max(0, shortenedEnd - now));
             }
         }
+        for (var reward : threatKills.entrySet()) {
+            Item weapon = reward.getKey();
+            int remaining = ExactItemCooldowns.remainingTicks(attacker, weapon);
+            int shortened = remaining;
+            for (int count = 0; count < reward.getValue() && shortened > 1; count++) {
+                shortened = shortened / 2 + shortened % 2;
+            }
+            if (shortened < remaining) ExactItemCooldowns.setPastModifiers(attacker, weapon, shortened);
+        }
     }
 
     private static Set<Item> delayedWeapons(FakeKill kill) {
+        if (kill.threat() && dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.AXE_DEATH.equals(kill.deathReason())) {
+            return Set.of(SparkDlcItems.dreamAxe());
+        }
+        if (kill.threat() && dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.ARROW_DEATH.equals(kill.deathReason())) {
+            return Set.of(SparkDlcItems.dreamBow());
+        }
         Set<Item> weapons = new LinkedHashSet<>();
         for (Supplier<Item> weapon : DELAYED_WEAPONS.getOrDefault(kill.deathReason(), List.of())) {
             weapons.add(weapon.get());
@@ -350,9 +406,14 @@ public final class DepressionFakeKillCooldowns {
             Set<Item> held,
             boolean poisonedByNeedle,
             boolean direct,
-            int killTick
+            int killTick,
+            boolean threat
     ) {
     }
+
+    private record ThreatWeapon(Item item, ServerPlayerEntity actor, ServerPlayerEntity victim) {}
+
+    private record Pending(FakeKills kills, int count) {}
 
     private record OriginalCooldown(int startTick, int lengthTicks) {
     }

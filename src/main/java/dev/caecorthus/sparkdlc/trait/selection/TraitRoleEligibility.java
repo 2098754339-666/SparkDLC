@@ -46,6 +46,10 @@ public final class TraitRoleEligibility {
             Identifier.of("sparkdlc", "oppressive")
     );
 
+    private static final Identifier COMMANDER_ROLE_ID = Identifier.of(MOD_ID, "commander");
+    private static final Set<Identifier> COMMANDER_EXCLUDED_TRAITS = Set.of(
+            Identifier.of(MOD_ID, "conscience"), Identifier.of(MOD_ID, "paranoid"));
+
     private TraitRoleEligibility() {
     }
 
@@ -61,6 +65,8 @@ public final class TraitRoleEligibility {
                 && SAVIOR_EXCLUDED_SANITY_TRAITS.contains(candidate.id())) {
             return false;
         }
+        if (role != null && COMMANDER_ROLE_ID.equals(role.identifier())
+                && COMMANDER_EXCLUDED_TRAITS.contains(candidate.id())) return false;
         return role == null || !UNIVERSAL_ONLY_ROLE_IDS.contains(role.identifier())
                 || candidate.audience() == TraitAudience.UNIVERSAL;
     }

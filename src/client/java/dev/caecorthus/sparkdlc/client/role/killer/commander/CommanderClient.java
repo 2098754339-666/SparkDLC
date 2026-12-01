@@ -1,0 +1,96 @@
+package dev.caecorthus.sparkdlc.client.role.killer.commander;
+
+import dev.caecorthus.sparkdlc.client.role.killer.natsume.NatsumeTargetButton;
+import dev.caecorthus.sparkdlc.role.killer.commander.CommanderPackets;
+import dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.game.GameFunctions;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.text.Text;
+
+public final class CommanderClient {
+    private CommanderClient() {}
+
+    public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(CommanderPackets.Menu.ID,
+                (packet, context) -> context.client().setScreen(new TargetScreen(packet)));
+        ClientPlayNetworking.registerGlobalReceiver(CommanderPackets.Status.ID,
+                (packet, context) -> CommanderRole.setClientStatus(packet));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                CommanderRole.setClientStatus(CommanderPackets.Status.EMPTY));
+
+    }
+
+    public static Integer instinctColor(PlayerEntity viewer, PlayerEntity target, GameWorldComponent game) {
+        if (target == viewer || !GameFunctions.isPlayerPlayingAndAlive(viewer)
+                || !GameFunctions.isPlayerPlayingAndAlive(target)) return null;
+        if (CommanderRole.isClientThreat(target.getUuid())) return CommanderRole.THREAT_COLOR;
+        return CommanderRole.isCommander(game.getRole(target)) ? CommanderRole.COLOR : null;
+    }
+
+    public static void requestMenu() {
+        if (ClientPlayNetworking.canSend(CommanderPackets.Request.ID)) {
+            ClientPlayNetworking.send(new CommanderPackets.Request());
+        }
+    }
+
+    private static final class TargetScreen extends Screen {
+        private static final int CELL = 36;
+        private final CommanderPackets.Menu menu;
+        private int page;
+
+        TargetScreen(CommanderPackets.Menu menu) {
+            super(Text.translatable("screen.sparkdlc.commander.title"));
+            this.menu = menu;
+        }
+
+        @Override
+        protected void init() {
+            int columns = Math.clamp((width - 16) / CELL, 1, 8);
+            int pageSize = columns * Math.max(1, (height - 70) / CELL);
+            int size = Math.min(menu.targets().size(), menu.names().size());
+            int lastPage = Math.max(0, (size - 1) / pageSize);
+            page = Math.min(page, lastPage);
+            int first = page * pageSize;
+            int last = Math.min(first + pageSize, size);
+            int left = (width - Math.min(columns, last - first) * CELL) / 2 + 3;
+            for (int i = first; i < last; i++) {
+                var target = menu.targets().get(i);
+                var name = menu.names().get(i);
+                int x = left + (i - first) % columns * CELL;
+                int y = 30 + (i - first) / columns * CELL;
+                addDrawableChild(new NatsumeTargetButton(x, y, target, name, button -> {
+                    ClientPlayNetworking.send(new CommanderPackets.Select(target, menu.token()));
+                    close();
+                }));
+            }
+            if (lastPage > 0) {
+                addDrawableChild(ButtonWidget.builder(Text.literal("<"), button -> movePage(-1))
+                        .dimensions(width / 2 - 38, height - 30, 30, 20).build()).active = page > 0;
+                addDrawableChild(ButtonWidget.builder(Text.literal(">"), button -> movePage(1))
+                        .dimensions(width / 2 + 8, height - 30, 30, 20).build()).active = page < lastPage;
+            }
+        }
+
+        private void movePage(int delta) {
+            page += delta;
+            clearAndInit();
+        }
+
+        @Override
+        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+            super.render(context, mouseX, mouseY, delta);
+            context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, 0xFFFFFF);
+        }
+
+        @Override
+        public boolean shouldPause() {
+            return false;
+        }
+    }
+}

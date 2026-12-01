@@ -148,6 +148,7 @@
     "wathe.PlayerPoisonComponentAccessor",
     "role.neutral.shadowjester.ShadowJesterRevolverCooldownMixin",
     "wathe.ShopEntryAccessor",
+    "role.killer.commander.CommanderPsychoMixin",
     "role.killer.serialkiller.SerialKillerPsychoMixin",
     "role.killer.serialkiller.SerialKillerServerSlotLockMixin",
     "role.killer.serialkiller.DecoratedPotBlockSerialPistolMixin",

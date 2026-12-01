@@ -1,6 +1,11 @@
 package dev.caecorthus.sparkdlc.mixin.faction;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns;
+import dev.doctor4t.wathe.index.WatheItems;
+import net.minecraft.util.Identifier;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.game.GameConstants;
 import dev.doctor4t.wathe.util.KnifeStabPayload;
@@ -17,6 +22,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(value = KnifeStabPayload.Receiver.class, remap = false)
 public abstract class KnifeStabPayloadReceiverMixin {
+    @WrapOperation(method = "receive(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking$Context;)V",
+            at = @At(value = "INVOKE", target = "Ldev/doctor4t/wathe/game/GameFunctions;killPlayer(Lnet/minecraft/server/network/ServerPlayerEntity;ZLnet/minecraft/server/network/ServerPlayerEntity;Lnet/minecraft/util/Identifier;)V"))
+    private void sparkdlc$identifyCommittedKnife(ServerPlayerEntity victim, boolean spawnBody,
+                                                ServerPlayerEntity actor, Identifier reason, Operation<Void> original) {
+        DepressionFakeKillCooldowns.withThreatWeaponHint(WatheItems.KNIFE, actor, victim,
+                () -> original.call(victim, spawnBody, actor, reason));
+    }
+
     @Inject(
             method = "receive(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking$Context;)V",
             at = @At("HEAD"),

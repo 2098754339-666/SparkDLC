@@ -30,7 +30,11 @@ public abstract class ExactItemCooldownMixin {
         if (ignoresManiaKnifeCooldown(owner, item)) {
             args.set(1, start);
         } else {
-            args.set(1, start + ForcedMeleeCooldownService.durationForWrite(manager, item, end - start, owner));
+            int ticks = end - start;
+            if (!ExactItemCooldowns.isExactWrite(manager, item)) {
+                ticks = dev.caecorthus.sparkdlc.role.killer.commander.CommanderShop.weaponCooldown(owner, item, ticks);
+            }
+            args.set(1, start + ForcedMeleeCooldownService.durationForWrite(manager, item, ticks, owner));
         }
     }
 

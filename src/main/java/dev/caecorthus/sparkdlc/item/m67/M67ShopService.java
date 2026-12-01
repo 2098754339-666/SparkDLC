@@ -25,6 +25,7 @@ public final class M67ShopService {
     /** The completed shop is the permission boundary; never rebuild/query the shop here.
      *  最终商店列表是权限边界；此处绝不重建或再次查询商店。 */
     public static List<ShopEntry> appendToFinalEntries(PlayerEntity player, List<ShopEntry> entries) {
+        if (dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.isCommander(player)) return entries;
         boolean hasGrenade = false;
         for (ShopEntry entry : entries) {
             if (ENTRY_ID.equals(entry.id()) || entry.stack().isOf(SparkDlcItems.m67())) {

@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.tablet;
 
+import dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole;
+
 import dev.caecorthus.sparkdlc.tablet.TabletWorldComponent;
 import dev.caecorthus.sparkdlc.tablet.net.OpenTabletScreenS2CPacket;
 import dev.caecorthus.sparkdlc.tablet.net.SyncTabletSnapshotS2CPacket;
@@ -711,7 +713,7 @@ public final class TabletStateService {
                 meetingFeatures ? TabletRules.deadlineTick(now, tablet.meetingCooldownTicks(now)) : 0,
                 meetingFeatures ? tablet.remainingMeetingCalls(viewerUuid) : 0,
                 connectionRows(world, roster, factionView, viewerUuid, links, tasksDone),
-                chatRows(tablet, channel, viewerUuid, links, tasksDone),
+                chatRows(GameWorldComponent.KEY.get(world), tablet, channel, viewerUuid, links, tasksDone),
                 meetingFeatures ? meetingSnapshot(world, tablet, viewer, electorate) : TabletSnapshot.Meeting.inactive(),
                 meetingFeatures ? suspectRows(world, tablet, viewerUuid, electorate) : List.of(),
                 access.featureMask(),
@@ -720,7 +722,7 @@ public final class TabletStateService {
                 access.hasFeature(TabletFeature.DRONE) ? DroneTabletSnapshots.rows(viewer) : List.of(),
                 access.hasFeature(TabletFeature.SABOTAGE)
                         ? SabotageTabletSnapshots.rows(world, SabotageAccess.trackOf(viewer)) : List.of(),
-                access.hasFeature(TabletFeature.SABOTAGE) ? SabotageTabletSnapshots.log(world, viewerUuid, links) : List.of(),
+                access.hasFeature(TabletFeature.SABOTAGE) ? SabotageTabletSnapshots.log(world, viewerUuid, links, factionView == TabletChannel.KILLER) : List.of(),
                 TabletChannel.mask(TabletChannelRules.cooldownBlocked(
                         access.allowed(),
                         channel,
@@ -759,6 +761,7 @@ public final class TabletStateService {
     }
 
     private static List<TabletSnapshot.ChatRow> chatRows(
+            GameWorldComponent game,
             TabletWorldComponent tablet,
             @Nullable TabletChannel channel,
             UUID viewerUuid,
@@ -784,7 +787,9 @@ public final class TabletStateService {
                 .map(message -> TabletIdentityRules.revealsIdentity(
                         channel, viewerUuid, message.senderUuid(), links, tasksDone)
                         ? new TabletSnapshot.ChatRow(message.senderUuid(), message.senderName(), message.message())
-                        : TabletSnapshot.ChatRow.hidden(message.message()))
+                        : channel == TabletChannel.KILLER && CommanderRole.isCommander(game.getRole(message.senderUuid()))
+                                ? new TabletSnapshot.ChatRow(null, TabletSnapshot.COMMANDER_ALIAS, message.message())
+                                : TabletSnapshot.ChatRow.hidden(message.message()))
                 .toList();
     }
 
@@ -808,22 +813,24 @@ public final class TabletStateService {
                 ? Comparator.<ServerPlayerEntity, Boolean>comparing(player -> !player.getUuid().equals(viewerUuid))
                         .thenComparing(byName)
                 : byName;
-        return roster.entrySet().stream()
+        List<TabletSnapshot.PlayerRow> visible = roster.entrySet().stream()
                 .filter(entry -> entry.getValue().isMember(channel))
-                // Hidden members (unlinked, or police before the task unlock) are dropped before any player lookup,
-                // so their UUID/name never reach the row; a locked police viewer is left with only their own row.
-                // 被隐藏的成员（未互认，或任务解锁前的义警）在查找玩家之前就被剔除，其 UUID/名字不会进入行数据；
-                // 未解锁的义警查看者只剩自己这一行。
                 .filter(entry -> TabletIdentityRules.revealsIdentity(channel, viewerUuid, entry.getKey(), links, tasksDone))
                 .map(entry -> world.getServer().getPlayerManager().getPlayer(entry.getKey()))
                 .filter(Objects::nonNull)
                 .sorted(order)
                 .map(player -> new TabletSnapshot.PlayerRow(
-                        player.getUuid(),
-                        player.getName().getString(),
-                        game.hasAnyRole(player.getUuid())
-                ))
+                        player.getUuid(), player.getName().getString(), game.hasAnyRole(player.getUuid())))
                 .toList();
+        if (channel != TabletChannel.KILLER || roster.entrySet().stream().noneMatch(entry ->
+                entry.getValue().isMember(channel)
+                        && CommanderRole.isCommander(game.getRole(entry.getKey()))
+                        && !TabletIdentityRules.revealsIdentity(channel, viewerUuid, entry.getKey(), links, tasksDone))) {
+            return visible;
+        }
+        List<TabletSnapshot.PlayerRow> withAlias = new java.util.ArrayList<>(visible);
+        withAlias.add(TabletSnapshot.PlayerRow.anonymousCommander());
+        return withAlias;
     }
 
     private static List<TabletSnapshot.SuspectRow> suspectRows(

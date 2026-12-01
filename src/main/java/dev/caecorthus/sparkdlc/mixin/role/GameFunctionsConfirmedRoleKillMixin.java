@@ -2,6 +2,11 @@ package dev.caecorthus.sparkdlc.mixin.role;
 
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole;
+import dev.caecorthus.sparkdlc.trait.effective.death.EffectiveDeathConsequenceRules;
+import dev.doctor4t.wathe.game.GameConstants;
+import org.agmas.noellesroles.Noellesroles;
 import dev.caecorthus.sparkdlc.role.civilian.judge.JudgeKillAttribution;
 import dev.caecorthus.sparkdlc.role.killer.specter.SpecterRules;
 import dev.caecorthus.sparkdlc.role.killer.bellringer.BellRingerBuffs;
@@ -32,9 +37,16 @@ public abstract class GameFunctionsConfirmedRoleKillMixin {
             @Nullable ServerPlayerEntity killer, Identifier reason, boolean force, CallbackInfo ci,
             @Share("specterBountyRecipient") LocalRef<ServerPlayerEntity> recipient,
             @Share("bellRingerBountyRecipient") LocalRef<ServerPlayerEntity> bellRinger,
-            @Share("confirmedResponsibleActor") LocalRef<ServerPlayerEntity> actorSnapshot) {
+            @Share("confirmedResponsibleActor") LocalRef<ServerPlayerEntity> actorSnapshot,
+            @Share("commanderDeathCaptured") LocalBooleanRef commanderDeathCaptured,
+            @Share("commanderTraitor") LocalBooleanRef traitor,
+            @Share("commanderNeedle") LocalBooleanRef needle) {
         GameWorldComponent game = GameWorldComponent.KEY.get(victim.getWorld());
         if (game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE) return;
+        commanderDeathCaptured.set(true);
+        traitor.set(CommanderRole.isTraitor(victim, game));
+        needle.set(GameConstants.DeathReasons.POISON.equals(reason)
+                && Noellesroles.POISON_SOURCE_NEEDLE.equals(EffectiveDeathConsequenceRules.peekPoisonSource(victim.getUuid())));
         var responsible = JudgeKillAttribution.committedResponsible(victim);
         ServerPlayerEntity actor = responsible == null || (killer != null && responsible.equals(killer.getUuid()))
                 ? killer : victim.getServerWorld().getServer().getPlayerManager().getPlayer(responsible);
@@ -54,7 +66,10 @@ public abstract class GameFunctionsConfirmedRoleKillMixin {
             @Nullable ServerPlayerEntity killer, Identifier reason, boolean force, CallbackInfo ci,
             @Share("specterBountyRecipient") LocalRef<ServerPlayerEntity> recipient,
             @Share("bellRingerBountyRecipient") LocalRef<ServerPlayerEntity> bellRinger,
-            @Share("confirmedResponsibleActor") LocalRef<ServerPlayerEntity> actorSnapshot) {
+            @Share("confirmedResponsibleActor") LocalRef<ServerPlayerEntity> actorSnapshot,
+            @Share("commanderDeathCaptured") LocalBooleanRef commanderDeathCaptured,
+            @Share("commanderTraitor") LocalBooleanRef traitor,
+            @Share("commanderNeedle") LocalBooleanRef needle) {
         if (!GameWorldComponent.KEY.get(victim.getWorld()).isPlayerDead(victim.getUuid())
                 || SparkTraitsApi.isLastStandDeathIntercepted(victim)) {
             return;
@@ -63,6 +78,9 @@ public abstract class GameFunctionsConfirmedRoleKillMixin {
         if (actor != null) {
             DetectiveCombat.recordKill(actor, victim);
             DreamRole.confirmedKill(actor, reason);
+        }
+        if (commanderDeathCaptured.get()) {
+            CommanderRole.confirmedDeath(victim, actor, reason, traitor.get(), needle.get());
         }
         if (bellRinger.get() != null) BellRingerBuffs.reward(bellRinger.get());
         if (recipient.get() != null) {

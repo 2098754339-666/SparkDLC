@@ -327,7 +327,20 @@ public record TabletSnapshot(
         T read(PacketByteBuf buf);
     }
 
+    // Synthetic member row, with no account identifier for an unlinked Commander.
+    // 未互认的指挥官使用合成成员行，不携带任何账号标识。
+    private static final UUID ANONYMOUS_COMMANDER = new UUID(0, 0);
+    public static final String COMMANDER_ALIAS = dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.NAME_KEY;
+
     public record PlayerRow(UUID uuid, String name, boolean inGame) {
+        public static PlayerRow anonymousCommander() {
+            return new PlayerRow(ANONYMOUS_COMMANDER, COMMANDER_ALIAS, true);
+        }
+
+        public boolean isAnonymousCommander() {
+            return ANONYMOUS_COMMANDER.equals(uuid) && COMMANDER_ALIAS.equals(name);
+        }
+
         private void write(PacketByteBuf buf) {
             buf.writeUuid(uuid);
             buf.writeString(name);
@@ -340,13 +353,13 @@ public record TabletSnapshot(
     }
 
     /**
-     * A null {@code senderUuid} marks an anonymous row; it never carries a name, so the client shows "???".
+     * A null {@code senderUuid} marks an anonymous row; it carries only an optional fixed role alias.
      * {@code signal} is the public channel's reception ({@code TabletPublicRules#signal}), 0 in faction channels.
-     * senderUuid 为 null 表示匿名行；匿名行绝不携带名字，客户端显示“???”。signal 为公共频道的接收信号，阵营频道为 0。
+     * senderUuid 为 null 表示匿名行；匿名行最多携带一个固定的职业别名。signal 为公共频道的接收信号，阵营频道为 0。
      */
     public record ChatRow(@Nullable UUID senderUuid, String senderName, String message, int signal) {
         public ChatRow {
-            senderName = senderUuid == null || senderName == null ? "" : senderName;
+            if (senderName == null || (senderUuid == null && !COMMANDER_ALIAS.equals(senderName))) senderName = "";
             message = message == null ? "" : message;
             signal = Math.max(0, signal);
         }
@@ -361,6 +374,10 @@ public record TabletSnapshot(
 
         public static ChatRow hidden(String message, int signal) {
             return new ChatRow(null, "", message, signal);
+        }
+
+        public boolean isAnonymousCommander() {
+            return senderUuid == null && COMMANDER_ALIAS.equals(senderName);
         }
 
         public boolean isAnonymous() {

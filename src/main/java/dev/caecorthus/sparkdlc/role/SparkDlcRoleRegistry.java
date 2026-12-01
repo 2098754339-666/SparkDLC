@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.role;
 
+import dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole;
+
 import dev.caecorthus.sparkdlc.faction.api.FactionCapabilities;
 import dev.caecorthus.sparkdlc.faction.api.FactionDefinition;
 import dev.caecorthus.sparkdlc.faction.api.FactionIds;
@@ -209,6 +211,7 @@ public final class SparkDlcRoleRegistry {
     private static Role specter;
     private static Role natsumeAnan;
     private static Role dream;
+    private static Role commander;
     private static Role bear;
     private static Role medium;
     private static Role hanna;
@@ -1142,6 +1145,9 @@ public final class SparkDlcRoleRegistry {
                         dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.ID, FactionIds.KILLER)
                 .color(0x62C935).moodType(Role.MoodType.FAKE).canSeeTime(true)
                 .nativeWatheFaction(Faction.KILLER).build());
+        commander = SparkFactionApi.registerRole(FactionRoleDefinition.builder(CommanderRole.ID, FactionIds.KILLER)
+                .color(CommanderRole.COLOR).moodType(Role.MoodType.FAKE).canSeeTime(true)
+                .nativeWatheFaction(Faction.KILLER).build());
         bear = SparkFactionApi.registerRole(FactionRoleDefinition.builder(BEAR_ID, FactionIds.CIVILIAN)
                 .color(BearRules.COLOR)
                 .moodType(Role.MoodType.REAL)
@@ -1471,6 +1477,7 @@ public final class SparkDlcRoleRegistry {
                 // the killer block). 夏目安安（PR #194）加入杀手段，排在支配者之后（fork 中排在诺亚之后、杀手段之外）。
                 natsumeAnan,
                 dream,
+                commander,
                 // The Specter (PR #207) joins the killer block after 夏目安安; the promotion identities stay the tail.
                 // 幽魂（PR #207）加入杀手段，排在夏目安安之后；晋升身份仍位于末尾。
                 specter,

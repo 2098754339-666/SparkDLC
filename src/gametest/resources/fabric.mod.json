@@ -26,6 +26,7 @@
       "dev.caecorthus.sparkdlc.role.killer.specter.SpecterBuffGameTest",
       "dev.caecorthus.sparkdlc.role.killer.dream.RoleBalanceSmokeGameTest",
       "dev.caecorthus.sparkdlc.gametest.RoleTuningGameTest",
+      "dev.caecorthus.sparkdlc.role.killer.commander.CommanderGameTest",
       "dev.caecorthus.sparkdlc.gametest.BodyHitboxGameTest"
     ],
     "client": [

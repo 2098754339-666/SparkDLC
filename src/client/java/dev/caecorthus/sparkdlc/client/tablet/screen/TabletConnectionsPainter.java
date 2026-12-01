@@ -42,7 +42,12 @@ final class TabletConnectionsPainter {
         int textY = centerY - 4;
         c.roundRect(x, y, w, h, CARD_R, TabletTheme.SURFACE);
         int avatarY = centerY - MEMBER_AVATAR / 2;
-        c.avatar(row.uuid(), row.name(), x + 6, avatarY, MEMBER_AVATAR, 5f, TabletTheme.SURFACE);
+        if (row.isAnonymousCommander()) {
+            c.roundRect(x + 6, avatarY, MEMBER_AVATAR, MEMBER_AVATAR, 5f, TabletTheme.FAINT);
+            c.text(tr, "?", x + 13, textY, TabletTheme.TEXT_3);
+        } else {
+            c.avatar(row.uuid(), row.name(), x + 6, avatarY, MEMBER_AVATAR, 5f, TabletTheme.SURFACE);
+        }
 
         int nameX = x + MEMBER_TEXT_X;
         int right = x + w - 8;
@@ -81,7 +86,8 @@ final class TabletConnectionsPainter {
         String tag = self ? Text.translatable(KEY + "connections.you").getString() : "";
         int tagW = tag.isEmpty() ? 0 : visibleWidth(tr, tag) + 10;
         boolean showTag = self && tagW > 10 && nameRoom - tagW - 5 >= MIN_NAME_W;
-        String name = TabletCanvas.trim(tr, row.name(), nameRoom - (showTag ? tagW + 5 : 0));
+        String label = row.isAnonymousCommander() ? Text.translatable(row.name()).getString() : row.name();
+        String name = TabletCanvas.trim(tr, label, nameRoom - (showTag ? tagW + 5 : 0));
         int nameW = c.text(tr, name, nameX, textY, TabletTheme.TEXT);
         if (showTag) {
             int tagX = nameX + nameW + 5;

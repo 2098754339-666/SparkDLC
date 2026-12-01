@@ -587,6 +587,7 @@ public final class SparkDLCClient implements ClientModInitializer {
         dev.caecorthus.sparkdlc.client.role.killer.dominator.DominatorClientModule.register();
         // 夏目安安: the hypnosis target-and-task menu receiver. / 夏目安安：催眠目标与任务选择器。
         dev.caecorthus.sparkdlc.client.role.killer.natsume.NatsumeClientModule.register();
+        dev.caecorthus.sparkdlc.client.role.killer.commander.CommanderClient.register();
         SaviorClient.register();
         ProphetClientModule.register();
         ControlExpertStunClient.register();
@@ -879,6 +880,8 @@ public final class SparkDLCClient implements ClientModInitializer {
                     // 夏目安安 (PR #194, fork order: right before Noa): the key asks the server for the target menu.
                     // 夏目安安（PR #194，fork 中的顺序：紧挨诺亚之前）：按键向服务端请求目标菜单。
                     dev.caecorthus.sparkdlc.client.role.killer.natsume.NatsumeClientModule.onAbilityKey(client);
+                } else if (dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.isCommander(role)) {
+                    dev.caecorthus.sparkdlc.client.role.killer.commander.CommanderClient.requestMenu();
                 } else if (NoaRules.isNoa(role)) {
                     // Real role only (getRole stays raw, so a Black Raven acting as Noa keeps its own key); the server
                     // decides use. / 仅真实职业（getRole 始终是真实身份，扮演诺亚的黑羽鸦保留自己的按键）；是否生效由服务端决定。

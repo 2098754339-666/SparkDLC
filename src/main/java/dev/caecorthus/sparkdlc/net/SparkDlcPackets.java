@@ -257,6 +257,7 @@ public final class SparkDlcPackets {
         HunterNetworking.register();
         MagicianPackets.register();
         NatsumePackets.register();
+        dev.caecorthus.sparkdlc.role.killer.commander.CommanderPackets.register();
         PartygoerPackets.register();
         SaboteurNetworking.register();
         SpecterPackets.register();

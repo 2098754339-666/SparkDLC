@@ -107,7 +107,8 @@ public final class KillerTraitService {
     }
 
     public static boolean canSelectParanoid(Role role, Collection<Identifier> selectedTraits, boolean hasPsychoModeEntry) {
-        return hasPsychoModeEntry && canSelectKillerTrait(role, selectedTraits);
+        return hasPsychoModeEntry && canSelectKillerTrait(role, selectedTraits)
+                && !dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.isCommander(role);
     }
 
     public static boolean canSelectThrust(Role role, Collection<Identifier> selectedTraits, boolean hasThrustWeaponAccess) {

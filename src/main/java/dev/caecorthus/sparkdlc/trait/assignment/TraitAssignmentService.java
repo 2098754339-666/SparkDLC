@@ -131,8 +131,11 @@ public final class TraitAssignmentService {
         );
         forcePigOntoPigGod(gameComponent, traitWorld, plans);
         for (PlayerPlan plan : plans) {
-            if (dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeRules.isNatsume(gameComponent.getRole(plan.player()))) {
+            Role role = gameComponent.getRole(plan.player());
+            if (dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeRules.isNatsume(role)) {
                 plan.forceRequiredTrait(dev.caecorthus.sparkdlc.trait.killer.KillerTraits.CLOSE_QUARTERS);
+            } else if (dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.isCommander(role)) {
+                plan.forceRequiredTrait(dev.caecorthus.sparkdlc.trait.killer.KillerTraits.MASTER_SABOTEUR);
             }
         }
         enforceRandomDepressionCap(plans, players.size());

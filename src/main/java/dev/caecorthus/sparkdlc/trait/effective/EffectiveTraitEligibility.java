@@ -61,12 +61,13 @@ public final class EffectiveTraitEligibility {
                 && !EffectiveTraitService.hasImpostor(selectedTraits);
     }
 
-    /** Owner rule: the Bell Ringer and the Specter never receive Conscience; other killer traits stay eligible.
-     *  所有者规则：敲钟人与幽魂永不获得善良；其他杀手词条不受影响。 */
+    /** Owner rule: the Bell Ringer, Specter and Commander never receive Conscience; other killer traits stay eligible.
+     *  所有者规则：敲钟人、幽魂与指挥官永不获得善良；其他杀手词条不受影响。 */
     public static boolean isConscienceBlockedRole(Role role) {
         return role != null
                 && (role.identifier().equals(BELL_RINGER_ID)
-                || role.identifier().equals(SPECTER_ID));
+                || role.identifier().equals(SPECTER_ID)
+                || dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.isCommander(role));
     }
 
     public static boolean canSelectImpostor(Role role, GameWorldComponent gameComponent, Collection<Identifier> selectedTraits) {

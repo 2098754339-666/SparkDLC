@@ -83,17 +83,21 @@ public final class SabotageTabletSnapshots {
 
     /**
      * The log as {@code viewer} may read it: names of actors they have not linked with are sent empty, which the
-     * client shows as "???" (the wire format is unchanged). Actor uuids never leave the server.
-     * 查看者能读到的日志：未互认操作者的名字以空串下发，客户端显示为「???」（线上格式不变）。操作者 uuid 绝不离开服务端。
+     * client shows as "???" or the Commander alias. Actor uuids never leave the server.
+     * 查看者能读到的日志：未互认操作者的名字以空串下发，客户端显示「???」或指挥官别名。操作者 uuid 绝不离开服务端。
      */
-    public static List<TabletSnapshot.SabotageLogRow> log(ServerWorld world, UUID viewer, Set<UUID> viewerLinks) {
+    public static List<TabletSnapshot.SabotageLogRow> log(ServerWorld world, UUID viewer, Set<UUID> viewerLinks,
+                                                           boolean killerChannel) {
+        var game = dev.doctor4t.wathe.cca.GameWorldComponent.KEY.get(world);
         SabotageWorldComponent sabotage = SabotageWorldComponent.KEY.get(world);
         List<SabotageWorldComponent.LogEntry> entries = sabotage.logEntries();
         List<TabletSnapshot.SabotageLogRow> rows = new ArrayList<>(entries.size());
         for (int i = entries.size() - 1; i >= 0; i--) {
             SabotageWorldComponent.LogEntry entry = entries.get(i);
             String actor = SabotageActorVisibility.revealsActor(entry.actorUuid(), viewer, viewerLinks)
-                    ? entry.actor() : "";
+                    ? entry.actor()
+                    : killerChannel && dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.isCommander(
+                            game.getRole(entry.actorUuid())) ? TabletSnapshot.COMMANDER_ALIAS : "";
             rows.add(new TabletSnapshot.SabotageLogRow(entry.kind().wire(), entry.type().wire(), actor,
                     (int) Math.max(0, (entry.tick() - sabotage.roundStartTick()) / 20)));
         }
