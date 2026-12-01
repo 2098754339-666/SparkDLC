@@ -110,6 +110,12 @@ public final class DualFacedPairing {
         if (partner == null || !isInitial(partner) || !GameFunctions.isPlayerPlayingAndAlive(partner)
                 || partner.isSpectator() || DualFacedPair.KEY.get(partner).completed() != 4
                 || !aimsAt(player, partner)) return;
+        // Forced roles can draw a second pair; only one oath runs at a time, and the later pair is told so.
+        // 强制分配可能产生第二对；同一时间只进行一组影誓，后来的一对会收到提示。
+        if (DualFacedRound.KEY.get(player.getServerWorld()).phase != DualFacedRound.Phase.UNBOUND) {
+            player.sendMessage(Text.translatable("message.sparkdlc.dual_faced.oath_taken"), true);
+            return;
+        }
         if (DualFacedPair.KEY.get(partner).proposed()) {
             DualFacedService.onOath(partner, player);
         } else {

@@ -5018,6 +5018,7 @@
   "item.sparkdlc.dual_faced.oath_blade": "Shadow Oath Blade",
   "item.sparkdlc.dual_faced.dancer_gun": "Lone Dancer's Pistol",
   "item.sparkdlc.dual_faced.dancer_blade": "Lone Dancer's Blade",
+  "message.sparkdlc.dual_faced.oath_taken": "Another pair is already bound by an oath.",
   "hud.sparkdlc.dual_faced.reveal": "Press [%s] to track your partner’s killer",
   "hud.sparkdlc.dual_faced.cooldown": "Tracking ready in %ss",
   "announcement.role.fruit_vendor": "Fruit Vendor",

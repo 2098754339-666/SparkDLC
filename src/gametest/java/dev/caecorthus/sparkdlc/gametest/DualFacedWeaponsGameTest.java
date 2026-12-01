@@ -26,6 +26,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -152,12 +153,16 @@ public final class DualFacedWeaponsGameTest implements FabricGameTest {
 
             game.addRole(actor.getUuid(), DualFacedRoles.resolve(DualFacedRoles.AVENGER));
             actor.setStackInHand(Hand.MAIN_HAND, DualFacedWeapons.revengeKnife());
+            NbtCompound hunt = new NbtCompound();
+            hunt.putUuid("Avenger", actor.getUuid());
+            hunt.putUuid("Target", UUID.randomUUID());
+            NbtList hunts = new NbtList();
+            hunts.add(hunt);
             NbtCompound revenge = new NbtCompound();
-            revenge.putUuid("Avenger", actor.getUuid());
-            revenge.putUuid("Target", UUID.randomUUID());
+            revenge.put("Avengers", hunts);
             round.readFromNbt(revenge, world.getRegistryManager());
             test.assertFalse(knifeAccepted(actor, target), "the avenger cannot stab an unmarked player");
-            revenge.putUuid("Target", target.getUuid());
+            hunt.putUuid("Target", target.getUuid());
             round.readFromNbt(revenge, world.getRegistryManager());
             test.assertTrue(knifeAccepted(actor, target), "the avenger can stab the marked player");
         } finally {

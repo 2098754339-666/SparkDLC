@@ -5018,6 +5018,7 @@
   "item.sparkdlc.dual_faced.oath_blade": "影誓之刃",
   "item.sparkdlc.dual_faced.dancer_gun": "独舞手枪",
   "item.sparkdlc.dual_faced.dancer_blade": "独舞之刃",
+  "message.sparkdlc.dual_faced.oath_taken": "已有另一对立下影誓。",
   "hud.sparkdlc.dual_faced.reveal": "按 [%s] 追踪仇人",
   "hud.sparkdlc.dual_faced.cooldown": "追踪冷却 %s 秒",
   "announcement.role.fruit_vendor": "水果贩",

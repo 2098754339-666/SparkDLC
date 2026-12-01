@@ -20,10 +20,21 @@ final class DualFacedMusic {
 
     static void play(ServerWorld world, SoundEvent music) {
         long seed = world.random.nextLong();
-        for (ServerPlayerEntity listener : world.getPlayers()) {
-            listener.networkHandler.sendPacket(new PlaySoundFromEntityS2CPacket(
-                    Registries.SOUND_EVENT.getEntry(music), SoundCategory.MUSIC, listener, 1F, 1F, seed));
-        }
+        for (ServerPlayerEntity listener : world.getPlayers()) play(listener, music, seed);
+    }
+
+    private static void play(ServerPlayerEntity listener, SoundEvent music, long seed) {
+        listener.networkHandler.sendPacket(new PlaySoundFromEntityS2CPacket(
+                Registries.SOUND_EVENT.getEntry(music), SoundCategory.MUSIC, listener, 1F, 1F, seed));
+    }
+
+    /** A rejoining player missed the start of the running tracks; they restart from the beginning for them alone.
+     * 重新加入的玩家错过了正在播放的曲目开头，仅为其从头重播。 */
+    static void resend(ServerPlayerEntity listener, DualFacedRound round) {
+        long seed = listener.getServerWorld().random.nextLong();
+        if (round.phase == DualFacedRound.Phase.CURTAIN) play(listener, SparkDlcSounds.DUAL_FACED_CURTAIN, seed);
+        if (round.phase == DualFacedRound.Phase.HARVEST) play(listener, SparkDlcSounds.DUAL_FACED_HARVEST, seed);
+        if (!round.dancers.isEmpty() && round.entranceTime < 0) play(listener, SparkDlcSounds.DUAL_FACED_DANCER, seed);
     }
 
     static void stop(ServerWorld world, SoundEvent music) {
@@ -42,10 +53,19 @@ final class DualFacedMusic {
         }
     }
 
-    static void stopPhase(ServerWorld world, DualFacedRound round) {
+    static void stopOath(ServerWorld world, DualFacedRound round) {
         if (round.phase == DualFacedRound.Phase.CURTAIN) stop(world, SparkDlcSounds.DUAL_FACED_CURTAIN);
         if (round.phase == DualFacedRound.Phase.HARVEST) stop(world, SparkDlcSounds.DUAL_FACED_HARVEST);
-        if (round.dancer != null) stop(world, SparkDlcSounds.DUAL_FACED_DANCER);
+    }
+
+    static void stopDancer(ServerWorld world, DualFacedRound round) {
+        stop(world, SparkDlcSounds.DUAL_FACED_DANCER);
+        round.entranceTime = -1;
+    }
+
+    static void stopAll(ServerWorld world, DualFacedRound round) {
+        stopOath(world, round);
+        if (!round.dancers.isEmpty()) stopDancer(world, round);
         round.entranceTime = -1;
     }
 }
