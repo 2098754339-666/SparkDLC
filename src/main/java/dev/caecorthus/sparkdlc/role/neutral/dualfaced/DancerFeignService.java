@@ -261,24 +261,32 @@ public final class DancerFeignService {
     }
 
     static void execute(ServerPlayerEntity victim, ServerPlayerEntity dancer, Identifier reason) {
-        GameWorldComponent game = GameWorldComponent.KEY.get(victim.getWorld());
-        if (game.isPlayerDead(victim.getUuid())) return;
+        if (GameWorldComponent.KEY.get(victim.getWorld()).isPlayerDead(victim.getUuid())) return;
         EXECUTING.add(victim.getUuid());
         try {
-            GameFunctions.killPlayer(victim, true, dancer, reason, true);
-            // A protection acquired during a feign can veto even a forced Wathe kill. The final
-            // settlement must still record the committed victim before the winner rows are written.
-            // 假死期间新获得的保护可能否决强制击杀。写入结算行前，已判定的受害者仍须记录为真死。
-            if (!game.isPlayerDead(victim.getUuid())) {
-                victim.changeGameMode(GameMode.SPECTATOR);
-                game.markPlayerDead(victim.getUuid());
-                spawnBody(victim, reason);
-                TrainVoicePlugin.addPlayer(victim.getUuid());
-                GameRecordManager.recordDeath(victim, dancer, reason);
-                KillPlayer.AFTER.invoker().afterKillPlayer(victim, dancer, reason);
-            }
+            forceDeath(victim, dancer, reason);
         } finally {
             EXECUTING.remove(victim.getUuid());
+        }
+    }
+
+    /** A death the role's rules make certain: the dancer's final execution, the shadow oath's linked death and the
+     * spent anger. A forced Wathe kill first; if a protection still vetoes it (a HEAD guard that ignores force, or
+     * one gained during a feign), the death is committed directly so no survivor is left in a half-ended state and
+     * the settlement rows see the victim dead.
+     * 本职业规则下必然发生的死亡：独舞者的终幕处决、影誓同归与愤怒平息。先走 Wathe 强制击杀；若仍被保护否决（无视
+     * force 的 HEAD 守卫，或假死期间获得的保护），则直接提交死亡，不留下半途而废的幸存者，结算行也会看到受害者已死。 */
+    static void forceDeath(ServerPlayerEntity victim, @Nullable ServerPlayerEntity killer, Identifier reason) {
+        GameWorldComponent game = GameWorldComponent.KEY.get(victim.getWorld());
+        if (game.isPlayerDead(victim.getUuid())) return;
+        GameFunctions.killPlayer(victim, true, killer, reason, true);
+        if (!game.isPlayerDead(victim.getUuid()) && game.hasAnyRole(victim.getUuid())) {
+            victim.changeGameMode(GameMode.SPECTATOR);
+            game.markPlayerDead(victim.getUuid());
+            spawnBody(victim, reason);
+            TrainVoicePlugin.addPlayer(victim.getUuid());
+            GameRecordManager.recordDeath(victim, killer, reason);
+            KillPlayer.AFTER.invoker().afterKillPlayer(victim, killer, reason);
         }
     }
 }

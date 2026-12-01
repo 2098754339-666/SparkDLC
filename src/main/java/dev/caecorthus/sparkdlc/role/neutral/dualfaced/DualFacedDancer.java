@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.role.neutral.dualfaced;
 
 import dev.caecorthus.sparkdlc.role.civilian.engineer.EngineerStunnedPlayerComponent;
+import dev.caecorthus.sparkdlc.round.settlement.SettlementExclusions;
 import dev.doctor4t.wathe.api.event.CheckWinCondition;
 import dev.doctor4t.wathe.api.event.GameEvents;
 import dev.doctor4t.wathe.cca.GameRoundEndComponent;
@@ -14,6 +15,7 @@ import net.minecraft.sound.SoundCategory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,8 +37,11 @@ public final class DualFacedDancer {
         }
     }
 
-    /** A feigning victim is still a living round participant, including neutral roles.
-     * 假死者和其他中立职业均计入存活参赛者。 */
+    /** A feigning victim is still a living round participant, including neutral roles. Players the settlement never
+     * counts as alive (Stowaway, Black Raven, Schrödinger's Cat, a Ferryman without a Soul Moment: the same
+     * {@link SettlementExclusions} the pair's own win uses) need not be feigned.
+     * 假死者和其他中立职业均计入存活参赛者。结算从不计为存活的玩家（偷渡客、黑羽鸦、薛定谔之猫、没有亡魂时刻的卡戎，即与
+     * 影誓搭档胜利相同的 {@link SettlementExclusions}）无需假死。 */
     static boolean tryFinish(ServerPlayerEntity dancer) {
         ServerWorld world = dancer.getServerWorld();
         GameWorldComponent game = GameWorldComponent.KEY.get(world);
@@ -48,6 +53,7 @@ public final class DualFacedDancer {
         for (UUID id : game.getRoles().keySet()) {
             if (!id.equals(dancer.getUuid()) && game.hasAnyRole(id) && !game.isPlayerDead(id)
                     && world.getServer().getPlayerManager().getPlayer(id) != null
+                    && !SettlementExclusions.isExcluded(game, id)
                     && !DancerFeignService.heldBy(id, dancer.getUuid())) {
                 return false;
             }
@@ -68,22 +74,22 @@ public final class DualFacedDancer {
         }
     }
 
-    /** Runs before ordinary Wathe win selection. A timeout uses the normal result.
-     * 先于常规胜负判定；时间耗尽沿用正常结算。 */
+    /** Runs before ordinary Wathe win selection. A finish stops the round itself and answers with a block so no later
+     * listener acts on the stopped round; otherwise {@code null}: a living dancer holds up nobody else's win. A timeout
+     * uses the normal result.
+     * 先于常规胜负判定。终幕会自行结束本局，并返回阻断以免后续监听器处理已结束的对局；否则返回 {@code null}：存活的
+     * 独舞者不会拖住任何其他胜利。时间耗尽沿用正常结算。 */
     public static @Nullable CheckWinCondition.WinResult checkWin(ServerWorld world, GameWorldComponent game,
                                                                  GameFunctions.WinStatus currentStatus) {
         if (game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE || currentStatus == GameFunctions.WinStatus.TIME) {
             return null;
         }
-        boolean dancerAlive = false;
-        for (ServerPlayerEntity player : world.getPlayers()) {
-            if (DualFacedRoles.is(game.getRole(player), DualFacedRoles.DANCER) && !game.isPlayerDead(player.getUuid())) {
-                dancerAlive = true;
-                if (tryFinish(player)) {
-                    break;
-                }
+        for (ServerPlayerEntity player : List.copyOf(world.getPlayers())) {
+            if (DualFacedRoles.is(game.getRole(player), DualFacedRoles.DANCER) && !game.isPlayerDead(player.getUuid())
+                    && tryFinish(player)) {
+                return CheckWinCondition.WinResult.block();
             }
         }
-        return dancerAlive ? CheckWinCondition.WinResult.block() : null;
+        return null;
     }
 }

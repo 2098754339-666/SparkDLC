@@ -3,6 +3,7 @@ package dev.caecorthus.sparkdlc.role.neutral.dualfaced;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcSounds;
 import dev.caecorthus.sparkdlc.role.civilian.judge.JudgeKillAttribution;
+import dev.caecorthus.sparkdlc.role.neutral.fiend.FiendWinService;
 import dev.caecorthus.sparkdlc.role.special.wraith.runtime.WraithRoleAnnouncementService;
 import dev.caecorthus.sparkdlc.round.settlement.SettlementExclusions;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
@@ -16,7 +17,9 @@ import dev.doctor4t.wathe.index.WatheItems;
 import dev.doctor4t.wathe.index.WatheSounds;
 import dev.doctor4t.wathe.record.GameRecordManager;
 import dev.doctor4t.wathe.record.GameRecordTypes;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
@@ -29,19 +32,26 @@ import org.agmas.noellesroles.effect.WhiskeyShieldEffect;
 import org.agmas.noellesroles.professor.IronManPlayerComponent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class DualFacedService {
     private static final Identifier OATH_DEATH = SparkDLC.id("shadow_oath_death");
     private static final Identifier ANGER_SPENT = SparkDLC.id("anger_spent");
+    /**
+     * Stable contract: this role's win listener runs in this phase of Wathe's first-non-null
+     * {@code CheckWinCondition}, before the Fiend Moment (and so before the Soul Moment, Koko, the Criminal Reasoner
+     * and every default-phase win), inside the Stowaway win scope. It answers only for this role's own endgames (see
+     * {@link #checkWin}); otherwise it returns {@code null} and every other win condition settles normally.
+     * 稳定契约：本职业的胜负监听器运行于 Wathe「首个非 null 生效」的 {@code CheckWinCondition} 的这一阶段，排在魔人时刻之前
+     * （因而也在亡魂时刻、可可、犯罪推理者与所有默认阶段胜利之前）。它处于偷渡客胜负作用域内，只回答本职业自己的终局（见
+     * {@link #checkWin}）；否则返回 {@code null}，其他所有胜利条件照常结算。
+     */
+    public static final Identifier WIN_PHASE = SparkDLC.id("dual_faced_win");
 
     private DualFacedService() {}
-
-    /** These two forced deaths also end a victim's temporary feign. / 影誓同归与愤怒平息也会终结受害者的假死。 */
-    public static boolean isTerminalDeathReason(Identifier reason) {
-        return OATH_DEATH.equals(reason) || ANGER_SPENT.equals(reason);
-    }
 
     public static void register() {
         DualFacedWeapons.register();
@@ -52,11 +62,21 @@ public final class DualFacedService {
                 DualFacedRound.KEY.get(world).reset(game.getAllPlayers().size()));
         GameEvents.ON_FINISH_FINALIZE.register((world, game) -> {
             DualFacedRound round = DualFacedRound.KEY.get(world);
-            if (world instanceof ServerWorld serverWorld) DualFacedMusic.stopPhase(serverWorld, round);
+            if (world instanceof ServerWorld serverWorld) DualFacedMusic.stopAll(serverWorld, round);
             round.reset(0);
         });
         KillPlayer.AFTER.register(DualFacedService::afterDeath);
+        CheckWinCondition.EVENT.addPhaseOrdering(WIN_PHASE, FiendWinService.PHASE);
+        CheckWinCondition.EVENT.addPhaseOrdering(WIN_PHASE, Event.DEFAULT_PHASE);
+        CheckWinCondition.EVENT.register(WIN_PHASE, DualFacedService::checkWin);
+        // Deferred so Wathe's own join handling (spawn, spectator teleport) has run first.
+        // 延后执行，先让 Wathe 自己的加入处理（出生点、旁观传送）完成。
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayerEntity player = handler.player;
+            server.execute(() -> onJoin(player));
+        });
         ServerTickEvents.END_WORLD_TICK.register(DualFacedMusic::tick);
+        ServerTickEvents.END_WORLD_TICK.register(DualFacedService::tick);
     }
 
     public static @Nullable UUID partner(ServerPlayerEntity player) {
@@ -64,8 +84,7 @@ public final class DualFacedService {
     }
 
     public static @Nullable UUID revengeTarget(ServerPlayerEntity player) {
-        DualFacedRound round = DualFacedRound.KEY.get(player.getServerWorld());
-        return player.getUuid().equals(round.avenger) ? round.revengeTarget : null;
+        return DualFacedRound.KEY.get(player.getServerWorld()).avengers.get(player.getUuid());
     }
 
     public static void onTasksComplete(ServerPlayerEntity player) {
@@ -92,48 +111,114 @@ public final class DualFacedService {
         if (game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE) return;
         DualFacedRound round = DualFacedRound.KEY.get(world);
         UUID victimId = victim.getUuid();
-        if (victimId.equals(round.dancer)) {
-            DualFacedMusic.stopPhase(world, round);
-            round.dancer = null;
-        }
+        round.pendingDeaths.remove(victimId);
+        if (round.dancers.remove(victimId) && round.dancers.isEmpty()) DualFacedMusic.stopDancer(world, round);
         if (DancerFeignService.isExecuting(victim)) return;
         if (round.isBound(victimId)) {
-            ServerPlayerEntity other = living(world, victimId.equals(round.gun) ? round.blade : round.gun);
-            DualFacedMusic.stopPhase(world, round);
-            round.reset(round.entrants); // Clear first, before a second synchronous AFTER. / 先清状态，再触发同归死亡事件。
-            if (other != null) GameFunctions.killPlayer(other, true, null, OATH_DEATH, true);
+            DualFacedMusic.stopOath(world, round);
+            // The partner's own synchronous AFTER sees this victim already dead and changes nothing; the pair is
+            // cleared only after the linked death has been settled.
+            // 搭档的同步 AFTER 会看到本受害者已死而不做任何事；连带死亡落定后才清除这对搭档。
+            killLinked(world, game, round, victimId.equals(round.gun) ? round.blade : round.gun, OATH_DEATH);
+            round.endOath();
             return;
         }
         UUID responsible = JudgeKillAttribution.committedResponsible(victim);
         if (responsible == null && killer != null) responsible = killer.getUuid();
         if (round.isBound(responsible) && !victimId.equals(responsible)) round.kills++;
-        if (victimId.equals(round.avenger)) {
-            round.avenger = round.revengeTarget = null;
-        } else if (victimId.equals(round.revengeTarget)) {
-            ServerPlayerEntity avenger = living(world, round.avenger);
-            round.avenger = round.revengeTarget = null;
-            if (avenger != null) {
-                if (avenger.getUuid().equals(responsible)) becomeDancer(avenger);
-                else GameFunctions.killPlayer(avenger, true, null, ANGER_SPENT, true);
-            }
-        } else if (hasRole(game, victimId, DualFacedRoles.INITIAL) && responsible != null
-                && !responsible.equals(victimId)) {
-            ServerPlayerEntity survivor = living(world, partner(victim));
-            if (survivor == null || !hasRole(game, survivor.getUuid(), DualFacedRoles.INITIAL)) return;
-            if (survivor.getUuid().equals(responsible)) {
-                becomeDancer(survivor);
-            } else if (!hasRole(game, responsible, DualFacedRoles.INITIAL)) {
-                round.avenger = survivor.getUuid();
-                round.revengeTarget = responsible;
-                changeRole(survivor, DualFacedRoles.AVENGER);
-                give(survivor, DualFacedWeapons.revengeKnife());
-                ServerPlayerEntity target = world.getServer().getPlayerManager().getPlayer(responsible);
-                if (target != null) survivor.sendMessage(
-                        Text.translatable("message.sparkdlc.dual_faced.revenge_target", target.getDisplayName()), false);
-                if (game.isPlayerDead(responsible)) GameFunctions.killPlayer(survivor, true, null, ANGER_SPENT, true);
+        round.avengers.remove(victimId);
+        List<UUID> avenged = new ArrayList<>();
+        for (Map.Entry<UUID, UUID> hunt : round.avengers.entrySet()) {
+            if (victimId.equals(hunt.getValue())) avenged.add(hunt.getKey());
+        }
+        for (UUID avengerId : avenged) {
+            round.avengers.remove(avengerId);
+            ServerPlayerEntity avenger = living(world, avengerId);
+            if (avengerId.equals(responsible)) {
+                if (avenger != null) becomeDancer(avenger);
+            } else {
+                killLinked(world, game, round, avengerId, ANGER_SPENT);
             }
         }
+        if (hasRole(game, victimId, DualFacedRoles.INITIAL)) onPartnerDeath(world, game, round, victim, responsible);
         if (round.phase == DualFacedRound.Phase.OATH) advancePhase(world, game, round);
+    }
+
+    /** The undecided pair: betrayal makes a Lone Dancer; an outsider's kill makes an avenger; a death nobody else
+     * caused (fall, unattributed poison, sabotage, leaving, the partner's own hand) spends the survivor's anger.
+     * 未决的一对：背叛者成为独舞者；外人击杀使幸存者成为复仇者；无人负责的死亡（坠落、无归属的毒、破坏、离开、搭档自己
+     * 动手）使幸存者愤怒平息。 */
+    private static void onPartnerDeath(ServerWorld world, GameWorldComponent game, DualFacedRound round,
+                                       ServerPlayerEntity victim, @Nullable UUID responsible) {
+        UUID survivorId = partner(victim);
+        if (survivorId == null || !hasRole(game, survivorId, DualFacedRoles.INITIAL)
+                || game.isPlayerDead(survivorId)) return;
+        if (survivorId.equals(responsible)) {
+            ServerPlayerEntity survivor = living(world, survivorId);
+            if (survivor != null) becomeDancer(survivor);
+        } else if (responsible == null || responsible.equals(victim.getUuid())) {
+            killLinked(world, game, round, survivorId, ANGER_SPENT);
+        } else if (!hasRole(game, responsible, DualFacedRoles.INITIAL)) {
+            ServerPlayerEntity survivor = living(world, survivorId);
+            if (survivor == null) {
+                killLinked(world, game, round, survivorId, ANGER_SPENT);
+                return;
+            }
+            round.avengers.put(survivorId, responsible);
+            changeRole(survivor, DualFacedRoles.AVENGER);
+            give(survivor, DualFacedWeapons.revengeKnife());
+            ServerPlayerEntity target = world.getServer().getPlayerManager().getPlayer(responsible);
+            if (target != null) survivor.sendMessage(
+                    Text.translatable("message.sparkdlc.dual_faced.revenge_target", target.getDisplayName()), false);
+            if (targetGone(world, game, responsible)) {
+                round.avengers.remove(survivorId);
+                killLinked(world, game, round, survivorId, ANGER_SPENT);
+            }
+        }
+    }
+
+    /** A revenge target who is dead, out of the round or no longer in this world can never fall to the avenger.
+     * 已死、已离开本局或不在本世界的复仇对象，再也不可能死于复仇者之手。 */
+    private static boolean targetGone(ServerWorld world, GameWorldComponent game, UUID target) {
+        return game.isPlayerDead(target) || !game.hasAnyRole(target) || world.getPlayerByUuid(target) == null;
+    }
+
+    /** Catches a revenge target who left without a death event (a disconnect whose ESCAPED kill was vetoed, a removed
+     * role). / 捕获没有死亡事件就离开的复仇对象（断线的 ESCAPED 击杀被否决、身份被移除）。 */
+    static void tick(ServerWorld world) {
+        DualFacedRound round = DualFacedRound.KEY.get(world);
+        if (round.avengers.isEmpty()) return;
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        if (game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE) return;
+        for (Map.Entry<UUID, UUID> hunt : List.copyOf(round.avengers.entrySet())) {
+            if (!targetGone(world, game, hunt.getValue())) continue;
+            round.avengers.remove(hunt.getKey());
+            killLinked(world, game, round, hunt.getKey(), ANGER_SPENT);
+        }
+    }
+
+    /** A linked death never misses: an offline player owes it until they rejoin this round.
+     * 连带死亡不会落空：离线玩家会在重新加入本局时补上。 */
+    private static void killLinked(ServerWorld world, GameWorldComponent game, DualFacedRound round,
+                                   @Nullable UUID id, Identifier reason) {
+        if (id == null || !game.hasAnyRole(id) || game.isPlayerDead(id)) return;
+        if (world.getPlayerByUuid(id) instanceof ServerPlayerEntity player) {
+            DancerFeignService.forceDeath(player, null, reason);
+        } else {
+            round.pendingDeaths.put(id, reason);
+        }
+    }
+
+    static void onJoin(ServerPlayerEntity player) {
+        ServerWorld world = player.getServerWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        DualFacedRound round = DualFacedRound.KEY.get(world);
+        if (game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE) return;
+        Identifier owed = round.pendingDeaths.remove(player.getUuid());
+        if (owed != null && game.hasAnyRole(player.getUuid()) && !game.isPlayerDead(player.getUuid())) {
+            DancerFeignService.forceDeath(player, null, owed);
+        }
+        DualFacedMusic.resend(player, round);
     }
 
     static boolean hasRole(GameWorldComponent game, UUID player, Identifier id) {
@@ -148,7 +233,7 @@ public final class DualFacedService {
     private static void becomeDancer(ServerPlayerEntity player) {
         ServerWorld world = player.getServerWorld();
         DualFacedRound round = DualFacedRound.KEY.get(world);
-        round.dancer = player.getUuid();
+        round.dancers.add(player.getUuid());
         round.entranceTime = world.getTime();
         changeRole(player, DualFacedRoles.DANCER);
         give(player, DualFacedWeapons.dancerGun());
@@ -217,7 +302,14 @@ public final class DualFacedService {
         DualFacedMusic.play(world, curtain ? SparkDlcSounds.DUAL_FACED_CURTAIN : SparkDlcSounds.DUAL_FACED_HARVEST);
     }
 
-    /** Called before Wathe dispatches other winners. / 仅在本职业接管终局时覆盖上游结算。 */
+    /** This role's own endgames. A dancer's finish stops the round itself, so it answers with a block that only keeps
+     * later listeners from acting on the stopped round; a living dancer otherwise holds up nobody (owner 2026-12-01).
+     * The sworn pair's curtain or harvest is its designed endgame: while both members live and anyone the settlement
+     * counts is still alive, it blocks every other win except TIME; with only the pair left, the pair wins. Outside
+     * these, {@code null} lets every other win settle normally.
+     * 本职业自己的终局。独舞者终幕会自行结束本局，因此返回阻断，仅为防止后续监听器再处理已结束的对局；除此之外存活的
+     * 独舞者不拖住任何人（所有者 2026-12-01）。影誓搭档的谢幕或收割是设计好的终局：两人都存活且仍有结算计入的玩家存活时，
+     * 阻断除时间耗尽外的所有其他胜利；只剩这对搭档时，搭档获胜。其余情况返回 {@code null}，其他胜利照常结算。 */
     public static @Nullable CheckWinCondition.WinResult checkWin(ServerWorld world, GameWorldComponent game,
                                                                   GameFunctions.WinStatus status) {
         if (game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE) return null;
