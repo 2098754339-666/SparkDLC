@@ -283,8 +283,6 @@ public final class SparkDLC implements ModInitializer {
      * 以及服务器启动后刷新的刺客猜测顺序。
      */
     private static void registerOwnRoleGameplay() {
-        dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.registerGameplay();
-        dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPairing.register();
         // These five register event listeners (kill, death, attack, tick, disconnect and server-stop cleanup) next to
         // their own payloads, so they keep the place and the order they had inside the former packet hub of the
         // mod's own roles: first in this step. / 这五个服务在注册自身数据包的同时注册事件监听器（击杀、死亡、攻击、tick、
@@ -303,6 +301,11 @@ public final class SparkDLC implements ModInitializer {
         // M16A4（不属于任何职业的物品）：换弹意图与后坐数据包、换弹计时及其清理监听器，以及回放文本。追加在所有职业服务
         // 之后，既有监听器的位置都不变。
         M16A4Service.register();
+        // 侠客 and 双面怜人 (PR #21): their listeners and terminal death reason, appended after the M16A4 for the same
+        // reason, so every earlier listener keeps its place. / 侠客与双面怜人（PR #21）：其监听器与终结死因，出于同样的
+        // 原因追加在 M16A4 之后，所有更早的监听器位置不变。
+        dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.registerGameplay();
+        dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPairing.register();
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register(
                 (message, sender, params) -> mayUseTextChat(sender)
         );

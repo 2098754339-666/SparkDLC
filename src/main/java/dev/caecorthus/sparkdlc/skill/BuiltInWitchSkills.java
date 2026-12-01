@@ -128,14 +128,6 @@ public final class BuiltInWitchSkills {
                 MurderousWitchDeathRayService::use
         ));
         WitchSkillRegistry.register(new WitchSkillDefinition(
-                dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.BREW,
-                0x62C935, 1, 0, 1200, 0,
-                context -> dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.ID.equals(context.role().identifier()),
-                context -> dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.brew(context.player())
-                        ? dev.caecorthus.sparkdlc.skill.api.WitchSkillUseResult.success(1200, "message.sparkdlc.dream.brewed")
-                        : dev.caecorthus.sparkdlc.skill.api.WitchSkillUseResult.fail("message.sparkdlc.dream.brew_failed")
-        ));
-        WitchSkillRegistry.register(new WitchSkillDefinition(
                 NinjaRules.PARRY_SKILL_ID,
                 NinjaRules.COLOR,
                 1,
@@ -218,6 +210,16 @@ public final class BuiltInWitchSkills {
                 RiftwalkerRules.SABBATH_MANA_COST,
                 context -> RiftwalkerRules.isRiftwalker(context.role()),
                 WitchesSabbathService::use
+        ));
+        // 巨幕 Dream's brew (PR #21): appended last, since the registry iterates in insertion order.
+        // 巨幕的酿造（PR #21）：追加在最后，因为注册表按插入顺序遍历。
+        WitchSkillRegistry.register(new WitchSkillDefinition(
+                dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.BREW,
+                0x62C935, 1, 0, 1200, 0,
+                context -> dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.ID.equals(context.role().identifier()),
+                context -> dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.brew(context.player())
+                        ? dev.caecorthus.sparkdlc.skill.api.WitchSkillUseResult.success(1200, "message.sparkdlc.dream.brewed")
+                        : dev.caecorthus.sparkdlc.skill.api.WitchSkillUseResult.fail("message.sparkdlc.dream.brew_failed")
         ));
     }
 
