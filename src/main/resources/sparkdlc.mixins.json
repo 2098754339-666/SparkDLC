@@ -574,7 +574,8 @@
     "role.civilian.detective.DetectiveStaminaMixin",
     "role.killer.dream.EnderPearlEntityDreamMixin",
     "role.killer.dream.GameFunctionsDreamStrengthMixin",
-    "role.GameFunctionsConfirmedRoleKillMixin"
+    "role.GameFunctionsConfirmedRoleKillMixin",
+    "role.killer.commander.CommanderThreatKnifeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

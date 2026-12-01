@@ -3,6 +3,9 @@ package dev.caecorthus.sparkdlc.role.killer.commander;
 import com.mojang.authlib.GameProfile;
 import dev.caecorthus.sparkdlc.economy.KillerTeamEconomyRules;
 import dev.caecorthus.sparkdlc.economy.KillerTeamEconomyWorldComponent;
+import dev.caecorthus.sparkdlc.tablet.TabletAnonymousAliases;
+import dev.caecorthus.sparkdlc.tablet.TabletChannel;
+import dev.caecorthus.sparkdlc.tablet.net.TabletSnapshot;
 import dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns;
 import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
 import dev.doctor4t.wathe.api.Role;
@@ -188,6 +191,83 @@ public final class CommanderGameTest implements FabricGameTest {
             }
             clock.setTime(start);
             wallet.readFromNbt(savedWallet, world.getRegistryManager());
+            game.readFromNbt(savedGame, world.getRegistryManager());
+        }
+        test.complete();
+    }
+
+    /**
+     * Review fixes: the Commander marks neither himself nor a teammate; a killer who is alive but offline keeps him
+     * from becoming the last killer; psycho caps a cooldown without lengthening a shorter one; the killer tablet
+     * channel reads an unlinked Commander as his alias key and never carries a name for anyone else.
+     * 审查修复：指挥官既不能标记自己也不能标记队友；存活但离线的杀手使其不会成为最后的杀手；疯魔只为冷却设上限而不延长更短的
+     * 冷却；杀手平板频道把未互认的指挥官显示为别名键，且绝不为其他人携带名字。
+     */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void marksOnlyOpponentsAndCountsOfflineKillers(TestContext test) throws ReflectiveOperationException {
+        ServerWorld world = test.getWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        var savedGame = new NbtCompound();
+        game.writeToNbt(savedGame, world.getRegistryManager());
+        var clock = world.getServer().getSaveProperties().getMainWorldProperties();
+        long start = world.getTime();
+        List<ServerPlayerEntity> players = new ArrayList<>();
+        Map<UUID, ServerPlayerEntity> online = playerMap(world);
+        BlockPos anchor = test.getAbsolutePos(new BlockPos(1, 12, 1));
+        UUID offlineKiller = UUID.randomUUID();
+        try {
+            game.setGameStatus(GameWorldComponent.GameStatus.ACTIVE);
+            var commander = add(world, game, online, players, WatheRoles.getRole(CommanderRole.ID), anchor);
+            var ally = add(world, game, online, players, WatheRoles.KILLER, anchor);
+            var civilian = add(world, game, online, players, WatheRoles.CIVILIAN, anchor);
+            test.assertFalse(CommanderRole.mark(commander, civilian), "marks are locked at round start");
+            clock.setTime(start + CommanderRole.OPENING_COOLDOWN);
+            test.assertFalse(CommanderRole.isMarkable(commander, commander, game), "the Commander is not his own threat");
+            test.assertFalse(CommanderRole.mark(commander, commander), "self mark is rejected");
+            test.assertFalse(CommanderRole.mark(commander, ally), "a living teammate cannot be marked");
+            test.assertTrue(CommanderRole.mark(commander, civilian), "a civilian can be marked");
+
+            // A teammate who is alive in the round's record but not online (Wathe keeps a leaver alive).
+            // 本局记录中存活但不在线的队友（Wathe 让退出者保持存活）。
+            game.addRole(offlineKiller, WatheRoles.KILLER);
+            kill(ally, civilian);
+            CommanderRole.tick(world);
+            test.assertFalse(CommanderRole.lastKillerUnlocked(commander),
+                    "an offline living killer keeps the Commander from being the last killer");
+            game.markPlayerDead(offlineKiller);
+            CommanderRole.tick(world);
+            test.assertTrue(CommanderRole.lastKillerUnlocked(commander), "the kit unlocks once that killer is dead");
+
+            var psycho = PlayerPsychoComponent.KEY.get(commander);
+            psycho.setPsychoTicks(100);
+            test.assertEquals(60, CommanderShop.weaponCooldown(commander, WatheItems.KNIFE, 60),
+                    "psycho never lengthens a shorter knife cooldown");
+            test.assertEquals(CommanderShop.PSYCHO_WEAPON_COOLDOWN,
+                    CommanderShop.weaponCooldown(commander, WatheItems.KNIFE, 400), "psycho caps the knife at five seconds");
+            psycho.setPsychoTicks(0);
+
+            test.assertEquals(CommanderRole.NAME_KEY,
+                    TabletAnonymousAliases.aliasFor(game, TabletChannel.KILLER, commander.getUuid()),
+                    "an unlinked Commander reads as his alias in the killer channel");
+            test.assertTrue(TabletAnonymousAliases.aliasFor(game, TabletChannel.POLICE, commander.getUuid()) == null,
+                    "no alias outside the killer channel");
+            test.assertTrue(TabletAnonymousAliases.aliasFor(game, TabletChannel.KILLER, ally.getUuid()) == null,
+                    "another killer stays \"???\"");
+            test.assertEquals(CommanderRole.NAME_KEY,
+                    new TabletSnapshot.ChatRow(null, CommanderRole.NAME_KEY, "hi").senderName(),
+                    "an anonymous chat row keeps an alias key");
+            test.assertEquals("", new TabletSnapshot.ChatRow(null, commander.getGameProfile().getName(), "hi").senderName(),
+                    "an anonymous chat row never keeps a player name");
+            test.assertTrue(TabletSnapshot.PlayerRow.anonymousAlias(CommanderRole.NAME_KEY).isAnonymousAlias(),
+                    "the synthetic member row is recognised as an alias row");
+        } finally {
+            game.getRoles().remove(offlineKiller);
+            for (var player : players) {
+                ResetPlayer.EVENT.invoker().onReset(player);
+                online.remove(player.getUuid());
+                world.removePlayer(player, Entity.RemovalReason.DISCARDED);
+            }
+            clock.setTime(start);
             game.readFromNbt(savedGame, world.getRegistryManager());
         }
         test.complete();

@@ -4,9 +4,6 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole;
-import dev.caecorthus.sparkdlc.trait.effective.death.EffectiveDeathConsequenceRules;
-import dev.doctor4t.wathe.game.GameConstants;
-import org.agmas.noellesroles.Noellesroles;
 import dev.caecorthus.sparkdlc.role.civilian.judge.JudgeKillAttribution;
 import dev.caecorthus.sparkdlc.role.killer.specter.SpecterRules;
 import dev.caecorthus.sparkdlc.role.killer.bellringer.BellRingerBuffs;
@@ -43,10 +40,11 @@ public abstract class GameFunctionsConfirmedRoleKillMixin {
             @Share("commanderNeedle") LocalBooleanRef needle) {
         GameWorldComponent game = GameWorldComponent.KEY.get(victim.getWorld());
         if (game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE) return;
+        // The Commander's settlement needs the victim's Conscience and poison source, both gone once Wathe resets the
+        // victim. / 指挥官的结算需要受害者的善良词条与毒源，二者在 Wathe 重置受害者后都会消失。
         commanderDeathCaptured.set(true);
         traitor.set(CommanderRole.isTraitor(victim, game));
-        needle.set(GameConstants.DeathReasons.POISON.equals(reason)
-                && Noellesroles.POISON_SOURCE_NEEDLE.equals(EffectiveDeathConsequenceRules.peekPoisonSource(victim.getUuid())));
+        needle.set(SparkTraitsApi.isNeedlePoisonKill(victim.getUuid(), reason));
         var responsible = JudgeKillAttribution.committedResponsible(victim);
         ServerPlayerEntity actor = responsible == null || (killer != null && responsible.equals(killer.getUuid()))
                 ? killer : victim.getServerWorld().getServer().getPlayerManager().getPlayer(responsible);

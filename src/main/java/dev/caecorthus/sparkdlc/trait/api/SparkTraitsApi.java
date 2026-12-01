@@ -712,6 +712,46 @@ public final class SparkTraitsApi {
     }
 
     /**
+     * Runs {@code kill} while naming the weapon {@code actor} kills {@code victim} with, for
+     * {@link #halveKillWeaponCooldown} only: unlike {@link #runWithNonFinalKillWeapon} it never changes which weapon a
+     * Depression fake death discounts. The kill runs exactly once and whatever it throws surfaces unchanged.
+     * 在指明 {@code actor} 击杀 {@code victim} 所用武器的作用域内执行击杀，仅供 {@link #halveKillWeaponCooldown} 使用：与
+     * {@link #runWithNonFinalKillWeapon} 不同，它绝不改变抑郁假死所缩短的武器。击杀恰好执行一次，异常原样抛出。
+     */
+    public static void runWithKillWeapon(net.minecraft.item.Item weapon, ServerPlayerEntity actor,
+                                         ServerPlayerEntity victim, Runnable kill) {
+        dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns
+                .withThreatWeaponHint(weapon, actor, victim, kill);
+    }
+
+    /**
+     * Halves the remaining cooldown of the weapon {@code attacker} has just killed {@code victim} with (once per such
+     * kill, rounded up). The weapon is found the way a Depression fake kill finds it (a named weapon, the held item the
+     * attack wrote a cooldown to, or the death reason's delayed weapon), and the halving is applied when the attack
+     * settles, together with any pending fake-kill discount. {@code poisonedByNeedle} must be read before the death
+     * consumed the poison source ({@link #isNeedlePoisonKill}).
+     * 将 {@code attacker} 刚击杀 {@code victim} 所用武器的剩余冷却减半（每次击杀一次，向上取整）。武器的认定方式与抑郁假死
+     * 相同（指明的武器、攻击写入冷却的手持物品，或按死亡原因确定的延迟武器），减半在攻击结算时与待处理的假死缩短一同生效。
+     * {@code poisonedByNeedle} 必须在死亡消费毒源之前读取（{@link #isNeedlePoisonKill}）。
+     */
+    public static void halveKillWeaponCooldown(ServerPlayerEntity attacker, ServerPlayerEntity victim,
+                                               Identifier deathReason, boolean poisonedByNeedle) {
+        dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns
+                .onThreatKilled(attacker, victim, deathReason, poisonedByNeedle);
+    }
+
+    /**
+     * Whether a poison death of {@code victim} comes from the NoellesRoles needle; read it before the death decision
+     * consumes the poison source.
+     * {@code victim} 的中毒死亡是否来自 NoellesRoles 毒针；须在死亡判定消费毒源之前读取。
+     */
+    public static boolean isNeedlePoisonKill(UUID victim, Identifier deathReason) {
+        return dev.doctor4t.wathe.game.GameConstants.DeathReasons.POISON.equals(deathReason)
+                && org.agmas.noellesroles.Noellesroles.POISON_SOURCE_NEEDLE.equals(
+                dev.caecorthus.sparkdlc.trait.effective.death.EffectiveDeathConsequenceRules.peekPoisonSource(victim));
+    }
+
+    /**
      * Returns whether the entity is an exact fake-death body owned by the traits' runtime state.
      * 返回该实体是否为天赋运行时状态精确记录的假死尸体。
      */

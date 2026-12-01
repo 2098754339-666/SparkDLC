@@ -1692,10 +1692,8 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
         ],
         [
-                // Commander frenzy: PlayerPsychoComponent#startPsycho(PsychoType) HEAD, its bat grant, RETURN; the clientTick alive check;
-                // and stopPsycho's single PlayerInventory#remove (vanilla, remapped in the shipped jar).
-                // 指挥官疯魔：PlayerPsychoComponent#startPsycho(PsychoType) 的 HEAD、发放球棒处、RETURN；clientTick 的存活判定；
-                // 以及 stopPsycho 中唯一的 PlayerInventory#remove（原版，发布包中已重映射）。
+                // Commander (PR #21): only a bought public psycho of the last-killer Commander starts (HEAD gate).
+                // 指挥官（PR #21）：只有最后杀手指挥官购买的公开疯魔才能开始（HEAD 门控）。
                 configName: "role.killer.commander.CommanderPsychoMixin",
                 mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
                 handler: "sparkdlc\$checkCommanderPurchase",
@@ -1706,6 +1704,7 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "(Ldev/doctor4t/wathe/api/event/PsychoType;)Z"
         ],
         [
+                // Commander: his psycho grants no bat. / 指挥官：其疯魔不发放球棒。
                 configName: "role.killer.commander.CommanderPsychoMixin",
                 mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
                 handler: "sparkdlc\$skipCommanderBat",
@@ -1717,6 +1716,8 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "(Ldev/doctor4t/wathe/api/event/PsychoType;)Z"
         ],
         [
+                // Commander: a started psycho caps the running revolver and knife cooldowns at 5 s.
+                // 指挥官：疯魔开始时把进行中的左轮与匕首冷却上限压到 5 秒。
                 configName: "role.killer.commander.CommanderPsychoMixin",
                 mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
                 handler: "sparkdlc\$capCommanderCooldowns",
@@ -1727,6 +1728,7 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "(Ldev/doctor4t/wathe/api/event/PsychoType;)Z"
         ],
         [
+                // Commander: psycho's client tick does not force the bat slot. / 指挥官：疯魔的客户端 tick 不强选球棒格。
                 configName: "role.killer.commander.CommanderPsychoMixin",
                 mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
                 handler: "sparkdlc\$keepCommanderHotbar",
@@ -1738,6 +1740,7 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "()V"
         ],
         [
+                // Commander: stopping psycho keeps a bat he already owned. / 指挥官：结束疯魔时保留其原有的球棒。
                 configName: "role.killer.commander.CommanderPsychoMixin",
                 mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
                 handler: "sparkdlc\$keepExistingCommanderBat",
@@ -1868,11 +1871,11 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "(Lnet/minecraft/class_3218;Ldev/doctor4t/wathe/cca/GameWorldComponent;)V"
         ],
         [
-                // Knife kill weapon hint: the knife receiver's single four-argument GameFunctions#killPlayer call.
-                // 刀击杀的武器提示：刀刺接收器中唯一一次四参数 GameFunctions#killPlayer 调用。
-                configName: "faction.KnifeStabPayloadReceiverMixin",
-                mixinEntry: "dev/caecorthus/sparkdlc/mixin/faction/KnifeStabPayloadReceiverMixin.class",
-                handler: "sparkdlc\$identifyCommittedKnife",
+                // Commander: a knife-stab kill names the knife for the threat settlement's cooldown halving.
+                // 指挥官：匕首刺杀为威胁结算的冷却减半指明匕首。
+                configName: "role.killer.commander.CommanderThreatKnifeMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderThreatKnifeMixin.class",
+                handler: "sparkdlc\$nameThreatKnife",
                 annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
                 selector: "receive(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
                 atTarget: "Ldev/doctor4t/wathe/game/GameFunctions;killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;)V",

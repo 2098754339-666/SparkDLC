@@ -236,7 +236,7 @@ public final class TabletChatView {
             int headerRoom = Math.max(0, otherMax - 3 - (signal > 0 ? SIGNAL_ICON + SIGNAL_GAP : 0));
             String name = "";
             String idLabel = "";
-            if (row.isAnonymousCommander() && header) {
+            if (row.isAnonymousAlias() && header) {
                 name = TabletCanvas.trim(tr, Text.translatable(row.senderName()).getString(), headerRoom);
             } else if (!anonymous && header) {
                 String displayName = displayName(uuid, row.senderName());

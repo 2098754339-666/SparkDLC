@@ -1024,6 +1024,20 @@ Current build baseline:
     cooldowns, no range or line-of-sight limit) stay as designed.
   - Open: the menu sends real profile names (no disguise or Emma visible-name mapping); a lock does not end SparkStrength
     drone or Spiritualist sessions.
+- `role/killer/commander/`: the Commander (`sparkdlc:commander`, 指挥官, color `0x808080`), contributed in PR #21 and
+  fixed in review (2026-12-01). Mixins in `mixin/role/killer/commander/`, client in `client/role/killer/commander/`.
+  - Threats: after a 50 s opening lock the ability key (`sparkdlc:request_commander_menu` /
+    `sparkdlc:select_commander_threat`, token-checked) marks a living player who is neither he nor an effective killer
+    (`CommanderRole.isMarkable`); at most two, a third replaces the oldest. `sparkdlc:commander_status` shows them to
+    every living effective killer (instinct colour `0xFF9B36`). A threat killed by an effective killer pays the killer
+    purse `(living killers + 1) * 25` (`KillerTeamEconomyService.creditBonus`), halves the killer's weapon cooldown
+    (`SparkTraitsApi.halveKillWeaponCooldown`, knife named by `CommanderThreatKnifeMixin`) and locks marking for 30 s.
+  - Last killer (counted from the round's death record, offline killers included): grenade and psycho mode join his
+    shop (appended, indices stable), revolver cooldowns -30%, psycho (`CommanderPsychoMixin`: Wathe's timer, shield
+    and music, no bat) caps revolver and knife cooldowns at 5 s. His shop drops the M67.
+  - Fixed Master Saboteur; never Conscience or Paranoid. Learns Conscience traitors' roles at the start and hears of
+    traitor and Undercover deaths. In the killer tablet channel an unlinked Commander reads as his role name, through
+    the role-neutral `tablet.TabletAnonymousAliases`.
 - `role/killer/specter/`: the Specter (`sparkdlc:specter`, 幽魂, color `0x6B2F2F`), contributed in PR #207 and
   fixed in review (2026-11-09); every number and shared gate lives in `SpecterRules`. Mixins in `mixin/role/killer/specter/`,
   client in `client/role/killer/specter/`, `client/hud/SpecterHudRenderer` and `client/mixin/role/killer/specter/`
