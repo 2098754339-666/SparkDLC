@@ -1,8 +1,8 @@
 package dev.caecorthus.sparkdlc.mixin.role.killer.hiro;
 
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroReturnService;
 import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroVictimFeignService;
-import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.doctor4t.wathe.game.GameFunctions;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *     <li>HEAD, {@code order = 0}: a fake-dead victim is untouchable, so a second kill is refused before any other
  *     HEAD hook can spend something on it (forced kills too; they ignore a {@code KillPlayer.BEFORE} cancel). Only
  *     the feign service's own replay of the real death and a forced terminal penalty
- *     ({@code SparkTraitsApi.isTerminalDeathReason}) pass.</li>
+ *     registered with {@code FeigningVictims.registerFeignPiercingReason} pass.</li>
  *     <li>HEAD, {@code order = 900}: a kill attempt on Hiro. It runs before every default-order HEAD guard whatever
  *     its mixin priority (the faction core's affect veto, Saint, Knight duel, Voodoo, Ceremonial Sword at 1000,
  *     Specter 1040, BEAR ricochet 1050, Fiend 1090, the Bodyguard vest 1100, Charon 1200), every BEFORE listener, psycho
@@ -40,7 +40,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 二阶堂希罗的「死亡回归」：Wathe 五参 {@code killPlayer}（唯一能看到 {@code force} 与 {@code spawnBody} 的重载）中的三个
  * 接缝，顺序即契约（注入器先按 {@code order}、再按 mixin 优先级应用，同一指令处的回调按此顺序执行）。HEAD
  * （{@code order = 0}）：假死的受害者无法被触及，在其他 HEAD 钩子为其消耗任何东西之前就拒绝第二次击杀（强制击杀同样拒绝，
- * 它们无视 {@code KillPlayer.BEFORE} 的取消）；只有假死服务自身对真正死亡的重放与强制的终结惩罚（{@code SparkTraitsApi.isTerminalDeathReason}）放行。HEAD（{@code order = 900}）：针对希罗
+ * 它们无视 {@code KillPlayer.BEFORE} 的取消）；只有假死服务自身对真正死亡的重放与在 {@code FeigningVictims.registerFeignPiercingReason} 登记的强制惩罚放行。HEAD（{@code order = 900}）：针对希罗
  * 的击杀尝试，先于所有默认 order 的 HEAD 守卫（不论其 mixin 优先级：默认 1000 的阵营核心影响否决、圣徒、骑士决斗、
  * 巫毒、仪礼剑，幽魂 1040，BEAR 跳弹 1050，魔人 1090，保镖防弹衣 1100，卡戎 1200）、所有 BEFORE 监听器、疯魔护甲与
  * 托法娜，因此被取消的攻击不会消耗她的任何护盾（所有者规则 6）；除非触发回归，否则只做观察。绳索不取消击杀的勒杀打断观察器
@@ -71,10 +71,10 @@ public abstract class GameFunctionsHiroReturnMixin {
             boolean force,
             CallbackInfo ci
     ) {
-        // A forced terminal penalty (the shadow oath's linked death, spent anger, the XiaKe's execution, …) is not an
+        // A registered forced penalty (the shadow oath's linked death, spent anger, the XiaKe's execution) is not an
         // attack and ends the feign; Hiro's existing AFTER handler removes the fake body and camera.
-        // 强制的终结惩罚（影誓同归、愤怒平息、侠客处决等）不是攻击，会终结假死；希罗已有的 AFTER 处理移除假尸并恢复视角。
-        if (HiroVictimFeignService.blocksKill(victim) && !(force && SparkTraitsApi.isTerminalDeathReason(deathReason))) {
+        // 登记的强制惩罚（影誓同归、愤怒平息、侠客处决）不是攻击，会终结假死；希罗已有的 AFTER 处理移除假尸并恢复视角。
+        if (HiroVictimFeignService.blocksKill(victim) && !FeigningVictims.piercesFeign(force, deathReason)) {
             ci.cancel();
         }
     }

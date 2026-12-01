@@ -1,5 +1,6 @@
 package dev.caecorthus.sparkdlc.role.civilian.xiake;
 
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.cooldown.api.CooldownKind;
@@ -74,6 +75,7 @@ public final class XiaKe {
 
     public static void registerGameplay() {
         SparkTraitsApi.registerTerminalDeathReasonAllowingLastEscape(EXECUTION);
+        FeigningVictims.registerFeignPiercingReason(EXECUTION);
         XiaKeInquest.register();
         GameEvents.ON_FINISH_INITIALIZE.register((world, game) -> {
             if (world instanceof ServerWorld server) {

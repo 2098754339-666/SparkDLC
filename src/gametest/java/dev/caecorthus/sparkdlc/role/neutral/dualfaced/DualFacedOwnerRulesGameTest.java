@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.role.neutral.dualfaced;
 
 import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.SparkDlcDeathReasons;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheGameModes;
 import dev.doctor4t.wathe.api.WatheRoles;
@@ -169,6 +170,24 @@ public final class DualFacedOwnerRulesGameTest implements FabricGameTest {
             GameFunctions.killPlayer(gun, false, killer, GameConstants.DeathReasons.KNIFE, true);
             check(game.isPlayerDead(blade.getUuid()), "a forced terminal penalty passes the feign");
             check(!DancerFeignService.isFeigned(blade), "the feign is over");
+        });
+        context.complete();
+    }
+
+    /**
+     * Only the registered penalties end a feign: another forced terminal death, such as the Bell's toll, is still
+     * refused, as before PR #21. 只有登记过的惩罚能终结假死：其他强制终结死亡（如钟声）仍与 PR #21 之前一样被拒绝。
+     */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void otherForcedTerminalDeathsStillBounceOffAFeign(TestContext context) throws ReflectiveOperationException {
+        new Round(context).run((round, game) -> {
+            ServerPlayerEntity dancer = round.join(DualFacedRoles.resolve(DualFacedRoles.DANCER));
+            ServerPlayerEntity civilian = round.join(WatheRoles.CIVILIAN);
+            round.join(WatheRoles.KILLER);
+            check(DancerFeignService.tryFeign(dancer, civilian, GameConstants.DeathReasons.KNIFE), "the civilian is feigned");
+            GameFunctions.killPlayer(civilian, false, null, SparkDlcDeathReasons.BELL_TOLL, true);
+            check(!game.isPlayerDead(civilian.getUuid()), "a forced Bell toll does not pass the feign");
+            check(DancerFeignService.isFeigned(civilian), "the feign holds");
         });
         context.complete();
     }

@@ -1,5 +1,6 @@
 package dev.caecorthus.sparkdlc.role.neutral.dualfaced;
 
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcSounds;
 import dev.caecorthus.sparkdlc.role.civilian.judge.JudgeKillAttribution;
@@ -58,6 +59,8 @@ public final class DualFacedService {
         DualFacedDancer.register();
         SparkTraitsApi.registerTerminalDeathReason(OATH_DEATH);
         SparkTraitsApi.registerTerminalDeathReason(ANGER_SPENT);
+        FeigningVictims.registerFeignPiercingReason(OATH_DEATH);
+        FeigningVictims.registerFeignPiercingReason(ANGER_SPENT);
         GameEvents.ON_FINISH_INITIALIZE.register((world, game) ->
                 DualFacedRound.KEY.get(world).reset(game.getAllPlayers().size()));
         GameEvents.ON_FINISH_FINALIZE.register((world, game) -> {
