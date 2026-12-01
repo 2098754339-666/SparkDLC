@@ -183,7 +183,7 @@ public final class TabletHeldHud {
             c.avatar(row.senderUuid(), row.senderName(), x, avatarY, AVATAR, 1.5f, CARD);
         }
         int textX = x + AVATAR + 4;
-        String label = row.isAnonymousCommander() ? Text.translatable(row.senderName()).getString()
+        String label = row.isAnonymousAlias() ? Text.translatable(row.senderName()).getString()
                 : hidden ? anonymous : own ? you : row.senderName();
         String name = TabletCanvas.trim(tr, label, NAME_MAX_W);
         int nameColor = hidden ? TabletTheme.TEXT_3 : own ? TabletTheme.TEXT_2 : accent.pale();

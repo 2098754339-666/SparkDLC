@@ -12,6 +12,15 @@ import net.minecraft.util.Uuids;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * The Commander's payloads. C2S {@link Request} (ability key) asks for the threat menu and {@link Select} answers it
+ * with the menu's token; the server re-checks role, liveness, cooldown, locks and the target on both. S2C {@link Menu}
+ * lists the markable players; {@link Status} tells every living effective killer the current threats and tells the
+ * Commander whether the last-killer kit is unlocked (empty for everyone else).
+ * 指挥官的数据包。C2S {@link Request}（技能键）请求威胁菜单，{@link Select} 携带菜单令牌作答；服务端对两者都重新检查职业、
+ * 存活、冷却、限制与目标。S2C {@link Menu} 列出可标记的玩家；{@link Status} 告知每名存活的有效杀手当前威胁，并告知指挥官
+ * 最后杀手套装是否已解锁（对其他人为空）。
+ */
 public final class CommanderPackets {
     private CommanderPackets() {}
 

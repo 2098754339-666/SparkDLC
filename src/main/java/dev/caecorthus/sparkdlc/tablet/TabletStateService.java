@@ -1,7 +1,5 @@
 package dev.caecorthus.sparkdlc.tablet;
 
-import dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole;
-
 import dev.caecorthus.sparkdlc.tablet.TabletWorldComponent;
 import dev.caecorthus.sparkdlc.tablet.net.OpenTabletScreenS2CPacket;
 import dev.caecorthus.sparkdlc.tablet.net.SyncTabletSnapshotS2CPacket;
@@ -32,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -722,7 +721,7 @@ public final class TabletStateService {
                 access.hasFeature(TabletFeature.DRONE) ? DroneTabletSnapshots.rows(viewer) : List.of(),
                 access.hasFeature(TabletFeature.SABOTAGE)
                         ? SabotageTabletSnapshots.rows(world, SabotageAccess.trackOf(viewer)) : List.of(),
-                access.hasFeature(TabletFeature.SABOTAGE) ? SabotageTabletSnapshots.log(world, viewerUuid, links, factionView == TabletChannel.KILLER) : List.of(),
+                access.hasFeature(TabletFeature.SABOTAGE) ? SabotageTabletSnapshots.log(world, viewerUuid, links, factionView) : List.of(),
                 TabletChannel.mask(TabletChannelRules.cooldownBlocked(
                         access.allowed(),
                         channel,
@@ -787,10 +786,15 @@ public final class TabletStateService {
                 .map(message -> TabletIdentityRules.revealsIdentity(
                         channel, viewerUuid, message.senderUuid(), links, tasksDone)
                         ? new TabletSnapshot.ChatRow(message.senderUuid(), message.senderName(), message.message())
-                        : channel == TabletChannel.KILLER && CommanderRole.isCommander(game.getRole(message.senderUuid()))
-                                ? new TabletSnapshot.ChatRow(null, TabletSnapshot.COMMANDER_ALIAS, message.message())
-                                : TabletSnapshot.ChatRow.hidden(message.message()))
+                        : hiddenChatRow(game, channel, message.senderUuid(), message.message()))
                 .toList();
+    }
+
+    /** A hidden sender reads as its tablet alias, if any, else as "???". / 被隐藏的发送者若有平板别名则显示别名，否则显示「???」。 */
+    private static TabletSnapshot.ChatRow hiddenChatRow(GameWorldComponent game, TabletChannel channel,
+                                                        @Nullable UUID sender, String message) {
+        String alias = TabletAnonymousAliases.aliasFor(game, channel, sender);
+        return alias == null ? TabletSnapshot.ChatRow.hidden(message) : new TabletSnapshot.ChatRow(null, alias, message);
     }
 
     private static List<TabletSnapshot.PlayerRow> connectionRows(
@@ -815,6 +819,10 @@ public final class TabletStateService {
                 : byName;
         List<TabletSnapshot.PlayerRow> visible = roster.entrySet().stream()
                 .filter(entry -> entry.getValue().isMember(channel))
+                // Hidden members (unlinked, or police before the task unlock) are dropped before any player lookup,
+                // so their UUID/name never reach the row; a locked police viewer is left with only their own row.
+                // 被隐藏的成员（未互认，或任务解锁前的义警）在查找玩家之前就被剔除，其 UUID/名字不会进入行数据；
+                // 未解锁的义警查看者只剩自己这一行。
                 .filter(entry -> TabletIdentityRules.revealsIdentity(channel, viewerUuid, entry.getKey(), links, tasksDone))
                 .map(entry -> world.getServer().getPlayerManager().getPlayer(entry.getKey()))
                 .filter(Objects::nonNull)
@@ -822,15 +830,22 @@ public final class TabletStateService {
                 .map(player -> new TabletSnapshot.PlayerRow(
                         player.getUuid(), player.getName().getString(), game.hasAnyRole(player.getUuid())))
                 .toList();
-        if (channel != TabletChannel.KILLER || roster.entrySet().stream().noneMatch(entry ->
-                entry.getValue().isMember(channel)
-                        && CommanderRole.isCommander(game.getRole(entry.getKey()))
-                        && !TabletIdentityRules.revealsIdentity(channel, viewerUuid, entry.getKey(), links, tasksDone))) {
+        // Hidden members with a tablet alias (the Commander in the killer channel) appear once per alias, without
+        // their UUID or name. / 带平板别名的被隐藏成员（杀手频道中的指挥官）每个别名出现一次，不含其 UUID 或名字。
+        Set<String> aliases = new LinkedHashSet<>();
+        for (var entry : roster.entrySet()) {
+            if (entry.getValue().isMember(channel)
+                    && !TabletIdentityRules.revealsIdentity(channel, viewerUuid, entry.getKey(), links, tasksDone)) {
+                String alias = TabletAnonymousAliases.aliasFor(game, channel, entry.getKey());
+                if (alias != null) aliases.add(alias);
+            }
+        }
+        if (aliases.isEmpty()) {
             return visible;
         }
-        List<TabletSnapshot.PlayerRow> withAlias = new java.util.ArrayList<>(visible);
-        withAlias.add(TabletSnapshot.PlayerRow.anonymousCommander());
-        return withAlias;
+        List<TabletSnapshot.PlayerRow> withAliases = new ArrayList<>(visible);
+        aliases.forEach(alias -> withAliases.add(TabletSnapshot.PlayerRow.anonymousAlias(alias)));
+        return withAliases;
     }
 
     private static List<TabletSnapshot.SuspectRow> suspectRows(

@@ -13,6 +13,12 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 
+/**
+ * Client half of the Commander: the threat menu, the status receiver, and the killer-instinct colours (threats orange,
+ * the Commander grey). {@link #instinctColor} is only asked for a viewer that already sees by killer instinct.
+ * 指挥官的客户端部分：威胁菜单、状态接收与杀手本能颜色（威胁为橙色，指挥官为灰色）。{@link #instinctColor} 只会为已通过杀手
+ * 本能观察的查看者调用。
+ */
 public final class CommanderClient {
     private CommanderClient() {}
 

@@ -13,8 +13,8 @@ import dev.caecorthus.sparkdlc.role.witch.grandwitch.GrandWitchFearService;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.session.RiftSessionService;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.trait.api.TraitIds;
-import dev.caecorthus.sparkdlc.trait.effective.EffectiveTraitService;
-import dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns;
+import dev.caecorthus.sparkdlc.tablet.TabletAnonymousAliases;
+import dev.caecorthus.sparkdlc.tablet.TabletChannel;
 import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.event.GameEvents;
@@ -41,6 +41,19 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 
+/**
+ * The Commander (指挥官), a killer. After a 50 s opening lock he marks living non-killers as threats from a menu
+ * (ability key; at most two, a third replaces the oldest). Every living effective killer sees the threats highlighted.
+ * When a threat dies by an effective killer's hand, the killer team purse gets {@code (living killers + 1) * 25}, the
+ * killer's weapon cooldown is halved, and marking locks for 30 s. He learns the roles of Conscience traitors at the
+ * start and hears when a traitor or an Undercover dies; his death is announced to the killers and clears his marks.
+ * As the last living killer he unlocks the grenade and psycho mode in his shop and a 30% shorter revolver cooldown
+ * ({@link CommanderShop}). In the killer tablet channel an unlinked Commander reads as "Commander" instead of "???".
+ * 指挥官，杀手职业。开局锁定 50 秒后，可通过技能键菜单把存活的非杀手标记为威胁（最多两个，第三个替换最早的）。所有存活的
+ * 有效杀手都能看到威胁高亮。威胁死于有效杀手之手时，杀手团队钱包获得（存活杀手数 + 1）× 25，击杀者的武器冷却减半，标记锁定
+ * 30 秒。开局得知善良背叛者的职业，背叛者或卧底死亡时收到通知；指挥官死亡会通知杀手并清空其标记。成为最后存活的杀手时，
+ * 商店解锁手雷与疯魔模式，左轮冷却缩短 30%（{@link CommanderShop}）。杀手平板频道中未互认的指挥官显示为“指挥官”而非「???」。
+ */
 public final class CommanderRole {
     public static final Identifier ID = SparkDLC.id("commander");
     public static final String NAME_KEY = "announcement.role.sparkdlc.commander";
@@ -49,6 +62,8 @@ public final class CommanderRole {
     static final int OPENING_COOLDOWN = 50 * 20;
     static final int THREAT_DEATH_COOLDOWN = 30 * 20;
     private static final Map<ServerWorld, Round> ROUNDS = new HashMap<>();
+    /** The local player's last status, client side only (shop building and the instinct colour read it).
+     *  本地玩家最近一次收到的状态，仅客户端使用（构建商店与本能颜色读取）。 */
     private static CommanderPackets.Status clientStatus = CommanderPackets.Status.EMPTY;
 
     private CommanderRole() {}
@@ -73,6 +88,9 @@ public final class CommanderRole {
 
     public static void register() {
         CommanderShop.register();
+        // Common start-up on both sides, so the client knows the alias key. / 双端公共启动，客户端因此知道别名键。
+        TabletAnonymousAliases.register(NAME_KEY, (game, channel, member) ->
+                channel == TabletChannel.KILLER && isCommander(game.getRole(member)));
         RoleAssigned.EVENT.register((player, role) -> {
             if (player instanceof ServerPlayerEntity server) {
                 remove(server);
@@ -115,10 +133,10 @@ public final class CommanderRole {
         return FactionIds.KILLER.equals(SparkFactionApi.resolveEffectiveFaction(player, game));
     }
 
+    /** An original killer turned civilian by Conscience. / 被善良翻为好人的原始杀手。 */
     public static boolean isTraitor(ServerPlayerEntity player, GameWorldComponent game) {
         Role role = game.getRole(player);
-        return role != null && EffectiveTraitService.isOriginalKiller(role)
-                && SparkTraitsApi.hasActiveTrait(player, TraitIds.CONSCIENCE);
+        return role != null && role.canUseKiller() && SparkTraitsApi.hasActiveTrait(player, TraitIds.CONSCIENCE);
     }
 
     private static boolean alive(ServerPlayerEntity player) {
@@ -165,6 +183,7 @@ public final class CommanderRole {
         syncRound(world, game, round, livingKillers(world, game));
     }
 
+    /** The living effective killers online in this world, the ones messages reach. / 本世界在线的存活有效杀手，即消息的接收者。 */
     private static List<ServerPlayerEntity> livingKillers(ServerWorld world, GameWorldComponent game) {
         // A feign can put a living killer in spectator mode without committing a death.
         // 假死可能让仍然存活的杀手进入旁观模式，阵营存活人数以实际死亡记录为准。
@@ -172,9 +191,27 @@ public final class CommanderRole {
                 && isEffectiveKiller(player, game));
     }
 
+    /**
+     * How many killers are still alive by the round's death record, a disconnected one included (Wathe keeps a player
+     * who left alive): leaving must not make the Commander the last killer. An offline player's faction is that of
+     * the role, since the effective faction needs the player.
+     * 按本局死亡记录仍存活的杀手人数，包括已断线者（Wathe 让离线玩家保持存活）：有人退出不能让指挥官成为最后的杀手。离线玩家
+     * 的阵营按其职业判断，因为有效阵营需要玩家实体。
+     */
+    static int livingKillerCount(ServerWorld world, GameWorldComponent game) {
+        int count = 0;
+        for (UUID id : game.getAllAlivePlayers()) {
+            ServerPlayerEntity online = world.getServer().getPlayerManager().getPlayer(id);
+            Identifier faction = online != null ? SparkFactionApi.resolveEffectiveFaction(online, game)
+                    : SparkFactionApi.resolveEffectiveFaction(game.getRole(id));
+            if (FactionIds.KILLER.equals(faction)) count++;
+        }
+        return count;
+    }
+
     private static void syncRound(ServerWorld world, GameWorldComponent game, Round round,
                                   List<ServerPlayerEntity> killers) {
-        if (killers.size() == 1) {
+        if (killers.size() == 1 && livingKillerCount(world, game) == 1) {
             ServerPlayerEntity last = killers.getFirst();
             State state = round.commanders.get(last.getUuid());
             if (state != null && isCommander(game.getRole(last)) && !state.lastKiller) {
@@ -197,7 +234,14 @@ public final class CommanderRole {
                 else round.sent.put(id, next);
             }
         }
-        round.sent.keySet().removeIf(id -> world.getPlayerByUuid(id) == null);
+        // A player who left this world but is still online elsewhere is told to clear, not just forgotten.
+        // 离开本世界但仍在线的玩家会收到清空状态，而不是仅被遗忘。
+        round.sent.keySet().removeIf(id -> {
+            if (world.getPlayerByUuid(id) != null) return false;
+            ServerPlayerEntity elsewhere = world.getServer().getPlayerManager().getPlayer(id);
+            if (elsewhere != null) sendStatus(elsewhere, CommanderPackets.Status.EMPTY);
+            return true;
+        });
     }
 
     private static boolean sendStatus(ServerPlayerEntity player, CommanderPackets.Status status) {
@@ -240,7 +284,8 @@ public final class CommanderRole {
         long now = player.getWorld().getTime();
         if (state.openedAt == now || !mayUse(player, state)
                 || !ServerPlayNetworking.canSend(player, CommanderPackets.Menu.ID)) return;
-        List<ServerPlayerEntity> targets = player.getServerWorld().getPlayers(CommanderRole::alive);
+        GameWorldComponent game = GameWorldComponent.KEY.get(player.getWorld());
+        List<ServerPlayerEntity> targets = player.getServerWorld().getPlayers(target -> isMarkable(player, target, game));
         state.openedAt = now;
         state.menuOpen = true;
         ServerPlayNetworking.send(player, new CommanderPackets.Menu(++state.selectionToken,
@@ -256,13 +301,23 @@ public final class CommanderRole {
         if (player.getServerWorld().getPlayerByUuid(targetId) instanceof ServerPlayerEntity target) mark(player, target);
     }
 
+    /**
+     * A threat is a living player other than the Commander who is not an effective killer: a Conscience traitor or an
+     * Undercover can be marked, a teammate cannot (a teammate's death must not pay the threat bounty).
+     * 威胁是指挥官以外、非有效杀手的存活玩家：善良背叛者或卧底可以被标记，队友不行（队友死亡不得领取威胁奖励）。
+     */
+    static boolean isMarkable(ServerPlayerEntity commander, ServerPlayerEntity target, GameWorldComponent game) {
+        return target != commander && alive(target) && target.getWorld() == commander.getWorld()
+                && !isEffectiveKiller(target, game);
+    }
+
     static boolean mark(ServerPlayerEntity player, ServerPlayerEntity target) {
-        if (!active(player) || !isCommander(player) || !alive(target) || target.getWorld() != player.getWorld()) return false;
+        ServerWorld world = player.getServerWorld();
+        GameWorldComponent game = GameWorldComponent.KEY.get(world);
+        if (!active(player) || !isCommander(player) || !isMarkable(player, target, game)) return false;
         State state = stateFor(player);
         if (player.getWorld().getTime() < state.cooldownUntil || !state.threats.add(target.getUuid())) return false;
         if (state.threats.size() > 2) state.threats.removeFirst();
-        ServerWorld world = player.getServerWorld();
-        GameWorldComponent game = GameWorldComponent.KEY.get(world);
         List<ServerPlayerEntity> killers = livingKillers(world, game);
         notifyKillers(killers, "message.sparkdlc.commander.marked", target, true);
         NbtCompound replay = new NbtCompound();
@@ -272,8 +327,10 @@ public final class CommanderRole {
         return true;
     }
 
-    /** Called after death interception has settled. Capture trait/source before Wathe resets the victim.
-     *  在死亡拦截结算之后调用；受害者词条和武器来源在 Wathe 重置之前采集。 */
+    /** Called after death interception has settled; {@code traitor} and {@code needle} were read before Wathe reset
+     *  the victim. A threat killed by an effective killer pays the team purse and halves the killer's weapon cooldown.
+     *  在死亡拦截结算之后调用；traitor 与 needle 在 Wathe 重置受害者之前读取。威胁死于有效杀手之手时向团队钱包付款，并将
+     *  击杀者的武器冷却减半。 */
     public static void confirmedDeath(ServerPlayerEntity victim, @Nullable ServerPlayerEntity actor, Identifier reason,
                                       boolean traitor, boolean needle) {
         ServerWorld world = victim.getServerWorld();
@@ -307,8 +364,8 @@ public final class CommanderRole {
             }
         }
         if (marked && actor != null && actor.getWorld() == world && isEffectiveKiller(actor, game)) {
-            DepressionFakeKillCooldowns.onThreatKilled(actor, victim, reason, needle);
-            KillerTeamEconomyService.creditBonus(world, (killers.size() + 1) * 25);
+            SparkTraitsApi.halveKillWeaponCooldown(actor, victim, reason, needle);
+            KillerTeamEconomyService.creditBonus(world, (livingKillerCount(world, game) + 1) * 25);
             notifyKillers(killers, "message.sparkdlc.commander.cleared", victim, false);
         }
         syncRound(world, game, round, killers);

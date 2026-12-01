@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.tablet.net;
 
 import dev.caecorthus.sparkdlc.role.civilian.attendant.DoorLogKind;
+import dev.caecorthus.sparkdlc.tablet.TabletAnonymousAliases;
 import dev.caecorthus.sparkdlc.tablet.TabletChannel;
 import dev.caecorthus.sparkdlc.tablet.TabletFeature;
 import net.minecraft.network.PacketByteBuf;
@@ -17,9 +18,14 @@ import java.util.UUID;
  *
  * <p>The server also redacts identities per viewer ({@code TabletIdentityRules}): in the anonymous killer channel by
  * the viewer's links, in the police channel by the viewer's completed tasks this round. A hidden sender's
- * {@link ChatRow} carries no UUID or name, and hidden members are left out of {@code connections}.
+ * {@link ChatRow} carries no UUID or name, and hidden members are left out of {@code connections}. A hidden member
+ * with a registered {@link TabletAnonymousAliases alias} instead reads as that alias: its chat rows carry the alias's
+ * translation key as the name (still no UUID), and {@code connections} gets one synthetic {@link PlayerRow} with the
+ * nil UUID and the key. The byte layout is unchanged; only these values are new.
  * 服务端还会按查看者裁剪身份：杀手匿名频道按互认状态，义警频道按查看者本局已完成的任务数。被隐藏发送者的聊天行不含 UUID
- * 与名字，被隐藏成员不会出现在 connections 中。</p>
+ * 与名字，被隐藏成员不会出现在 connections 中。注册了{@link TabletAnonymousAliases 别名}的被隐藏成员改为显示该别名：其聊天行以
+ * 别名翻译键作为名字（仍无 UUID），connections 中加入一行 UUID 为全零、名字为该键的合成 {@link PlayerRow}。字节布局不变，
+ * 只是多了这些取值。</p>
  *
  * <p>Wire layout (v13, in order; changing it requires a new sync payload id):
  * 线上布局（v13，按顺序；修改它必须更换同步包 id）：
@@ -327,18 +333,19 @@ public record TabletSnapshot(
         T read(PacketByteBuf buf);
     }
 
-    // Synthetic member row, with no account identifier for an unlinked Commander.
-    // 未互认的指挥官使用合成成员行，不携带任何账号标识。
-    private static final UUID ANONYMOUS_COMMANDER = new UUID(0, 0);
-    public static final String COMMANDER_ALIAS = dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.NAME_KEY;
+    // The synthetic member row of an aliased hidden member carries no account identifier.
+    // 带别名的被隐藏成员使用合成成员行，不携带任何账号标识。
+    private static final UUID ALIAS_ROW_UUID = new UUID(0, 0);
 
     public record PlayerRow(UUID uuid, String name, boolean inGame) {
-        public static PlayerRow anonymousCommander() {
-            return new PlayerRow(ANONYMOUS_COMMANDER, COMMANDER_ALIAS, true);
+        /** One row standing for the hidden members that read as {@code aliasKey}. / 代表显示为该别名的被隐藏成员的一行。 */
+        public static PlayerRow anonymousAlias(String aliasKey) {
+            return new PlayerRow(ALIAS_ROW_UUID, aliasKey, true);
         }
 
-        public boolean isAnonymousCommander() {
-            return ANONYMOUS_COMMANDER.equals(uuid) && COMMANDER_ALIAS.equals(name);
+        /** {@code name} is then a translation key, and the row is nobody's skin. / 此时 name 为翻译键，该行不对应任何皮肤。 */
+        public boolean isAnonymousAlias() {
+            return ALIAS_ROW_UUID.equals(uuid) && TabletAnonymousAliases.isAliasKey(name);
         }
 
         private void write(PacketByteBuf buf) {
@@ -353,13 +360,15 @@ public record TabletSnapshot(
     }
 
     /**
-     * A null {@code senderUuid} marks an anonymous row; it carries only an optional fixed role alias.
+     * A null {@code senderUuid} marks an anonymous row; its name is empty ("???") or a registered alias key.
      * {@code signal} is the public channel's reception ({@code TabletPublicRules#signal}), 0 in faction channels.
-     * senderUuid 为 null 表示匿名行；匿名行最多携带一个固定的职业别名。signal 为公共频道的接收信号，阵营频道为 0。
+     * senderUuid 为 null 表示匿名行；其名字为空（「???」）或已注册的别名键。signal 为公共频道的接收信号，阵营频道为 0。
      */
     public record ChatRow(@Nullable UUID senderUuid, String senderName, String message, int signal) {
         public ChatRow {
-            if (senderName == null || (senderUuid == null && !COMMANDER_ALIAS.equals(senderName))) senderName = "";
+            if (senderName == null || (senderUuid == null && !TabletAnonymousAliases.isAliasKey(senderName))) {
+                senderName = "";
+            }
             message = message == null ? "" : message;
             signal = Math.max(0, signal);
         }
@@ -376,8 +385,9 @@ public record TabletSnapshot(
             return new ChatRow(null, "", message, signal);
         }
 
-        public boolean isAnonymousCommander() {
-            return senderUuid == null && COMMANDER_ALIAS.equals(senderName);
+        /** An anonymous row whose name is an alias translation key. / 名字为别名翻译键的匿名行。 */
+        public boolean isAnonymousAlias() {
+            return senderUuid == null && TabletAnonymousAliases.isAliasKey(senderName);
         }
 
         public boolean isAnonymous() {

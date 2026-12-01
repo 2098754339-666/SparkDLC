@@ -273,6 +273,8 @@ public abstract class WatheClientMixin {
             cir.setReturnValue(-1);
             return;
         }
+        // Commander: threats orange, the Commander grey, before the Morphling disguise colour.
+        // 指挥官：威胁为橙色，指挥官为灰色，优先于变形者伪装颜色。
         Integer commanderColor = CommanderClient.instinctColor(viewer, playerTarget, game);
         if (commanderColor != null) {
             cir.setReturnValue(commanderColor);
