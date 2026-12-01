@@ -43,11 +43,11 @@ public final class DualFacedService {
     /**
      * Stable contract: this role's win listener runs in this phase of Wathe's first-non-null
      * {@code CheckWinCondition}, before the Fiend Moment (and so before the Soul Moment, Koko, the Criminal Reasoner
-     * and every default-phase win). It answers only for this role's own finish; otherwise it returns {@code null} and
-     * every other win condition settles normally.
+     * and every default-phase win), inside the Stowaway win scope. It answers only for this role's own endgames (see
+     * {@link #checkWin}); otherwise it returns {@code null} and every other win condition settles normally.
      * 稳定契约：本职业的胜负监听器运行于 Wathe「首个非 null 生效」的 {@code CheckWinCondition} 的这一阶段，排在魔人时刻之前
-     * （因而也在亡魂时刻、可可、犯罪推理者与所有默认阶段胜利之前）。它只回答本职业自己的终局；否则返回 {@code null}，
-     * 其他所有胜利条件照常结算。
+     * （因而也在亡魂时刻、可可、犯罪推理者与所有默认阶段胜利之前）。它处于偷渡客胜负作用域内，只回答本职业自己的终局（见
+     * {@link #checkWin}）；否则返回 {@code null}，其他所有胜利条件照常结算。
      */
     public static final Identifier WIN_PHASE = SparkDLC.id("dual_faced_win");
 
@@ -302,11 +302,14 @@ public final class DualFacedService {
         DualFacedMusic.play(world, curtain ? SparkDlcSounds.DUAL_FACED_CURTAIN : SparkDlcSounds.DUAL_FACED_HARVEST);
     }
 
-    /** This role's own finishes only; {@code null} lets every other win settle normally. A dancer's finish stops the
-     * round itself, so it answers with a block that only keeps later listeners from acting on the stopped round.
-     * The sworn pair is a neutral team: it wins when it is all that is left, and never holds up anyone else.
-     * 只判定本职业自己的终局；返回 {@code null} 时其他胜利照常结算。独舞者终幕会自行结束本局，因此返回阻断，仅为防止
-     * 后续监听器再处理已结束的对局。影誓搭档是中立队伍：只剩他们时获胜，从不拖住其他阵营。 */
+    /** This role's own endgames. A dancer's finish stops the round itself, so it answers with a block that only keeps
+     * later listeners from acting on the stopped round; a living dancer otherwise holds up nobody (owner 2026-12-01).
+     * The sworn pair's curtain or harvest is its designed endgame: while both members live and anyone the settlement
+     * counts is still alive, it blocks every other win except TIME; with only the pair left, the pair wins. Outside
+     * these, {@code null} lets every other win settle normally.
+     * 本职业自己的终局。独舞者终幕会自行结束本局，因此返回阻断，仅为防止后续监听器再处理已结束的对局；除此之外存活的
+     * 独舞者不拖住任何人（所有者 2026-12-01）。影誓搭档的谢幕或收割是设计好的终局：两人都存活且仍有结算计入的玩家存活时，
+     * 阻断除时间耗尽外的所有其他胜利；只剩这对搭档时，搭档获胜。其余情况返回 {@code null}，其他胜利照常结算。 */
     public static @Nullable CheckWinCondition.WinResult checkWin(ServerWorld world, GameWorldComponent game,
                                                                   GameFunctions.WinStatus status) {
         if (game.getGameStatus() != GameWorldComponent.GameStatus.ACTIVE) return null;
@@ -321,7 +324,7 @@ public final class DualFacedService {
         if (gun == null || blade == null) return null;
         for (ServerPlayerEntity player : world.getPlayers()) {
             if (GameFunctions.isPlayerPlayingAndAlive(player) && !round.isBound(player.getUuid())
-                    && !SettlementExclusions.isExcluded(game, player.getUuid())) return null;
+                    && !SettlementExclusions.isExcluded(game, player.getUuid())) return CheckWinCondition.WinResult.block();
         }
         return CheckWinCondition.WinResult.neutralWin(gun, List.of(blade));
     }

@@ -60,8 +60,8 @@ public final class DualFacedSettlementGameTest implements FabricGameTest {
             test.assertTrue(blade.getInventory().contains(s -> s.isOf(WatheItems.REVOLVER)), "curtain gives blade the gun");
             test.assertEquals(1, gun.getStatusEffect(StatusEffects.SPEED).getAmplifier(), "curtain gives Speed II");
             test.assertTrue(round.gunShield && round.bladeShield, "each member has its own shield");
-            test.assertTrue(DualFacedService.checkWin(world, game, GameFunctions.WinStatus.PASSENGERS) == null,
-                    "a living passenger keeps the pair from winning without holding up anyone else");
+            var blocked = DualFacedService.checkWin(world, game, GameFunctions.WinStatus.PASSENGERS);
+            test.assertEquals(GameFunctions.WinStatus.NONE, blocked.status(), "living passenger blocks the pair");
             GameFunctions.killPlayer(civilian, false, blade, GameConstants.DeathReasons.KNIFE, true);
             var won = DualFacedService.checkWin(world, game, GameFunctions.WinStatus.KILLERS);
             test.assertEquals(GameFunctions.WinStatus.NEUTRAL, won.status(), "excluded survivors may live");

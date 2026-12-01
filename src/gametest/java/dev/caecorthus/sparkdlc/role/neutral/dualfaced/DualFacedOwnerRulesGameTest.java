@@ -28,10 +28,11 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Owner rules of 2026-12-01: a living Lone Dancer or sworn pair holds up nobody else's win, and the dancer's feigned
- * victims still count as alive; a partner's death nobody else caused, or a revenge target who leaves, spends the
- * survivor's anger; the shadow oath's linked death reaches an offline partner when they rejoin.
- * 所有者 2026-12-01 的规则：存活的独舞者或影誓搭档不拖住任何其他胜利，独舞者的假死受害者仍算存活；无人负责的搭档死亡或
+ * Owner rules of 2026-12-01: a living Lone Dancer holds up nobody else's win (the sworn pair's curtain and harvest
+ * still do, inside the win event), and the dancer's feigned victims still count as alive; a partner's death nobody
+ * else caused, or a revenge target who leaves, spends the survivor's anger; the shadow oath's linked death reaches an
+ * offline partner when they rejoin.
+ * 所有者 2026-12-01 的规则：存活的独舞者不拖住任何其他胜利（影誓搭档的谢幕与收割仍会在胜负事件内阻断），独舞者的假死受害者仍算存活；无人负责的搭档死亡或
  * 复仇对象离开都会使幸存者愤怒平息；影誓同归会在离线搭档重新加入时补上。
  */
 public final class DualFacedOwnerRulesGameTest implements FabricGameTest {
@@ -70,7 +71,7 @@ public final class DualFacedOwnerRulesGameTest implements FabricGameTest {
     }
 
     @GameTest(templateName = EMPTY_STRUCTURE)
-    public void theSwornPairWinsOnlyWhenAloneAndNeverBlocks(TestContext context) throws ReflectiveOperationException {
+    public void theCurtainHoldsTheRoundInsideTheWinEvent(TestContext context) throws ReflectiveOperationException {
         new Round(context).run((round, game) -> {
             ServerPlayerEntity gun = round.join(DualFacedRoles.resolve(DualFacedRoles.INITIAL));
             ServerPlayerEntity blade = round.join(DualFacedRoles.resolve(DualFacedRoles.INITIAL));
@@ -79,13 +80,16 @@ public final class DualFacedOwnerRulesGameTest implements FabricGameTest {
             round.state.reset(18);
             DualFacedService.onOath(gun, blade);
             round.state.kills = 4;
-            check(DualFacedService.checkWin(round.world, game, GameFunctions.WinStatus.NONE) == null,
-                    "the curtain leaves the round to the other factions while they live");
-            check(round.state.phase == DualFacedRound.Phase.CURTAIN, "the curtain started");
             GameFunctions.killPlayer(civilian, false, killer, GameConstants.DeathReasons.KNIFE, true);
+            check(round.state.phase == DualFacedRound.Phase.CURTAIN, "the curtain started");
             round.tickWinCheck();
-            check(round.results.getWinStatus() == GameFunctions.WinStatus.KILLERS,
-                    "the killers win although the pair lives");
+            check(game.getGameStatus() == GameWorldComponent.GameStatus.ACTIVE,
+                    "the curtain holds the killers' win while the killer lives");
+            GameFunctions.killPlayer(killer, false, gun, GameConstants.DeathReasons.GUN, true);
+            round.tickWinCheck();
+            check(game.getGameStatus() == GameWorldComponent.GameStatus.STOPPING
+                    && round.results.didWin(gun.getUuid()) && round.results.didWin(blade.getUuid()),
+                    "with only the pair left, both members win");
         });
         context.complete();
     }
