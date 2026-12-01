@@ -579,6 +579,10 @@ public final class SparkDlcComponents
         // 狮身豪 Sphinx Hao (2026-11-17) infections and 豪气冲天 window, appended last, after the Charon's Soul Moment.
         // 狮身豪（2026-11-17）的感染与豪气冲天窗口，追加在最后，位于卡戎亡魂时刻之后。
         registry.register(SphinxHaoWorldComponent.KEY, SphinxHaoWorldComponent::new);
+        // Bell Ringer placed bells (one per placer, saved for crash cleanup), appended last, after Sphinx Hao.
+        // 敲钟人放置的钟（每位放置者一口，保存以便崩溃后清理），追加在最后，位于狮身豪之后。
+        registry.register(dev.caecorthus.sparkdlc.role.killer.bellringer.PlacedBellWorldComponent.KEY,
+                dev.caecorthus.sparkdlc.role.killer.bellringer.PlacedBellWorldComponent::new);
     }
 
     @Override

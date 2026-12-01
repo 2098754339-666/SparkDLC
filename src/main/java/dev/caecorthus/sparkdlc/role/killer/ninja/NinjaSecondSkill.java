@@ -23,6 +23,18 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * The Ninja's second skill, Focus, sent by its own C2S key payload. Ready 60 s after the role is assigned, then on a
+ * 45 s cooldown from each use. Refused while stunned, held by a grapple, silenced, role-skill blocked or feared. Using
+ * it drops the grapple hook and the item in use and holds the Ninja in place for 10 s (the shared Control Expert input
+ * lock on the client, a position anchor on the server). When the hold ends it clears the parry window, the parry
+ * cooldown and the kunai cooldown and grants Speed V for 10 s. Leaving the round, dying, losing the role or
+ * disconnecting releases the hold without the reward.
+ * 忍者的第二技能“专注”，由其专属的 C2S 按键负载触发。获得职业 60 秒后可用，此后每次使用后冷却 45 秒。被眩晕、被钩索拉住、
+ * 被沉默、职业技能被封锁或处于恐惧时无法使用。使用时收回钩索、中断正在使用的物品，并将忍者定身 10 秒（客户端用控制专家共享的
+ * 输入锁，服务端用位置锚点）。定身结束时清除格挡窗口、格挡冷却与苦无冷却，并给予 10 秒速度 V。离开对局、死亡、失去职业或
+ * 断线都会解除定身且不给奖励。
+ */
 public final class NinjaSecondSkill {
     private static final int HOLD_TICKS = 200;
     private static final Map<UUID, State> STATES = new HashMap<>();
