@@ -20,11 +20,13 @@ import java.util.Set;
  * the pair whose human-caused lethal death reason is in {@link #HUMAN_LETHAL_REASONS} kills a duelist is force-killed
  * with {@link SparkDlcDeathReasons#DUEL_INTERFERENCE}. Ordinary non-lethal hits and non-damage kills never trigger
  * it. The attacker's kill is forced and trait-terminal, so their traits and every shield are bypassed; the
- * victim's damage still resolves.
+ * victim's damage still resolves. When the interferer is good for the Knight and kills the Knight's target, the Knight
+ * dies as well, with {@link SparkDlcDeathReasons#DUEL_TARGET_STOLEN}.
  * 决斗干扰规则：决斗变量（{@link KnightDuelWorldComponent#active()} 为 1）期间，局外玩家以
  * {@link #HUMAN_LETHAL_REASONS} 中的人为致死原因击杀决斗者时，会以
  * {@link SparkDlcDeathReasons#DUEL_INTERFERENCE} 强制击杀该玩家。普通非致命攻击与非伤害类死亡不会触发。攻击者的
- * 死亡为强制且是词条的终结原因，绕过其词条与一切护盾；受害者的伤害仍正常结算。
+ * 死亡为强制且是词条的终结原因，绕过其词条与一切护盾；受害者的伤害仍正常结算。若干扰者对骑士而言是好人且杀死了骑士的决斗
+ * 目标，骑士也会以 {@link SparkDlcDeathReasons#DUEL_TARGET_STOLEN} 死亡。
  */
 public final class KnightDuelInterference {
     /**
@@ -105,14 +107,20 @@ public final class KnightDuelInterference {
                 && KnightRules.isGoodForKnight(attacker, GameWorldComponent.KEY.get(world))
                 ? world.getPlayerByUuid(duel.knight()) instanceof ServerPlayerEntity player ? player : null
                 : null;
-        punish(attacker);
+        punish(attacker, SparkDlcDeathReasons.DUEL_INTERFERENCE);
         return knight;
     }
 
+    /**
+     * Called after Wathe's {@code killPlayer} returns: when a good interferer actually killed the Knight's target, the
+     * Knight dies too, with {@link SparkDlcDeathReasons#DUEL_TARGET_STOLEN} (the Knight did not interfere himself).
+     * 在 Wathe 的 {@code killPlayer} 返回后调用：好人干扰者确实杀死了骑士的决斗目标时，骑士也随之死亡，死因为
+     * {@link SparkDlcDeathReasons#DUEL_TARGET_STOLEN}（骑士本人并未干扰决斗）。
+     */
     public static void afterKill(ServerPlayerEntity victim, @Nullable ServerPlayerEntity knight) {
         if (knight != null && GameWorldComponent.KEY.get(victim.getWorld()).isPlayerDead(victim.getUuid())
                 && !SparkTraitsApi.isLastStandDeathIntercepted(victim)) {
-            punish(knight);
+            punish(knight, SparkDlcDeathReasons.DUEL_TARGET_STOLEN);
         }
     }
 
@@ -128,11 +136,11 @@ public final class KnightDuelInterference {
         return duel.active() && duel.isDuelist(victim.getUuid()) && !duel.isDuelist(attacker.getUuid());
     }
 
-    private static void punish(ServerPlayerEntity attacker) {
-        if (!GameFunctions.isPlayerPlayingAndAlive(attacker)) {
+    private static void punish(ServerPlayerEntity player, Identifier reason) {
+        if (!GameFunctions.isPlayerPlayingAndAlive(player)) {
             return;
         }
-        // Forced + terminal: bypasses the attacker's traits and every shield. / 强制 + 终结：绕过攻击者的词条与一切护盾。
-        GameFunctions.killPlayer(attacker, true, null, SparkDlcDeathReasons.DUEL_INTERFERENCE, true);
+        // Forced + terminal: bypasses the player's traits and every shield. / 强制 + 终结：绕过该玩家的词条与一切护盾。
+        GameFunctions.killPlayer(player, true, null, reason, true);
     }
 }

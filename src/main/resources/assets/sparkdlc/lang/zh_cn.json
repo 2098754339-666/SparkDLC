@@ -2271,6 +2271,7 @@
   "death_reason.sparkdlc.duel_suicide": "自裁",
   "death_reason.sparkdlc.duel_failed": "决斗失败",
   "death_reason.sparkdlc.duel_interference": "破坏决斗规则",
+  "death_reason.sparkdlc.duel_target_stolen": "决斗目标被夺",
   "death_reason.sparkdlc.cerebellum": "小脑",
   "gui.sparkdlc.judge.title": "审判",
   "gui.sparkdlc.judge.cost_warning": "打开或取消免费。每次有效审判消耗%s金币，即使失败也不退还。",

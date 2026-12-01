@@ -2271,6 +2271,7 @@
   "death_reason.sparkdlc.duel_suicide": "Self-execution",
   "death_reason.sparkdlc.duel_failed": "Duel lost",
   "death_reason.sparkdlc.duel_interference": "Duel interference",
+  "death_reason.sparkdlc.duel_target_stolen": "Duel target stolen",
   "death_reason.sparkdlc.cerebellum": "Cerebellum",
   "gui.sparkdlc.judge.title": "Judgment",
   "gui.sparkdlc.judge.cost_warning": "Opening/canceling is free. Each valid attempt costs %s coins, even if unsuccessful.",
