@@ -198,6 +198,8 @@ public final class XiaKeGameTest implements FabricGameTest {
                 test.assertFalse(XiaKeInquest.submit(actor, new XiaKePackets.Submit(token, GameConstants.DeathReasons.KNIFE,
                         killer.getUuid(), WatheRoles.CIVILIAN.identifier())), "current role is the wrong answer");
                 test.assertEquals(300, shop.getBalance(), "wrong verdict still costs 150");
+                // Back on the killer side: only a killer outside the good side is executed.
+                game.state.addRole(killer, WatheRoles.KILLER);
                 test.assertTrue(XiaKeInquest.submit(actor, answer(actor, body, killer)), "same corpse can be guessed again");
                 test.assertEquals(150, shop.getBalance(), "correct verdict costs 150");
                 IronManPlayerComponent.KEY.get(killer).applyBuff();
@@ -217,6 +219,55 @@ public final class XiaKeGameTest implements FabricGameTest {
                 test.assertTrue(game.state.isPlayerDead(killer.getUuid()), "psycho and iron-man shields cannot block execution");
                 test.assertFalse(game.state.isPlayerDead(escapingKiller.getUuid()), "Last Escape prevents execution");
                 test.assertTrue(SparkTraitsApi.isLastEscapeActive(escapingKiller), "execution triggers the actual Last Escape trait");
+            } finally {
+                GameRecordManager.endMatch(game.world);
+            }
+        }
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void inquestSparesTheGoodSideAndChargesNothingForUnavailableSuspects(TestContext test) {
+        try (var game = new Round(test)) {
+            FakePlayer actor = game.add(role(), 0, 0);
+            FakePlayer goodKiller = game.add(WatheRoles.CIVILIAN, 0, 2);
+            FakePlayer killer = game.add(WatheRoles.KILLER, 0, 3);
+            FakePlayer goodVictim = game.add(WatheRoles.CIVILIAN, 1, 1);
+            FakePlayer selfVictim = game.add(WatheRoles.CIVILIAN, -1, 1);
+            FakePlayer killerVictim = game.add(WatheRoles.CIVILIAN, 1, -1);
+            FakePlayer laterVictim = game.add(WatheRoles.CIVILIAN, -1, -1);
+            GameRecordManager.startMatch(game.world, game.state);
+            try {
+                var shop = PlayerShopComponent.KEY.get(actor);
+                shop.setBalance(1000);
+                GameFunctions.killPlayer(goodVictim, true, goodKiller, GameConstants.DeathReasons.KNIFE);
+                test.assertTrue(XiaKeInquest.submit(actor, new XiaKePackets.Submit(XiaKeInquest.open(actor, game.body(goodVictim)),
+                        GameConstants.DeathReasons.KNIFE, goodKiller.getUuid(), WatheRoles.CIVILIAN.identifier())),
+                        "a good-side killer can be named correctly");
+                test.assertEquals(850, shop.getBalance(), "a correct verdict on the good side still costs 150");
+                GameFunctions.killPlayer(selfVictim, true, actor, GameConstants.DeathReasons.KNIFE);
+                test.assertTrue(XiaKeInquest.submit(actor, new XiaKePackets.Submit(XiaKeInquest.open(actor, game.body(selfVictim)),
+                        GameConstants.DeathReasons.KNIFE, actor.getUuid(), XiaKe.ID)), "the Xia Ke can name himself");
+                test.assertEquals(700, shop.getBalance(), "a correct verdict on himself still costs 150");
+
+                GameFunctions.killPlayer(killerVictim, true, killer, GameConstants.DeathReasons.KNIFE);
+                UUID token = XiaKeInquest.open(actor, game.body(killerVictim));
+                test.assertFalse(XiaKeInquest.submit(actor, new XiaKePackets.Submit(token, GameConstants.DeathReasons.KNIFE,
+                        goodVictim.getUuid(), WatheRoles.CIVILIAN.identifier())), "a dead suspect is refused");
+                test.assertEquals(700, shop.getBalance(), "a dead suspect costs nothing");
+                test.assertTrue(XiaKeInquest.submit(actor, new XiaKePackets.Submit(token, GameConstants.DeathReasons.KNIFE,
+                        killer.getUuid(), WatheRoles.KILLER.identifier())), "the session stays open after a refusal");
+                test.assertEquals(550, shop.getBalance(), "the real verdict costs 150");
+                GameFunctions.killPlayer(laterVictim, true, killer, GameConstants.DeathReasons.KNIFE);
+                test.assertFalse(XiaKeInquest.submit(actor, answer(actor, game.body(laterVictim), killer)),
+                        "a suspect already awaiting execution is refused");
+                test.assertEquals(550, shop.getBalance(), "an already-sentenced suspect costs nothing");
+
+                game.clock.setTime(game.start + 100);
+                XiaKeInquest.tick(game.world);
+                test.assertTrue(game.state.isPlayerDead(killer.getUuid()), "the killer-side killer is executed");
+                test.assertFalse(game.state.isPlayerDead(goodKiller.getUuid()), "a good-side killer is never executed");
+                test.assertFalse(game.state.isPlayerDead(actor.getUuid()), "the Xia Ke never executes himself");
             } finally {
                 GameRecordManager.endMatch(game.world);
             }

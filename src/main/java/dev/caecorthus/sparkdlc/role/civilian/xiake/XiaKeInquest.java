@@ -1,6 +1,8 @@
 package dev.caecorthus.sparkdlc.role.civilian.xiake;
 
 import com.mojang.authlib.GameProfile;
+import dev.caecorthus.sparkdlc.faction.api.FactionIds;
+import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import dev.caecorthus.sparkdlc.record.DeathSnapshot;
 import dev.caecorthus.sparkdlc.role.AbilityLocks;
 import dev.caecorthus.sparkdlc.role.FeigningVictims;
@@ -101,6 +103,16 @@ final class XiaKeInquest {
         if (session == null || session.world() != world || !session.token().equals(guess.token())
                 || !canInvestigate(player) || !(world.getEntity(session.body()) instanceof PlayerBodyEntity body)
                 || !inReach(player, body) || !session.evidence().equals(readEvidence(body))) return false;
+        // A verdict on a suspect who is offline, dead or already sentenced could never execute anyone, so it is refused
+        // before the fee, whatever its answer, and the session stays open for another pick. Judged on the named suspect,
+        // not on the real killer, so the refusal says nothing about whether the verdict was right.
+        // 对已离线、已死亡或已被判处决的嫌疑人下判定永远不会处决任何人，因此无论答案对错都在收费前拒绝，并保留会话以便重选。
+        // 依据的是所指认的嫌疑人而非真正的凶手，因此拒绝不会透露判定是否正确。
+        String unavailable = unavailableSuspect(world, guess.killer());
+        if (unavailable != null) {
+            player.sendMessage(Text.translatable(unavailable), true);
+            return false;
+        }
         SESSIONS.remove(player.getUuid());
         PlayerShopComponent shop = PlayerShopComponent.KEY.get(player);
         if (shop.getBalance() < PRICE) {
@@ -111,17 +123,41 @@ final class XiaKeInquest {
         Evidence evidence = session.evidence();
         boolean correct = evidence.cause().equals(guess.cause()) && evidence.killer().equals(guess.killer())
                 && evidence.role().equals(guess.role());
-        player.sendMessage(Text.translatable(correct ? "message.sparkdlc.xia_ke.correct"
-                : "message.sparkdlc.xia_ke.wrong"), true);
-        if (!correct) return false;
-        if (world.getPlayerByUuid(evidence.killer()) instanceof ServerPlayerEntity killer
-                && GameFunctions.isPlayerPlayingAndAlive(killer)) {
-            var executions = PENDING.computeIfAbsent(world, ignored -> new HashMap<>());
-            if (executions.putIfAbsent(evidence.killer(), world.getTime() + 100) == null) {
-                killer.sendMessage(Text.translatable("message.sparkdlc.xia_ke.warning"), false);
-            }
+        if (!correct) {
+            player.sendMessage(Text.translatable("message.sparkdlc.xia_ke.wrong"), true);
+            return false;
         }
+        // unavailableSuspect just confirmed the named (here: the real) killer is online, alive and not yet queued.
+        // unavailableSuspect 刚确认所指认的（此处即真正的）凶手在线、存活且尚未排队。
+        ServerPlayerEntity killer = (ServerPlayerEntity) world.getPlayerByUuid(evidence.killer());
+        if (!executable(player, killer)) {
+            player.sendMessage(Text.translatable("message.sparkdlc.xia_ke.correct_spared"), true);
+            return true;
+        }
+        player.sendMessage(Text.translatable("message.sparkdlc.xia_ke.correct"), true);
+        PENDING.computeIfAbsent(world, ignored -> new HashMap<>()).put(evidence.killer(), world.getTime() + 100);
+        killer.sendMessage(Text.translatable("message.sparkdlc.xia_ke.warning"), false);
         return true;
+    }
+
+    /** The refusal message key for a suspect no verdict could execute, or null. / 无法被任何判定处决的嫌疑人的拒绝提示键，否则为 null。 */
+    private static @Nullable String unavailableSuspect(ServerWorld world, UUID suspect) {
+        if (!(world.getPlayerByUuid(suspect) instanceof ServerPlayerEntity online)
+                || !GameFunctions.isPlayerPlayingAndAlive(online)) return "message.sparkdlc.xia_ke.suspect_gone";
+        Map<UUID, Long> executions = PENDING.get(world);
+        return executions != null && executions.containsKey(suspect) ? "message.sparkdlc.xia_ke.already_sentenced" : null;
+    }
+
+    /**
+     * Owner decision 2026-12-01 (只处决非好人阵营): only a killer outside the good side is executed, never the Xia Ke
+     * himself. "Good side" is the effective civilian faction ({@code SparkFactionApi.resolveEffectiveFaction}), the
+     * check the other civilian-side rules use, so a recruited or converted player counts by the side he plays now.
+     * 所有者决定 2026-12-01（只处决非好人阵营）：只处决不属于好人阵营的凶手，绝不处决侠客本人。“好人阵营”即有效阵营为平民
+     * （{@code SparkFactionApi.resolveEffectiveFaction}），与其他平民侧规则所用的判断一致，因此被招募或被转化的玩家按其当前所在阵营计。
+     */
+    static boolean executable(ServerPlayerEntity xiaKe, ServerPlayerEntity killer) {
+        return !killer.getUuid().equals(xiaKe.getUuid()) && !FactionIds.CIVILIAN.equals(
+                SparkFactionApi.resolveEffectiveFaction(killer, GameWorldComponent.KEY.get(killer.getWorld())));
     }
 
     static void tick(ServerWorld world) {
@@ -136,8 +172,11 @@ final class XiaKeInquest {
             if (execution.getValue() > world.getTime()) continue;
             UUID target = execution.getKey();
             it.remove();
+            // The side is read again at the deadline: a killer who joined the good side meanwhile is spared.
+            // 到期时再次读取阵营：期间加入好人阵营的凶手不会被处决。
             if (world.getPlayerByUuid(target) instanceof ServerPlayerEntity victim
-                    && GameFunctions.isPlayerPlayingAndAlive(victim)) {
+                    && GameFunctions.isPlayerPlayingAndAlive(victim) && !FactionIds.CIVILIAN.equals(
+                            SparkFactionApi.resolveEffectiveFaction(victim, GameWorldComponent.KEY.get(world)))) {
                 GameFunctions.killPlayer(victim, true, null, XiaKe.EXECUTION, true);
             }
         }
