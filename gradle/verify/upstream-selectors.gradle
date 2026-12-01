@@ -1858,19 +1858,6 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
         ],
         [
-                // Dual-Faced finale: MurderGameMode#tickServerGameLoop's CheckWinCondition dispatch.
-                // 双面怜人终局：MurderGameMode#tickServerGameLoop 中 CheckWinCondition 的分派。
-                configName: "role.neutral.dualfaced.MurderGameModeDualFacedWinMixin",
-                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/MurderGameModeDualFacedWinMixin.class",
-                handler: "sparkdlc\$resolveFinale",
-                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
-                selector: "tickServerGameLoop(Lnet/minecraft/class_3218;Ldev/doctor4t/wathe/cca/GameWorldComponent;)V",
-                atTarget: "Ldev/doctor4t/wathe/api/event/CheckWinCondition;checkWin(Lnet/minecraft/class_3218;Ldev/doctor4t/wathe/cca/GameWorldComponent;Ldev/doctor4t/wathe/game/GameFunctions\$WinStatus;)Ldev/doctor4t/wathe/api/event/CheckWinCondition\$WinResult;",
-                providerEntry: "dev/doctor4t/wathe/game/gamemode/MurderGameMode.class",
-                providerMethod: "tickServerGameLoop",
-                providerDescriptor: "(Lnet/minecraft/class_3218;Ldev/doctor4t/wathe/cca/GameWorldComponent;)V"
-        ],
-        [
                 // Commander: a knife-stab kill names the knife for the threat settlement's cooldown halving.
                 // 指挥官：匕首刺杀为威胁结算的冷却减半指明匕首。
                 configName: "role.killer.commander.CommanderThreatKnifeMixin",
