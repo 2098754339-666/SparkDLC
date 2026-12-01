@@ -21,15 +21,21 @@ import dev.doctor4t.wathe.game.GameConstants;
 import dev.doctor4t.wathe.game.GameFunctions;
 import dev.doctor4t.wathe.game.rotation.RoleCategory;
 import dev.doctor4t.wathe.index.WatheItems;
+import dev.doctor4t.wathe.index.tag.WatheItemTags;
 import dev.doctor4t.wathe.record.GameRecordManager;
+import dev.doctor4t.wathe.util.GunShootPayload;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
@@ -138,13 +144,36 @@ public final class XiaKeGameTest implements FabricGameTest {
             test.assertEquals(100, ExactItemCooldowns.remainingTicks(victim, WatheItems.KNIFE), "5 s item lock");
             test.assertEquals(200, ExactItemCooldowns.remainingTicks(actor, SparkDlcItems.gunOfBenevolence()), "10 s shot cooldown");
             test.assertFalse(game.state.isPlayerDead(victim.getUuid()), "gun is nonlethal");
-            actor.setStackInHand(Hand.MAIN_HAND, net.minecraft.item.ItemStack.EMPTY);
+            actor.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
             var dropped = new ItemEntity(game.world, actor.getX(), actor.getY(), actor.getZ(), WatheItems.REVOLVER.getDefaultStack());
             dropped.onPlayerCollision(actor);
             test.assertFalse(actor.getInventory().contains(stack -> stack.isOf(WatheItems.REVOLVER)), "Xia Ke cannot pick up guns");
             GameFunctions.killPlayer(actor, false, victim, GameConstants.DeathReasons.GUN);
             test.assertTrue(!game.world.getEntitiesByClass(ItemEntity.class, actor.getBoundingBox().expand(3),
                     item -> item.getStack().isOf(WatheItems.REVOLVER)).isEmpty(), "Xia Ke drops a plain revolver upon death");
+        }
+        test.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void benevolenceGunIsNoWatheGun(TestContext test) {
+        try (var game = new Round(test)) {
+            FakePlayer actor = game.add(role(), 0, 0);
+            FakePlayer target = game.add(WatheRoles.KILLER, 0, 2);
+            ItemStack gun = SparkDlcItems.gunOfBenevolence().getDefaultStack();
+            test.assertFalse(gun.isIn(WatheItemTags.GUNS), "the 仁之枪 stays out of wathe:guns");
+            actor.setStackInHand(Hand.MAIN_HAND, gun);
+            var context = new ShotContext(game.world.getServer(), actor, ServerPlayNetworking.getSender(actor));
+            new GunShootPayload.Receiver().receive(new GunShootPayload(target.getId()), context);
+            test.assertFalse(game.state.isPlayerDead(target.getUuid()), "a forged wathe:gunshoot with the 仁之枪 kills no one");
+            actor.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+            new ItemEntity(game.world, actor.getX(), actor.getY(), actor.getZ(), WatheItems.REVOLVER.getDefaultStack())
+                    .onPlayerCollision(actor);
+            test.assertFalse(actor.getInventory().contains(stack -> stack.isOf(WatheItems.REVOLVER)),
+                    "Xia Ke still cannot pick up guns");
+            new ItemEntity(game.world, actor.getX(), actor.getY(), actor.getZ(), gun.copy()).onPlayerCollision(actor);
+            test.assertTrue(actor.getInventory().contains(stack -> stack.isOf(SparkDlcItems.gunOfBenevolence())),
+                    "Xia Ke can pick his own 仁之枪 up again");
         }
         test.complete();
     }
@@ -199,6 +228,9 @@ public final class XiaKeGameTest implements FabricGameTest {
         return new XiaKePackets.Submit(XiaKeInquest.open(actor, corpse), GameConstants.DeathReasons.KNIFE,
                 killer.getUuid(), WatheRoles.KILLER.identifier());
     }
+
+    private record ShotContext(MinecraftServer server, ServerPlayerEntity player,
+                               PacketSender responseSender) implements ServerPlayNetworking.Context {}
 
     private static void attack(FakePlayer actor, FakePlayer target) {
         AttackEntityCallback.EVENT.invoker().interact(actor, actor.getWorld(), Hand.MAIN_HAND, target, null);

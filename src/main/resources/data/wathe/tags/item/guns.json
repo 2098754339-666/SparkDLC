@@ -4,7 +4,6 @@
     "sparkdlc:serial_pistol",
     "sparkdlc:serial_left_pistol",
     "sparkdlc:bandit_revolver",
-    "sparkdlc:double_barrel_shotgun",
-    "sparkdlc:gun_of_benevolence"
+    "sparkdlc:double_barrel_shotgun"
   ]
 }
