@@ -4709,7 +4709,10 @@ before the server's zero sync. Stun effects are attributed to the Control Expert
 effects the stun itself introduced are removed on a terminal (not Last Stand-intercepted) death,
 reset, finalize, or disconnect. The Control Expert is non-lethal: no item calls `killPlayer`,
 the Taser never joins `wathe:guns` or `GunShootPayload`, and the Shock Device is a role-owned
-entity, never Wathe's grenade. Wathe's
+entity, never Wathe's grenade. A Shock Device already thrown still stuns after its thrower died, left or stopped
+participating mid-flight (T-0069, as the Holy Flash): targets are then judged by
+`ControlExpertTargeting.canAffectWithoutActor` (no faction veto, Last Escape honoured, active Vendetta endpoints
+untouched), the same rule decides who stops it, and the stun is credited to the owner while still present. Wathe's
 gun packet sees the Control Expert as its native Vigilante only through
 `mixin/role/civilian/controlexpert/ControlExpertPoliceGunMixin` (OR-wrapped `isRole`, no `@Redirect`). The
 stun's input lock is client-side; the server denies item use, interactions, and the listed C2S
