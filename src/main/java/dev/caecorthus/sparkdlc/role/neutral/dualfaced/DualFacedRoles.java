@@ -57,7 +57,7 @@ public final class DualFacedRoles {
         return is(role, INITIAL) || isOathRole(role);
     }
 
-    static boolean isOathRole(@Nullable Role role) {
+    public static boolean isOathRole(@Nullable Role role) {
         return is(role, GUN) || is(role, BLADE);
     }
 }

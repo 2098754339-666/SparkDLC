@@ -4,7 +4,9 @@ import dev.caecorthus.sparkdlc.client.hooks.AbilityKeyBridge;
 import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedAbilityC2SPacket;
 import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPair;
 import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRoles;
+import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.doctor4t.wathe.api.Role;
+import dev.doctor4t.wathe.api.WatheRoles;
 import dev.doctor4t.wathe.api.event.GetInstinctHighlight;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.client.WatheClient;
@@ -52,6 +54,14 @@ public final class DualFacedClient {
         if (DualFacedRoles.seesPartner(role) && other.getUuid().equals(pair.partner())
                 || DualFacedRoles.is(role, DualFacedRoles.AVENGER) && pair.reveals(other.getUuid(), viewer.getWorld().getTime())) {
             return GetInstinctHighlight.HighlightResult.always(role.color(), GetInstinctHighlight.HighlightResult.PRIORITY_HIGH);
+        }
+        if ((DualFacedRoles.isOathRole(role) || DualFacedRoles.is(role, DualFacedRoles.DANCER))
+                && !GameFunctions.isPlayerSpectatingOrCreative(other) && !other.isInvisible()
+                && !other.isInvisibleTo(viewer) && !SparkTraitsApi.isInstinctHidden(viewer, other)) {
+            // A low-priority keyed outline keeps explicit reveals and instinct hides in control.
+            // 新增按键描边使用低优先级，已有的专属透视和本能屏蔽仍然优先。
+            return GetInstinctHighlight.HighlightResult.withKeybind(
+                    WatheRoles.CIVILIAN.color(), GetInstinctHighlight.HighlightResult.PRIORITY_LOW);
         }
         return null;
     }
