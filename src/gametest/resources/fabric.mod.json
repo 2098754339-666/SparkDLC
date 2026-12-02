@@ -31,7 +31,8 @@
       "dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedOwnerRulesGameTest",
       "dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveGameTest",
       "dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeSavedDataGameTest",
-      "dev.caecorthus.sparkdlc.trait.assignment.RoleRequiredTraitsGameTest"
+      "dev.caecorthus.sparkdlc.trait.assignment.RoleRequiredTraitsGameTest",
+      "dev.caecorthus.sparkdlc.gametest.MagicianPuppetBodyGameTest"
     ],
     "client": [
       "dev.caecorthus.sparkdlc.gametest.SparkDlcClientAudit",
