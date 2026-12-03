@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.role.killer.specter;
 
+import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
+
 import dev.caecorthus.sparkdlc.faction.api.FactionIds;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
@@ -249,7 +251,7 @@ public final class SpecterRules {
         PlayerEntity nearest = null;
         double nearestSquared = MARK_RANGE * MARK_RANGE;
         for (PlayerEntity target : caster.getWorld().getPlayers()) {
-            if (!isMarkable(caster, target) || !caster.canSee(target)) {
+            if (!isMarkable(caster, target) || !caster.canSee(target) || !DirectSkillTargeting.allows(caster, target)) {
                 continue;
             }
             Optional<Vec3d> hit = target.getBoundingBox()

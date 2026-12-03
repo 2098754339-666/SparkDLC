@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.role.killer.witchmaiden.wither;
 
+import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
+
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesRoleIds;
 import dev.caecorthus.sparkdlc.role.civilian.seeker.hit.SeekerDamageRules;
@@ -86,7 +88,7 @@ public final class MiniWitherTargeting {
      * 阵营核心的影响否决，加上巫女所有武器都遵守的复仇者隔离。
      */
     public static boolean mayAffect(ServerPlayerEntity owner, ServerPlayerEntity target, GameWorldComponent game) {
-        if (!SparkFactionApi.canAffectPlayer(owner, target, MiniWitherRules.AFFECT_ACTION, game)) {
+        if (!DirectSkillTargeting.canAffect(owner, target, MiniWitherRules.AFFECT_ACTION, game)) {
             return false;
         }
         boolean ownerVendetta = VendettaInteractionService.isActiveVendetta(owner);

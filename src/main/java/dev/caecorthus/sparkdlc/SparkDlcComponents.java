@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc;
 
 import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPair;
+import dev.caecorthus.sparkdlc.role.neutral.stowaway.StowawayPlayerComponent;
 
 import dev.caecorthus.sparkdlc.collision.PlayerCollisionGraceWorldComponent;
 import dev.caecorthus.sparkdlc.component.PerfumerPlayerComponent;
@@ -538,6 +539,9 @@ public final class SparkDlcComponents
         registry.beginRegistration(PlayerEntity.class, DualFacedPair.KEY)
                 .respawnStrategy(RespawnCopyStrategy.NEVER_COPY)
                 .end(DualFacedPair::new);
+        registry.beginRegistration(PlayerEntity.class, StowawayPlayerComponent.KEY)
+                .respawnStrategy(RespawnCopyStrategy.NEVER_COPY)
+                .end(StowawayPlayerComponent::new);
     }
 
     @Override

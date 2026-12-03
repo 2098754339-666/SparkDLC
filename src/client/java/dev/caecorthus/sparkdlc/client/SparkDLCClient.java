@@ -124,6 +124,8 @@ import dev.caecorthus.sparkdlc.client.role.neutral.koko.KokoClient;
 import dev.caecorthus.sparkdlc.client.role.neutral.pathogen.PathogenClientHooks;
 import dev.caecorthus.sparkdlc.client.role.neutral.shadowjester.ShadowJesterShowdownMusicController;
 import dev.caecorthus.sparkdlc.client.role.neutral.stowaway.StowawaySensesClient;
+import dev.caecorthus.sparkdlc.client.role.neutral.stowaway.StowawaySkillsClient;
+import dev.caecorthus.sparkdlc.role.neutral.stowaway.StowawayRules;
 import dev.caecorthus.sparkdlc.client.role.neutral.taotie.TaotieHeadClientHooks;
 import dev.caecorthus.sparkdlc.client.role.neutral.vulture.SkateboardClient;
 import dev.caecorthus.sparkdlc.client.role.neutral.vulture.VultureSuperCurseClientHooks;
@@ -582,6 +584,7 @@ public final class SparkDLCClient implements ClientModInitializer {
         FisherClient.register();
         dev.caecorthus.sparkdlc.client.role.neutral.fiend.FiendClient.init();
         StowawaySensesClient.register();
+        StowawaySkillsClient.register();
         BlindClient.register();
         dev.caecorthus.sparkdlc.client.role.civilian.saint.HolyFlashAudioClient.register();
         // The Saint's drop key on a held gun (owner 2026-11-28). / 圣徒对手持枪械的丢弃键（所有者 2026-11-28）。
@@ -770,6 +773,8 @@ public final class SparkDLCClient implements ClientModInitializer {
                     if (MagicianKeyRepeatGuard.accept() && ClientPlayNetworking.canSend(UseMagicianAbilityC2SPacket.ID)) {
                         ClientPlayNetworking.send(new UseMagicianAbilityC2SPacket(UseMagicianAbilityC2SPacket.ADVANCE));
                     }
+                } else if (StowawayRules.isStowaway(role)) {
+                    StowawaySkillsClient.press(client, false);
                 } else if (DualFacedClient.ownsKey(role)) {
                     DualFacedClient.press();
                 } else if (dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.isRole(role)) {

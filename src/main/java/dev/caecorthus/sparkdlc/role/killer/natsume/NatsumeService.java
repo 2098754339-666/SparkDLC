@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.role.killer.natsume;
 
+import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
+
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesSilenceBridge;
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesTaotieSeekerBridge;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
@@ -110,7 +112,7 @@ public final class NatsumeService {
         List<UUID> ids = new ArrayList<>();
         List<String> names = new ArrayList<>();
         for (ServerPlayerEntity target : caster.getServerWorld().getPlayers()) {
-            if (active(target)) {
+            if (active(target) && DirectSkillTargeting.allows(caster, target)) {
                 ids.add(target.getUuid());
                 names.add(target.getGameProfile().getName());
             }
@@ -122,7 +124,8 @@ public final class NatsumeService {
         var types = PlayerMoodComponent.Task.values();
         if (taskIndex < 0 || taskIndex >= types.length || !mayUse(caster)) return;
         ServerPlayerEntity target = caster.getServer().getPlayerManager().getPlayer(id);
-        if (target == null || target.getWorld() != caster.getWorld() || !active(target)) return;
+        if (target == null || target.getWorld() != caster.getWorld() || !active(target)
+                || !DirectSkillTargeting.allows(caster, target)) return;
         GameWorldComponent game = GameWorldComponent.KEY.get(caster.getWorld());
         NatsumeComponent casterState = NatsumeComponent.KEY.get(caster);
         long now = caster.getWorld().getTime();
