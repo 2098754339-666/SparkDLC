@@ -45,15 +45,23 @@ import java.util.UUID;
 
 /**
  * 巨幕 Dream, a killer: the Dream bow and poison arrows, the Dream axe (two hits on one victim within 30 s kill; three
- * axe kills within 60 s put it on a 60 s cooldown), the Dream pearl, brewed potions and the shop mask (45 s in which the
- * axe has no cooldown and kills in one hit, bow kills start a 2 s cooldown, and a poison arrow per three masked kills; music for the
- * world). Per-player state is server-only, keyed by UUID and kept for the round: a round end, a reset or a new role
- * drops it, while a disconnect only takes the mask off (before vanilla saves the leaver), so a Dream who comes back
- * alive in the same round (a reconnect grace such as the Vendetta's) keeps the axe kill window and brewed strength.
- * 巨幕，杀手：巨幕之弓与毒箭、巨幕之斧（30 秒内对同一目标两次命中即击杀；60 秒内三次斧杀后斧进入 60 秒冷却）、巨幕珍珠、
- * 调制药水与商店面具（45 秒内斧无冷却且一击必杀，弓击杀后冷却 2 秒，戴面具每击杀三人得一支毒箭，并向全世界播放面具音乐）。逐玩家状态只在
- * 服务端，按 UUID 保存并在本回合内保留：回合结束、重置或新职业会丢弃它，断线只会摘下面具（在原版保存离开者之前），因此在同一
- * 回合内存活回来的巨幕（例如复仇者的重连宽限）保留斧杀窗口与药水力量。
+ * axe kills within 60 s put it on a 60 s cooldown; every accepted swing knocks the victim back like a vanilla melee
+ * hit), the Dream pearl, brewed potions and the shop mask (45 s in which the axe sets no cooldown of its own and kills
+ * in one hit, a masked bow kill starts a 2 s bow cooldown, a poison arrow per three masked kills, mask music for the
+ * world; its start clears the bow and axe cooldowns once the opening cooldown is over, while a cooldown still running
+ * holds them, masked or not). Every Dream starts the round with the bow and axe on a 45 s opening cooldown, set on the
+ * player at round start and set again when he rejoins, since vanilla keeps no item cooldown across a relog. Per-player
+ * state is server-only, keyed by UUID and kept for the round: a round end, a reset or a new role drops it, while a
+ * disconnect only takes the mask off (before vanilla saves the leaver), so a Dream who comes back alive in the same
+ * round (a reconnect grace such as the Vendetta's) keeps the axe kill window, brewed strength and the rest of the
+ * opening cooldown.
+ * 巨幕，杀手：巨幕之弓与毒箭、巨幕之斧（30 秒内对同一目标两次命中即击杀；60 秒内三次斧杀后斧进入 60 秒冷却；每次被受理的
+ * 挥砍都像原版近战命中一样击退目标）、巨幕珍珠、调制药水与商店面具（45 秒内斧自身不再进入冷却且一击必杀，戴面具用弓击杀后
+ * 弓冷却 2 秒，戴面具每击杀三人得一支毒箭，并向全世界播放面具音乐；开局冷却结束后，戴上面具会清除弓与斧的冷却，而仍在进行的
+ * 冷却无论是否戴面具都会生效）。每名巨幕开局时弓与斧有 45 秒开局冷却，在回合开始时设在该玩家身上，重新加入时再次设置，因为
+ * 原版不会在重新登录后保留物品冷却。逐玩家状态只在服务端，按 UUID 保存并在本回合内保留：回合结束、重置或新职业会丢弃它，断线
+ * 只会摘下面具（在原版保存离开者之前），因此在同一回合内存活回来的巨幕（例如复仇者的重连宽限）保留斧杀窗口、药水力量与剩余的
+ * 开局冷却。
  */
 public final class DreamRole {
     public static final Identifier ID = SparkDLC.id("dream");
@@ -108,7 +116,9 @@ public final class DreamRole {
             }
         });
         ResetPlayer.EVENT.register(DreamRole::reset);
-        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+        // Vanilla does not save item cooldowns, so a Dream who rejoins gets the rest of his opening cooldown back.
+        // 原版不保存物品冷却，因此重新加入的巨幕会补回剩余的开局冷却。
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayerEntity player = handler.player;
             State state = STATES.get(player.getUuid());
             if (state != null && isDream(player)) applyOpeningWeaponCooldowns(player, state);
