@@ -321,6 +321,7 @@
     "role.jiahao.insider.InsiderCohortRoleNameMixin",
     "role.jiahao.insider.RoundTextRendererJiahaoTitleMixin",
     "role.neutral.ferryman.FerrymanCohortRoleNameMixin",
+    "role.neutral.ferryman.LostSoulInstinctMixin",
     "role.killer.saboteur.SaboteurInstinctMixin",
     "role.civilian.saint.HolyFlashHudMixin",
     "role.civilian.saint.HolyFlashSoundSystemMixin",
