@@ -220,6 +220,8 @@ public final class DualFacedWeapons {
         }
     }
 
+    /** Reloads the first spent Dancer gun the player carries (main inventory, armour, off hand); reads the item only.
+     * 为玩家携带的第一把已打空的独舞手枪补弹（主背包、盔甲栏、副手）；只读取物品。 */
     static void reloadDancerGun(ServerPlayerEntity dancer) {
         var inventory = dancer.getInventory();
         for (int slot = 0; slot < inventory.size(); slot++) {
