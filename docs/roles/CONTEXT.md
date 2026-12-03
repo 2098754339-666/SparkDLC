@@ -76,9 +76,11 @@ marked attacker's next lethal hit spends the mark and drops them into 10 s of fe
 shows a civilian and an ordinary death. Its secondary key ferries a real corpse that died within 60 s, within 4 blocks
 and in sight, for 50 gold and a 怜悯 mark (pale blue); a ferried body that is later bagged or eaten pays a second share
 and marks whoever took it. A controlled Charon (stun, Fear, daze, Rift Gate) uses neither key, and a Knight duel blocks
-the pardon. Its shop sells a 25 gold crowbar and, for 250 gold, the Soul Moment: one ferried body per 6 players comes
-back beside the Charon as a Lost Soul (`sparkdlc:lost_soul`, 迷失的灵魂, never drawn) in soul-fire particles, with an
-empty derringer (reloads on a kill), a crowbar and a knife. The moment blocks every faction win until no player outside
+the pardon. Its shop sells a 25 gold crowbar and, for 250 gold, the Soul Moment: the ferried dead are first asked
+whether they want to come back, and of those who accept, up to one per 6 players comes back beside the Charon as a
+Lost Soul (`sparkdlc:lost_soul`, 迷失的灵魂, never drawn) in soul-fire particles, with an empty derringer (reloads on
+a kill), a crowbar and a knife; nothing is charged if nobody accepts. The lights of the Charon's carriage go out for
+3 s, the Charon and the souls see in the dark for the whole moment, and no instinct outlines a Lost Soul. The moment blocks every faction win until no player outside
 it is alive, the Charon and the souls die together, and a round whose train clock runs out settles normally.
 It also adds the Insider, a Team Jiahao member dealt beside the NoellesRoles Corrupt Cop when Team Jiahao is the
 round's third faction and its member cap is at least 2 (the second seat is drawn uniformly from the enabled Insider,
@@ -1488,11 +1490,20 @@ Current build baseline:
     pays 50 gold and adds the 怜悯 mark. `FerrymanMercyService`: a ferried body that is bagged or eaten pays a
     still-active Charon 50 more and marks the destroyer, once; the Charon's own destruction pays nothing.
   - Shop (`FerrymanShopService`): crowbar 25 (refused on a full inventory) and the stock-1 Soul Moment 250 (refused and
-    uncharged when no soul rises; its description is two LORE lines, `shop.sparkdlc.ferryman.moment.description` and
+    uncharged when no soul rises; a click is first answered by `FerrymanMomentService.requestPurchase` on
+    `ShopPurchase.BEFORE`, see the consent step below; its description is two LORE lines, `shop.sparkdlc.ferryman.moment.description` and
     `.description.line2`, because vanilla tooltips never wrap and one line overflowed 1080p at the default GUI scale).
   - Soul Moment (`FerrymanMomentWorldComponent` + `FerrymanMomentRules` + `FerrymanMomentService` +
     `FerrymanWinService`): eligible souls are online ferried participants Wathe holds dead that are not a Charon, whose
-    death no pending SparkTraits Last Stand holds, and that are not an active Wraith; one per 6 round participants rises (Wathe's
+    death no pending SparkTraits Last Stand holds, and that are not an active Wraith. Consent step (PR #33): the
+    Charon's click, checked for an active Charon, no running moment and enough gold, sends every eligible soul a
+    revival offer (`round.revive.RevivalOffers`, 15 s; one per world at a time) and is denied with
+    `message.sparkdlc.revive_offer.pending`, so no gold or stock is spent. Once as many as the soul target have
+    accepted, or nobody is left waiting, and the round is still ACTIVE with the same active Charon online, the
+    service replays the purchase through `PlayerShopComponent.tryBuy`, which re-checks stock, price and every other
+    `ShopPurchase.BEFORE` listener, and `tryStart` raises only the accepted souls that are still eligible; nobody
+    accepting tells the Charon `message.sparkdlc.revive_offer.denied`, the Charon dying, leaving or the round
+    boundary withdraws the open offers. Up to one per 6 round participants rises (Wathe's
     `deadPlayers` entry removed by reflection, role written under the SparkFactionAPI replay cause
     `sparkdlc:ferryman_moment_revive`) in ADVENTURE with health, air and food restored, at the Charon, with a cleared
     inventory and then an empty derringer (`USED = true`; Wathe's reload-on-kill unchanged), a crowbar and a knife; its
@@ -1501,7 +1512,13 @@ Current build baseline:
     ordered after the Fiend's `sparkdlc:fiend_moment_win` and before `Event.DEFAULT_PHASE`: it steps aside on `TIME`
     (owner 2026-11-09: when the train clock runs out the round settles normally; the moment only blocks faction wins),
     blocks every other win while an outsider is alive (counted through `FiendWinExclusion.countsAsAlive`, owner D1),
-    and otherwise wins neutral with the living souls as co-winners. Each revived soul gets a centred red title
+    and otherwise wins neutral with the living souls as co-winners. At the start (PR #33) the lit Wathe lamps of the
+    Charon's carriage (`FerrymanCarriageLights`: a flood fill of the roofed interior from his feet that stops at
+    train doors and passes other doors) go dark for 3 s under local leases of the shared lamp ledger
+    (`SaboteurLightOutageService.darken`), which restores them after any overlapping Wathe blackout, lights sabotage
+    or Sabotage skill and at the round boundary; nothing happens while a Wathe blackout is running. The Charon and
+    every living soul keep an infinite, particle-free Night Vision for the whole moment (given back each tick if
+    something clears it, removed when the moment or that soul ends, unless something else replaced it). Each revived soul gets a centred red title
     (`title.sparkdlc.lost_soul.warcry`, after a `ClearTitleS2CPacket`). Settlement exclusion (`FerrymanSettlement`,
     PR #232): a Charon that does not own a running moment with at least one soul is not alive for win determination,
     through `mixin/role/neutral/ferryman/GameFunctionsFerrymanSettlementMixin` (HEAD of `GameFunctions.isPlayerPlayingAndAlive`
@@ -1539,11 +1556,12 @@ Current build baseline:
     the secondary-key ferry with its own body-only ray of 4 blocks plus the eye height, since the vanilla crosshair stops
     at 3; `isActiveLocalCharon` mirrors the server's acting gate), `FerrymanClientHighlights` (瞥视 only on marked
     attackers that are playing, alive and not spectating; amber only on fresh, targetable, unferried bodies, never
-    reading fake-body state; pale blue on ferried bodies; the Charon sees every living Lost Soul in the souls' cyan
-    `FerrymanRules.SOUL_TEAM_COLOR`; a living Lost Soul, `isActiveLocalLostSoul`, sees the whole lobby at any distance,
-    fellow souls cyan, the Charon grey, everyone else red, PR #232; both new marks use the 瞥视 liveness rule, so a
-    fallen soul keeps Wathe's spectator instinct and dead, feigning, swallowed or creative targets draw nothing; the
-    veil hide), `FerrymanHud` + `FerrymanHudRules` (pardon row above the ferry row in the shared
+    reading fake-body state; pale blue on ferried bodies; a living Lost Soul, `isActiveLocalLostSoul`, sees the whole
+    lobby at any distance, the Charon grey and everyone else red, PR #232, under the 瞥视 liveness rule, so a fallen
+    soul keeps Wathe's spectator instinct and dead, feigning, swallowed or creative targets draw nothing; the veil
+    hide; since PR #33 no viewer outlines a Lost Soul: PR #232's cyan marks of the souls for the Charon and for
+    fellow souls are gone, and `client/mixin/role/neutral/ferryman/LostSoulInstinctMixin` wraps
+    `WatheClient.getInstinctHighlight` so a Lost Soul target of a running round returns -1 for every viewer), `FerrymanHud` + `FerrymanHudRules` (pardon row above the ferry row in the shared
     bottom-right slot with the Fiend Dash layout and hotbar lift; `SaintHudLayoutRules` reserves both rows, as for the
     Specter), `LostSoulOrderHud` (PR #232: the red `hud.sparkdlc.ferryman.soul_order` line for a living Lost Soul at
     x 5, y `FiendMomentHudRules.MOOD_BLOCK_MAX_BOTTOM + 2`, under Wathe's FAKE-mood block, with the `showsHud` view
