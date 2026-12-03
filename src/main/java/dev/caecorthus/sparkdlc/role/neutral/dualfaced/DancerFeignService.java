@@ -140,6 +140,7 @@ public final class DancerFeignService {
         victim.changeGameMode(GameMode.SPECTATOR);
         victim.setCameraEntity(body);
         victim.setVelocity(Vec3d.ZERO);
+        if (GameConstants.DeathReasons.KNIFE.equals(cause)) DualFacedWeapons.reloadDancerGun(dancer);
         DualFacedDancer.tryFinish(dancer);
         return true;
     }
