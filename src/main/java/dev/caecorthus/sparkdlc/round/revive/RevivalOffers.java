@@ -25,7 +25,18 @@ public final class RevivalOffers {
 
     private record Pending(UUID token, ServerWorld world, int expires, Consumer<Boolean> answer) {}
 
-    static void register() {
+    private static boolean registered;
+
+    /**
+     * Start-up step of the shared core (listeners, so not from the packet hub): expiry, disconnect and the round and
+     * server boundaries.
+     * 共享核心的启动步骤（注册的是监听器，因此不放在数据包注册中心）：过期、断线以及回合与服务器边界。
+     */
+    public static synchronized void register() {
+        if (registered) {
+            return;
+        }
+        registered = true;
         ServerTickEvents.END_SERVER_TICK.register(RevivalOffers::expire);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> finish(handler.player, false));
         GameEvents.ON_FINISH_INITIALIZE.register((world, game) -> discardWorld(world));

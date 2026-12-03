@@ -36,6 +36,5 @@ public final class RevivalOfferPackets {
         PayloadTypeRegistry.playC2S().register(Reply.ID, Reply.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Reply.ID, (reply, context) ->
                 RevivalOffers.answer(context.player(), reply.token(), reply.accepted()));
-        RevivalOffers.register();
     }
 }

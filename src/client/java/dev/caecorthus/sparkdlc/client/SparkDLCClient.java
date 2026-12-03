@@ -136,6 +136,7 @@ import dev.caecorthus.sparkdlc.client.role.witch.grandwitch.GrandWitchClientModu
 import dev.caecorthus.sparkdlc.client.role.witch.potiongunner.PotionGunnerClient;
 import dev.caecorthus.sparkdlc.client.role.witch.potiongunner.PotionShellEntityRenderer;
 import dev.caecorthus.sparkdlc.client.role.witch.riftwalker.RiftwalkerClient;
+import dev.caecorthus.sparkdlc.client.round.RevivalOfferClient;
 import dev.caecorthus.sparkdlc.client.round.mapreset.MapResetHud;
 import dev.caecorthus.sparkdlc.client.hud.rolecard.RoleCardHud;
 import dev.caecorthus.sparkdlc.client.hud.rolecard.RoleCardState;
@@ -355,6 +356,8 @@ public final class SparkDLCClient implements ClientModInitializer {
         MatchRecordClient.register();
         // Lobby map reset: progress line at the top of the HUD. 大厅地图重置：HUD 顶部的进度行。
         MapResetHud.register();
+        // Revival offers: the dead player's confirm screen. 复活邀请：死者的确认界面。
+        RevivalOfferClient.register();
 
         // Bridge through Wathe's event so other add-ons can still win by priority.
         // 通过 wathe 事件桥接，保留下游模组按优先级覆盖的空间。
@@ -425,7 +428,6 @@ public final class SparkDLCClient implements ClientModInitializer {
         MorphlingClientHooks.register();
         PartyBalloonClientHooks.register();
         PathogenClientHooks.register();
-        dev.caecorthus.sparkdlc.client.round.RevivalOfferClient.register();
         PerfumerClientHooks.register();
         ProfessorSerumClientHooks.register();
         RoleEconomyClientHooks.register();
