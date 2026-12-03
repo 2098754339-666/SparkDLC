@@ -29,13 +29,11 @@ public final class SpecterRules {
     public static final Identifier ROLE_ID = SparkDLC.id("specter");
     // Dried blood: dark red with reduced saturation. / 干涸血迹：低饱和暗红。
     public static final int COLOR = 0x6B2F2F;
-    // Owner-provided outline colours: 25.png is #485FAD, 50.png is #05AC99.
-    // 所有者提供的描边颜色：25.png 为 #485FAD，50.png 为 #05AC99。
     public static final float LOW_SANITY_THRESHOLD = 35.0F;
     public static final float MID_SANITY_THRESHOLD = 50.0F;
     public static final float KILL_BOUNTY_SANITY_THRESHOLD = 50.0F;
     public static final int LOW_SANITY_KILL_BOUNTY = 75;
-    public static final int LOW_SANITY_COLOR = 0x485FAD;
+    public static final int LOW_SANITY_COLOR = 0x51217A;
     public static final int MID_SANITY_COLOR = 0x05AC99;
     public static final int OUTLINE_PRIORITY = 300;
     // Low-sanity players see the invisible Specter in the role colour; outrank generic faction outlines.
@@ -185,7 +183,7 @@ public final class SpecterRules {
         };
     }
 
-    /** Low sanity uses the blue outline and the next band uses teal. / 低理智使用蓝色描边，下一档使用青绿色。 */
+    /** Low sanity uses deep purple and the next band uses teal. / 低理智使用深紫色描边，下一档使用青绿色。 */
     public static @Nullable Integer sanityHighlightColor(float sanityPercent) {
         if (sanityPercent <= LOW_SANITY_THRESHOLD) {
             return LOW_SANITY_COLOR;

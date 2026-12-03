@@ -1120,15 +1120,14 @@ public final class SparkDlcRoleRegistry {
                 .canSeeTime(false)
                 .nativeWatheFaction(Faction.CIVILIAN)
                 .build());
-        // 夏目安安 Natsume Anan (PR #194): killer hypnotist, registered with the author's fork parameters (KILLER,
-        // REAL mood, 8 s sprint cap, round clock). It follows the Accountant (as in the fork) and sits right before the
-        // Insider, since nothing may follow the Insider, so only the Insider's own index shifts.
-        // 夏目安安（PR #194）：杀手催眠师，沿用作者 fork 中的参数（杀手、真实理智、8 秒冲刺上限、可见回合时间）。fork 中
-        // 同样排在会计之后；此处紧挨内应之前（内应之后不得再注册），因此只有内应自身的下标改变。
+        // 夏目安安 Natsume Anan (PR #194): a killer hypnotist with real sanity, unlimited stamina and a round clock.
+        // She follows the Accountant and sits before the Insider, which ends the role list.
+        // 夏目安安（PR #194）：拥有真实理智和无限体力、可见回合时间的杀手催眠师。
+        // 她在会计之后、职业列表末尾的内应之前。
         natsumeAnan = SparkFactionApi.registerRole(FactionRoleDefinition.builder(NATSUME_ID, FactionIds.KILLER)
                 .color(dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeRules.COLOR)
                 .moodType(Role.MoodType.REAL)
-                .maxSprintTime(GameConstants.getInTicks(0, 8))
+                .maxSprintTime(-1)
                 .canSeeTime(true)
                 .nativeWatheFaction(Faction.KILLER)
                 .build());
