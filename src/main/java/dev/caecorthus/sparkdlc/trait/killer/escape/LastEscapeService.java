@@ -91,7 +91,7 @@ public final class LastEscapeService {
 
     public static boolean blocksDeath(PlayerEntity player, Identifier reason) {
         return isActive(player) && !isTrainDeath(reason)
-                && !dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.contains(reason);
+                && dev.caecorthus.sparkdlc.trait.lifecycle.TerminalDeathRules.allowsLastEscape(reason);
     }
 
     public static boolean tryActivate(ServerPlayerEntity player) {

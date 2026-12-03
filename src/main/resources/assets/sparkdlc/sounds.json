@@ -1,4 +1,8 @@
 {
+  "ambient.dream_mask_music": {"sounds": [{"name": "sparkdlc:ambient/dream_mask_music", "stream": true}]},
+  "music.dual_faced_curtain": {"sounds": [{"name": "sparkdlc:ambient/shadow_jester", "stream": true}]},
+  "music.dual_faced_harvest": {"sounds": [{"name": "sparkdlc:music/final_moment", "stream": true}]},
+  "music.dual_faced_dancer": {"sounds": [{"name": "sparkdlc:music/sphinx_hao_fade", "stream": true}]},
   "item.m67.equip": {
     "sounds": [
       {
@@ -852,6 +856,30 @@
       {
         "name": "sparkdlc:item/m1903a4_kill",
         "attenuation_distance": 16
+      }
+    ]
+  },
+  "item.m16a4.shoot": {
+    "sounds": [
+      {
+        "name": "sparkdlc:item/m16a4_shoot",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "item.m16a4.reload_tactical": {
+    "sounds": [
+      {
+        "name": "sparkdlc:item/m16a4_reload_tactical",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "item.m16a4.reload_empty": {
+    "sounds": [
+      {
+        "name": "sparkdlc:item/m16a4_reload_empty",
+        "attenuation_distance": 8
       }
     ]
   }

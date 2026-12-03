@@ -152,9 +152,13 @@ public final class SparkDlcItemGroups {
                 // The Sniper's M1903A4 and .30-06 rounds (Team Jiahao) / 狙击手的 M1903A4 与 .30-06 子弹（嘉豪阵营）
                 SparkDlcItems.m1903a4(),
                 SparkDlcItems.ammo3006(),
+                // The M16A4 burst rifle: an easter egg of no role, only obtainable here or by command.
+                // M16A4 点射步枪：不属于任何职业的彩蛋，只能从这里或用指令获得。
+                SparkDlcItems.m16a4(),
                 // Civilian / 平民
                 SparkDlcItems.perfumeEssence(),
                 SparkDlcItems.cologne(),
+                SparkDlcItems.exoskeleton(),
                 SparkDlcItems.tarotCard(),
                 SparkDlcItems.prophetNecrology(),
                 SparkDlcItems.vendettaKnife(),
@@ -198,6 +202,11 @@ public final class SparkDlcItemGroups {
                 SparkDlcItems.sherryNote(),
                 // 规划大师's task slip (civilian) / 规划大师的任务单（平民）
                 SparkDlcItems.plannerTaskSlip(),
+                // The Fruit Vendor's fruit and banana peel (civilian) / 水果贩的水果与香蕉皮（平民）
+                SparkDlcItems.banana(),
+                SparkDlcItems.bananaPeel(),
+                SparkDlcItems.orange(),
+                SparkDlcItems.enlightenmentBerry(),
                 // Defense Vial (any holder, PR #240) / 防御药剂（任何持有者，PR #240）
                 SparkDlcItems.defenseVial(),
                 // Savior (civilian police) / 救世主（平民警察）

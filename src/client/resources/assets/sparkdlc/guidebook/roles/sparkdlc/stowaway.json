@@ -1,0 +1,107 @@
+{
+  "entries": [
+    {
+      "id": "sparkdlc:stowaway",
+      "tab": "ROLE",
+      "sourceModId": "sparkdlc",
+      "nameKey": "announcement.role.stowaway",
+      "summaryKey": "guidebook.sparkdlc.content.role.overview",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "中立阵营，任何人数都可能出现。你是混上车的偷渡客，开局公告是“不欢迎登车”，身上只有一个【开锁器】，没有房间钥匙和信件。你永远不算存活者，只要活到对局结束，就跟着赢家一起获胜。你只有假任务，冲刺体力无限。"
+            },
+            {
+              "type": "section",
+              "text": "胜利条件",
+              "tone": "money"
+            },
+            {
+              "type": "bullet",
+              "text": "对局结束时你还活着，就和获胜方一起获胜：不论赢的是乘客、杀手、中立还是其他阵营，列车时间耗尽结算时也一样。"
+            },
+            {
+              "type": "bullet",
+              "text": "死了就算输。"
+            },
+            {
+              "type": "bullet",
+              "text": "所有胜利判定都当你不在场：你活着既不会阻止任何一方获胜，也不会让对局拖下去。"
+            },
+            {
+              "type": "section",
+              "text": "能力",
+              "tone": "info"
+            },
+            {
+              "type": "bullet",
+              "runs": [
+                {
+                  "text": "不安",
+                  "tone": "info"
+                },
+                {
+                  "text": "：10 格内有其他活着的玩家时，动作栏显示“你感到一阵不安”，并响起只有你听得到的心跳声。离最近的人越近，心跳越快：10 格时每分钟 80 下，贴身时 160 下。"
+                }
+              ]
+            },
+            {
+              "type": "bullet",
+              "runs": [
+                {
+                  "text": "藏身",
+                  "tone": "info"
+                },
+                {
+                  "text": "：和生存大师一样，活着的玩家看不到你（没有视线）时，本能透视也照不出你；一旦被直接看见，你就和普通目标一样。"
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "text": "被好人杀死",
+              "tone": "danger"
+            },
+            {
+              "type": "bullet",
+              "text": "你被好人（按实际阵营算）杀死时，凶手额外获得 75 金币；离你最近、身上没有左轮、也没被禁止捡枪的好人直接获得一把【左轮手枪】。"
+            },
+            {
+              "type": "bullet",
+              "text": "所以好人也有理由对你下手，别轻易暴露身份。"
+            },
+            {
+              "type": "section",
+              "text": "玩法建议",
+              "tone": "good"
+            },
+            {
+              "type": "bullet",
+              "text": "你唯一的目标是活着：远离人群和车边，躲在别人看不见的地方，本能也找不到你。"
+            },
+            {
+              "type": "bullet",
+              "text": "心跳变快说明有人在靠近，提前换个地方。"
+            },
+            {
+              "type": "bullet",
+              "text": "用【开锁器】撬开上锁的房间，给自己找个藏身处。"
+            },
+            {
+              "type": "bullet",
+              "text": "谁赢都行：不必帮任何一方，等他们分出胜负。"
+            }
+          ]
+        }
+      ],
+      "ownerRoleIds": [],
+      "requiredModIds": [
+        "sparkdlc"
+      ],
+      "color": "#6E8B6E",
+      "order": 670
+    }
+  ]
+}

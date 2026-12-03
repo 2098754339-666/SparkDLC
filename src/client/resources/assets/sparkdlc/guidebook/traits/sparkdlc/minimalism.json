@@ -1,0 +1,51 @@
+{
+  "entries": [
+    {
+      "id": "sparkdlc:minimalism",
+      "tab": "TRAIT",
+      "sourceModId": "sparkdlc",
+      "nameKey": "trait.sparkdlc.minimalism.name",
+      "summaryKey": "trait.sparkdlc.minimalism.description",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "任务少一点，日子简单一点。好人词条，只会出现在有真实理智、又不用金币的好人身上（例如普通平民），不会和【多巴胺】或【内鬼】同时出现。"
+            },
+            {
+              "type": "section",
+              "text": "效果",
+              "tone": "info"
+            },
+            {
+              "type": "bullet",
+              "text": "你身上同时最多只有 2 个任务；已经有 2 个时，不会再出现新任务。"
+            },
+            {
+              "type": "bullet",
+              "text": "连续 90 秒没有完成任务时，会自动给你补刷 1 个任务；任务已满 2 个时这次不补，重新计时。这 90 秒从你拿到词条、上一次完成任务或上一次补刷时算起。"
+            },
+            {
+              "type": "section",
+              "text": "建议",
+              "tone": "good"
+            },
+            {
+              "type": "bullet",
+              "text": "手上的任务少，路线更好规划；有任务就尽快做完，好让新任务接上。"
+            }
+          ]
+        }
+      ],
+      "ownerRoleIds": [
+        "wathe:civilian"
+      ],
+      "requiredModIds": [
+        "sparkdlc"
+      ],
+      "color": "#C8C8C8",
+      "order": 863
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.client.mixin.trait;
 
 import dev.caecorthus.sparkdlc.client.role.civilian.coroner.CoronerClientHooks;
+import dev.caecorthus.sparkdlc.client.role.killer.commander.CommanderClient;
 import dev.caecorthus.sparkdlc.client.role.killer.blackraven.BlackRavenInstinctClientHooks;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -270,6 +271,13 @@ public abstract class WatheClientMixin {
         // 因此这里不再逐个同步。
         if (EffectiveInstinctService.isHiddenFromKillerInstinct(playerTarget)) {
             cir.setReturnValue(-1);
+            return;
+        }
+        // Commander: threats orange, the Commander grey, before the Morphling disguise colour.
+        // 指挥官：威胁为橙色，指挥官为灰色，优先于变形者伪装颜色。
+        Integer commanderColor = CommanderClient.instinctColor(viewer, playerTarget, game);
+        if (commanderColor != null) {
+            cir.setReturnValue(commanderColor);
             return;
         }
         Integer morphlingColor = sparkdlc$conscienceMorphlingDisguiseColor(playerTarget, game, morphling);

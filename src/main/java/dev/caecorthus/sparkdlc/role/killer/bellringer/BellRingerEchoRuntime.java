@@ -82,7 +82,7 @@ public final class BellRingerEchoRuntime {
      * 例如被饕餮释放、职业变化或复活之后。标记存在期间该任务是玩家唯一的任务且其完成事件已被屏蔽，
      * 因此执行时不会有 {@code TaskComplete} 监听器正在遍历该任务表。
      */
-    static void dropEchoSilently(ServerPlayerEntity player, BellEchoPlayerComponent component) {
+    public static void dropEchoSilently(ServerPlayerEntity player, BellEchoPlayerComponent component) {
         PlayerMoodComponent.Task type = component.echoTask();
         component.clearEcho();
         if (type == null) {

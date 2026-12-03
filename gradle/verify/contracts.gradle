@@ -18,14 +18,13 @@ verifySupport.requireSharedAsm(org.objectweb.asm.tree.ClassNode)
 def remappedModJar = verifySupport.remappedModJar
 def readClassNode = verifySupport.readClassNode
 
-// Tracked files: required on every checkout, a fresh clone (CI) included. AGENTS.md stays at the repository root; the
-// feature documents live under docs/ by what they cover (docs/core: factions, rounds, cooldowns, shared services;
+// Tracked files: required on every checkout, a fresh clone (CI) included. The feature documents live under docs/ by
+// what they cover (docs/core: factions, rounds, cooldowns, shared services;
 // docs/roles: roles, skills, their items and client presentation; docs/client-helpers: guidebook, achievements,
 // settings, Ponder).
-// 已跟踪的文件：任何检出（包括全新克隆 / CI）都必须具备。AGENTS.md 在仓库根目录；功能文档按内容放在 docs/ 下（docs/core：
+// 已跟踪的文件：任何检出（包括全新克隆 / CI）都必须具备。功能文档按内容放在 docs/ 下（docs/core：
 // 阵营、对局、冷却与共用服务；docs/roles：职业、技能及其物品与客户端表现；docs/client-helpers：指南、成就、设置、Ponder）。
 def trackedContractFiles = [
-        "AGENTS.md",
         "docs/core/CONTEXT.md",
         "docs/core/DOWNSTREAM_MIGRATION_NOTES.md",
         "docs/roles/CONTEXT.md",

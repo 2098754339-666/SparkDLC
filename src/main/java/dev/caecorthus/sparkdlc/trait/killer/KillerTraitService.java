@@ -6,6 +6,7 @@ import dev.caecorthus.sparkdlc.trait.component.TraitPlayerComponent;
 import dev.caecorthus.sparkdlc.trait.component.TraitWorldComponent;
 import dev.caecorthus.sparkdlc.trait.effective.EffectiveTraitService;
 import dev.caecorthus.sparkdlc.trait.replay.TraitAchievementRecords;
+import dev.caecorthus.sparkdlc.trait.selection.RoleExcludedTraits;
 import dev.caecorthus.sparkdlc.trait.civilian.laststand.LastStandFinalMomentService;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.event.BuildShopEntries;
@@ -107,7 +108,10 @@ public final class KillerTraitService {
     }
 
     public static boolean canSelectParanoid(Role role, Collection<Identifier> selectedTraits, boolean hasPsychoModeEntry) {
-        return hasPsychoModeEntry && canSelectKillerTrait(role, selectedTraits);
+        // A role that excludes Paranoid (SparkTraitsApi.registerRoleExcludedTraits) never rolls it.
+        // 排除偏执的职业（SparkTraitsApi.registerRoleExcludedTraits）永远抽不到它。
+        return hasPsychoModeEntry && canSelectKillerTrait(role, selectedTraits)
+                && !RoleExcludedTraits.excludes(role, KillerTraits.PARANOID);
     }
 
     public static boolean canSelectThrust(Role role, Collection<Identifier> selectedTraits, boolean hasThrustWeaponAccess) {

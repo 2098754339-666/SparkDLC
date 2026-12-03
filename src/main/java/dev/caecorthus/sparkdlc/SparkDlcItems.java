@@ -11,6 +11,7 @@ import dev.caecorthus.sparkdlc.item.BlueVitriolItem;
 import dev.caecorthus.sparkdlc.item.BodyguardVestItem;
 import dev.caecorthus.sparkdlc.item.CapsuleItem;
 import dev.caecorthus.sparkdlc.item.CaptureDeviceItem;
+import dev.caecorthus.sparkdlc.item.RealityAnchorItem;
 import dev.caecorthus.sparkdlc.item.CaseFolderItem;
 import dev.caecorthus.sparkdlc.item.CircuitConfiguratorItem;
 import dev.caecorthus.sparkdlc.item.CoolingOilItem;
@@ -40,8 +41,12 @@ import dev.caecorthus.sparkdlc.item.ZephyrPerfumeItem;
 import dev.caecorthus.sparkdlc.item.ceremonialsword.CeremonialSwordItem;
 import dev.caecorthus.sparkdlc.item.defense.DefenseVialItem;
 import dev.caecorthus.sparkdlc.item.defense.DefenseVialRules;
+import dev.caecorthus.sparkdlc.item.fruit.BananaItem;
+import dev.caecorthus.sparkdlc.item.fruit.BananaPeelItem;
+import dev.caecorthus.sparkdlc.item.fruit.EffectFruitItem;
 import dev.caecorthus.sparkdlc.item.m1903a4.Ammo3006Item;
 import dev.caecorthus.sparkdlc.item.m1903a4.M1903A4Item;
+import dev.caecorthus.sparkdlc.item.m16a4.M16A4Item;
 import dev.caecorthus.sparkdlc.item.ninja.NinjaGrapplingHookItem;
 import dev.caecorthus.sparkdlc.item.ninja.NinjaKnifeItem;
 import dev.caecorthus.sparkdlc.item.ninja.NinjaShurikenItem;
@@ -70,6 +75,7 @@ import dev.caecorthus.sparkdlc.role.civilian.hanna.HannaRules;
 import dev.caecorthus.sparkdlc.role.civilian.hanna.HannaUmbrellaItem;
 import dev.caecorthus.sparkdlc.role.civilian.knight.CrossSwordItem;
 import dev.caecorthus.sparkdlc.role.civilian.noa.NoaRules;
+import dev.caecorthus.sparkdlc.role.civilian.orthopedist.ExoskeletonItem;
 import dev.caecorthus.sparkdlc.role.civilian.perfumer.CologneItem;
 import dev.caecorthus.sparkdlc.role.civilian.perfumer.PerfumeEssenceItem;
 import dev.caecorthus.sparkdlc.role.civilian.perfumer.PerfumerKitRules;
@@ -138,8 +144,11 @@ import dev.caecorthus.sparkdlc.role.witch.riftwalker.RiftwalkerRules;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.gate.RiftGateItem;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.gate.RiftGateRemoverItem;
 import dev.doctor4t.wathe.api.event.AllowPlayerPunching;
+import dev.doctor4t.wathe.item.CocktailItem;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.component.ComponentType;
+import net.minecraft.component.type.FoodComponent;
+import net.minecraft.component.type.FoodComponents;
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ArmorMaterial;
 import net.minecraft.item.Item;
@@ -182,6 +191,7 @@ public final class SparkDlcItems {
     public static final Identifier SEDATIVE_ID = SparkDLC.id("sedative");
     public static final Identifier TRUTH_SERUM_ID = SparkDLC.id("truth_serum");
     public static final Identifier CAPTURE_DEVICE_ID = SparkDLC.id("capture_device");
+    public static final Identifier REALITY_ANCHOR_ID = SparkDLC.id("reality_anchor");
     public static final Identifier POWER_RESTORATION_ID = SparkDLC.id("power_restoration");
     public static final Identifier CIRCUIT_CONFIGURATOR_ID = SparkDLC.id("circuit_configurator");
     public static final Identifier MORPH_REAGENT_ID = SparkDLC.id("morph_reagent");
@@ -221,6 +231,7 @@ public final class SparkDlcItems {
     private static Item sedative;
     private static Item truthSerum;
     private static Item captureDevice;
+    private static Item realityAnchor;
     private static Item powerRestoration;
     private static Item circuitConfigurator;
     private static Item morphReagent;
@@ -497,6 +508,14 @@ public final class SparkDlcItems {
                     new BanditAmmoItem(new Item.Settings().maxCount(BanditRevolverRules.AMMO_MAX_STACK), ammo)
             ));
         }
+        // Reality stabilization anchor (PR #14), appended last in this part, after the Bandit's rounds, so every
+        // earlier raw id and creative-tab position keeps its place.
+        // 现实稳定锚（PR #14），追加在本部分的最后（强盗子弹之后），既有物品的 raw id 与创造模式物品栏位置都保持不变。
+        realityAnchor = Registry.register(
+                Registries.ITEM,
+                REALITY_ANCHOR_ID,
+                new RealityAnchorItem(RealityAnchorItem.createSettings())
+        );
         roleKitItemsRegistered = true;
     }
 
@@ -554,6 +573,13 @@ public final class SparkDlcItems {
             throw new IllegalStateException("SparkDLC role kit items are not registered yet");
         }
         return truthSerum;
+    }
+
+    public static Item realityAnchor() {
+        if (realityAnchor == null) {
+            throw new IllegalStateException("SparkDLC role kit items are not registered yet");
+        }
+        return realityAnchor;
     }
 
     public static Item captureDevice() {
@@ -802,6 +828,7 @@ public final class SparkDlcItems {
     public static final Identifier FIRE_POKER_ID = SparkDLC.id("fire_poker");
     public static final Identifier PERFUME_ESSENCE_ID = SparkDLC.id("perfume_essence");
     public static final Identifier COLOGNE_ID = SparkDLC.id("cologne");
+    public static final Identifier EXOSKELETON_ID = SparkDLC.id("exoskeleton");
     public static final Identifier TAROT_CARD_ID = SparkDLC.id("tarot_card");
     public static final Identifier NINJA_KNIFE_ID = SparkDLC.id("ninja_knife");
     public static final Identifier VENDETTA_KNIFE_ID = SparkDLC.id("vendetta_knife");
@@ -871,11 +898,34 @@ public final class SparkDlcItems {
     public static final Identifier DEFENSE_VIAL_ID = DefenseVialRules.ITEM_ID;
     public static final Identifier M1903A4_ID = SparkDLC.id("m1903a4");
     public static final Identifier AMMO_3006_ID = SparkDLC.id("ammo_3006");
+    /** The M16A4 burst rifle, appended last so every earlier raw id keeps its place. / M16A4 点射步枪，追加在最后以保持既有 id。 */
+    public static final Identifier M16A4_ID = SparkDLC.id("m16a4");
+    /**
+     * The five house drinks (owner 2026-11-28), appended last so every earlier raw id keeps its place.
+     * 五种自调饮料（所有者 2026-11-28），追加在最后以保持既有 id。
+     */
+    public static final Identifier ABYSS_CHAMPAGNE_ID = SparkDLC.id("abyss_champagne");
+    public static final Identifier CRIMSON_MARTINI_ID = SparkDLC.id("crimson_martini");
+    public static final Identifier SUNSET_WHISKEY_ID = SparkDLC.id("sunset_whiskey");
+    public static final Identifier POLAR_MINT_ID = SparkDLC.id("polar_mint");
+    public static final Identifier BLACKBERRY_DREAM_ID = SparkDLC.id("blackberry_dream");
+    /**
+     * The Fruit Vendor's fruit and the peel her banana leaves (owner 2026-11-28, PR #16), appended last so every
+     * earlier raw id keeps its place.
+     * 水果贩的水果与香蕉留下的果皮（所有者 2026-11-28，PR #16），追加在最后以保持既有 id。
+     */
+    public static final Identifier BANANA_ID = SparkDLC.id("banana");
+    public static final Identifier BANANA_PEEL_ID = SparkDLC.id("banana_peel");
+    public static final Identifier ORANGE_ID = SparkDLC.id("orange");
+    public static final Identifier ENLIGHTENMENT_BERRY_ID = SparkDLC.id("enlightenment_berry");
     private static Item ceremonialSword;
     private static Item crossSword;
     private static Item firePoker;
+    private static Item bladeOfJustice;
+    private static Item gunOfBenevolence;
     private static Item perfumeEssence;
     private static Item cologne;
+    private static Item exoskeleton;
     private static Item tarotCard;
     private static Item ninjaKnife;
     private static Item vendettaKnife;
@@ -892,6 +942,16 @@ public final class SparkDlcItems {
     private static Item poisonApple;
     private static Item tofanaElixir;
     private static Item tollBell;
+    private static Item placedBell;
+    private static Item dreamBow;
+    private static Item detectiveBow;
+    private static Item poisonArrow;
+    private static Item dreamAxe;
+    private static Item dreamPearl;
+    private static Item dreamSpeedPotion;
+    private static Item dreamStrengthPotion;
+    private static Item dreamInvisibilityPotion;
+    private static Item dreamHastePotion;
     private static Item timeStealerClock;
     private static Item timeStealerGiftWatch;
     private static Item timeStamp;
@@ -947,6 +1007,11 @@ public final class SparkDlcItems {
     private static Item defenseVial;
     private static Item m1903a4;
     private static Item ammo3006;
+    private static Item m16a4;
+    private static Item banana;
+    private static Item bananaPeel;
+    private static Item orange;
+    private static Item enlightenmentBerry;
 
     private static boolean roleItemsRegistered;
 
@@ -954,6 +1019,12 @@ public final class SparkDlcItems {
         if (roleItemsRegistered) {
             return;
         }
+        var diamond = net.minecraft.item.ToolMaterials.DIAMOND;
+        bladeOfJustice = Registry.register(Registries.ITEM, dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.BLADE,
+                new net.minecraft.item.SwordItem(diamond, new Item.Settings().attributeModifiers(
+                        net.minecraft.item.SwordItem.createAttributeModifiers(diamond, 3, -2.4F))));
+        gunOfBenevolence = Registry.register(Registries.ITEM, dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.GUN,
+                new dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.BenevolenceGunItem(new Item.Settings().maxCount(1)));
         ceremonialSword = Registry.register(
                 Registries.ITEM,
                 CEREMONIAL_SWORD_ID,
@@ -973,6 +1044,12 @@ public final class SparkDlcItems {
                 Registries.ITEM,
                 COLOGNE_ID,
                 new CologneItem(new Item.Settings().maxCount(1))
+        );
+        // The Orthopedist's Exoskeleton (owner 2026-11-28). / 骨科大夫的外骨骼（所有者 2026-11-28）。
+        exoskeleton = Registry.register(
+                Registries.ITEM,
+                EXOSKELETON_ID,
+                new ExoskeletonItem(new Item.Settings().maxCount(1))
         );
         tarotCard = Registry.register(
                 Registries.ITEM,
@@ -1054,6 +1131,21 @@ public final class SparkDlcItems {
                 TOLL_BELL_ID,
                 new TollBellItem(TollBellItem.createSettings())
         );
+        placedBell = Registry.register(Registries.ITEM, SparkDLC.id("placed_bell"), new Item(new Item.Settings().maxCount(1)));
+        dreamBow = Registry.register(Registries.ITEM, SparkDLC.id("dream_bow"),
+                new dev.caecorthus.sparkdlc.item.roundbow.RoundBowItem(new Item.Settings().maxCount(1), false));
+        detectiveBow = Registry.register(Registries.ITEM, SparkDLC.id("detective_bow"),
+                new dev.caecorthus.sparkdlc.item.roundbow.RoundBowItem(new Item.Settings().maxCount(1), true));
+        poisonArrow = Registry.register(Registries.ITEM, SparkDLC.id("poison_arrow"),
+                new net.minecraft.item.ArrowItem(new Item.Settings()));
+        dreamAxe = Registry.register(Registries.ITEM, SparkDLC.id("dream_axe"),
+                new dev.caecorthus.sparkdlc.role.killer.dream.DreamAxeItem());
+        dreamPearl = Registry.register(Registries.ITEM, SparkDLC.id("dream_pearl"),
+                new dev.caecorthus.sparkdlc.role.killer.dream.DreamPearlItem());
+        dreamSpeedPotion = registerDreamPotion("dream_speed_potion", 0);
+        dreamStrengthPotion = registerDreamPotion("dream_strength_potion", 1);
+        dreamInvisibilityPotion = registerDreamPotion("dream_invisibility_potion", 2);
+        dreamHastePotion = registerDreamPotion("dream_haste_potion", 3);
         timeStealerClock = Registry.register(
                 Registries.ITEM,
                 TIME_STEALER_CLOCK_ID,
@@ -1403,9 +1495,76 @@ public final class SparkDlcItems {
         // after the Sniper's items, so earlier registration order stays unchanged.
         // 车站时刻表（地图作者用的方块及其 BlockItem）与读它的怀表，追加在最后（狙击手物品之后），以保持既有注册顺序不变。
         SparkDlcBlocks.registerSchedule();
+        // The M16A4 burst rifle (magazine, burst window and reload timer in custom data), appended after every existing
+        // item and block so earlier raw ids keep their order.
+        // M16A4 点射步枪（弹匣、点射窗口与换弹计时存于自定义数据），追加在所有既有物品与方块之后，保持既有 id 顺序不变。
+        m16a4 = Registry.register(
+                Registries.ITEM,
+                M16A4_ID,
+                new M16A4Item(M16A4Item.createSettings())
+        );
+        // The five house drinks (owner 2026-11-28), appended after every existing item and block so earlier raw ids
+        // keep their order.
+        // 五种自调饮料（所有者 2026-11-28），追加在所有既有物品与方块之后，保持既有 id 顺序不变。
+        registerHouseDrink(ABYSS_CHAMPAGNE_ID);
+        registerHouseDrink(CRIMSON_MARTINI_ID);
+        registerHouseDrink(SUNSET_WHISKEY_ID);
+        registerHouseDrink(POLAR_MINT_ID);
+        registerHouseDrink(BLACKBERRY_DREAM_ID);
+        // The Fruit Vendor's shop fruit (owner 2026-11-28, PR #16), appended after every existing item and block so
+        // earlier raw ids keep their order. They are real food (always edible, like every food in a round), so
+        // Wathe's eatFood hook treats them like platter food: eating one completes the eat task. Hunger and
+        // saturation sit between a carrot (3 / 0.6) and a golden carrot (6 / 1.2). The banana hands back a peel, the
+        // orange and the berry add their effect (EffectFruitItem); the peel is no food and no block: using it drops a
+        // BananaPeelEntity.
+        // 水果贩的商店水果（所有者 2026-11-28，PR #16），追加在所有既有物品与方块之后，保持既有 id 顺序不变。它们是真正的
+        // 食物（与局内所有食物一样随时可吃），因此 Wathe 的 eatFood 钩子把它们当作餐盘食物：吃下即完成进食任务。饥饿值与
+        // 饱和度介于胡萝卜（3 / 0.6）与金胡萝卜（6 / 1.2）之间。香蕉吃完返还果皮，橙子与启明浆果附带各自的效果
+        // （EffectFruitItem）；果皮既不是食物也不是方块：使用它会放下一个 BananaPeelEntity。
+        banana = Registry.register(
+                Registries.ITEM,
+                BANANA_ID,
+                new BananaItem(new Item.Settings().food(new FoodComponent.Builder()
+                        .nutrition(4).saturationModifier(0.4F).alwaysEdible().build()))
+        );
+        bananaPeel = Registry.register(
+                Registries.ITEM,
+                BANANA_PEEL_ID,
+                new BananaPeelItem(new Item.Settings())
+        );
+        orange = Registry.register(
+                Registries.ITEM,
+                ORANGE_ID,
+                new EffectFruitItem(new Item.Settings().food(new FoodComponent.Builder()
+                        .nutrition(3).saturationModifier(0.3F).alwaysEdible().build()), EffectFruitItem.Kind.ORANGE)
+        );
+        enlightenmentBerry = Registry.register(
+                Registries.ITEM,
+                ENLIGHTENMENT_BERRY_ID,
+                new EffectFruitItem(new Item.Settings().food(new FoodComponent.Builder()
+                        .nutrition(2).saturationModifier(0.2F).alwaysEdible().build()),
+                        EffectFruitItem.Kind.ENLIGHTENMENT_BERRY)
+        );
         registerMeleeSuppression();
         VendettaKnifeLoadoutService.register();
         roleItemsRegistered = true;
+    }
+
+    /**
+     * A house drink is a Wathe {@code CocktailItem} with the settings Wathe gives its own cocktails (one per stack,
+     * the honey bottle's food values, no status effect), not a look-alike class: the food component is what empties
+     * the glass when it is drunk, and the type is what Wathe, NoellesRoles and this mod ask to tell a drink from food
+     * (the drink task instead of the eat task, the Waiter's serving reward, the consume records).
+     * 自调饮料就是 Wathe 的 {@code CocktailItem}，使用 Wathe 自家鸡尾酒的设置（每组一个、蜂蜜瓶的食物数值、无状态效果），
+     * 而不是外观相似的另一个类：食物组件负责在喝完时清空杯子，而 Wathe、NoellesRoles 与本模组都按这个类型区分饮品与食物
+     * （完成饮酒任务而非进食任务、服务员的上菜奖励、饮食记录）。
+     */
+    private static void registerHouseDrink(Identifier id) {
+        Registry.register(
+                Registries.ITEM,
+                id,
+                new CocktailItem(new Item.Settings().maxCount(1).food(FoodComponents.HONEY_BOTTLE))
+        );
     }
 
     public static Item ceremonialSword() {
@@ -1499,6 +1658,10 @@ public final class SparkDlcItems {
         return firePoker;
     }
 
+    public static Item bladeOfJustice() { return bladeOfJustice; }
+
+    public static Item gunOfBenevolence() { return gunOfBenevolence; }
+
     public static Item perfumeEssence() {
         if (perfumeEssence == null) {
             throw new IllegalStateException("SparkDLC role items are not registered yet");
@@ -1511,6 +1674,13 @@ public final class SparkDlcItems {
             throw new IllegalStateException("SparkDLC role items are not registered yet");
         }
         return cologne;
+    }
+
+    public static Item exoskeleton() {
+        if (exoskeleton == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return exoskeleton;
     }
 
     public static Item tarotCard() {
@@ -1617,6 +1787,23 @@ public final class SparkDlcItems {
         }
         return tofanaElixir;
     }
+
+    private static Item registerDreamPotion(String path, int effect) {
+        return Registry.register(Registries.ITEM, SparkDLC.id(path),
+                new dev.caecorthus.sparkdlc.role.killer.dream.DreamPotionItem(effect));
+    }
+
+    public static Item dreamBow() { return dreamBow; }
+    public static Item detectiveBow() { return detectiveBow; }
+    public static Item poisonArrow() { return poisonArrow; }
+    public static Item dreamAxe() { return dreamAxe; }
+    public static Item dreamPearl() { return dreamPearl; }
+    public static Item dreamSpeedPotion() { return dreamSpeedPotion; }
+    public static Item dreamStrengthPotion() { return dreamStrengthPotion; }
+    public static Item dreamInvisibilityPotion() { return dreamInvisibilityPotion; }
+    public static Item dreamHastePotion() { return dreamHastePotion; }
+
+    public static Item placedBell() { return placedBell; }
 
     public static Item tollBell() {
         if (tollBell == null) {
@@ -1980,5 +2167,40 @@ public final class SparkDlcItems {
             throw new IllegalStateException("SparkDLC role items are not registered yet");
         }
         return ammo3006;
+    }
+
+    public static Item m16a4() {
+        if (m16a4 == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return m16a4;
+    }
+
+    public static Item banana() {
+        if (banana == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return banana;
+    }
+
+    public static Item bananaPeel() {
+        if (bananaPeel == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return bananaPeel;
+    }
+
+    public static Item orange() {
+        if (orange == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return orange;
+    }
+
+    public static Item enlightenmentBerry() {
+        if (enlightenmentBerry == null) {
+            throw new IllegalStateException("SparkDLC role items are not registered yet");
+        }
+        return enlightenmentBerry;
     }
 }

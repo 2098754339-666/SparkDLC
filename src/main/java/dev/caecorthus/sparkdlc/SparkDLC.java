@@ -7,6 +7,9 @@ import dev.caecorthus.sparkdlc.event.RoleKitEvents;
 import dev.caecorthus.sparkdlc.event.RoleEvents;
 import dev.caecorthus.sparkdlc.faction.FactionCompatibilityEvents;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.health.BodyHealthService;
+import dev.caecorthus.sparkdlc.health.hitbox.BodyPoseHistory;
+import dev.caecorthus.sparkdlc.item.m16a4.M16A4Service;
 import dev.caecorthus.sparkdlc.legacy.LegacyFiles;
 import dev.caecorthus.sparkdlc.legacy.LegacyRegistryAliases;
 import dev.caecorthus.sparkdlc.net.SparkDlcPackets;
@@ -44,6 +47,7 @@ import dev.caecorthus.sparkdlc.role.witch.potiongunner.shell.PotionGunnerEntitie
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.gate.RiftGateEntities;
 import dev.caecorthus.sparkdlc.round.antifastround.AntiFastRoundBootstrap;
 import dev.caecorthus.sparkdlc.round.mapreset.LobbyMapResetBootstrap;
+import dev.caecorthus.sparkdlc.round.start.RoundStartHandGuard;
 import dev.caecorthus.sparkdlc.skill.BuiltInWitchSkills;
 import dev.caecorthus.sparkdlc.team.CaecorthusTeamSync;
 import dev.caecorthus.sparkdlc.trait.civilian.jester.JesterTraitService;
@@ -124,6 +128,7 @@ public final class SparkDLC implements ModInitializer {
         registerOwnRoleContent();
         registerOwnRolesAndSkills();
         registerOwnRoleGameplay();
+        registerBodyHealth();
         // Every command of the mod, and the old command names, in one place.
         // 本模组的全部命令以及旧命令名，统一在一处注册。
         SparkDlcCommands.register();
@@ -137,9 +142,10 @@ public final class SparkDLC implements ModInitializer {
 
     /**
      * The faction registry with the native factions and the faction win service, NoellesRoles collision glue,
-     * compatibility events, replay, match record, anti-fast-round, lobby map reset and team sync.
+     * compatibility events, replay, match record, anti-fast-round, lobby map reset, the round-start empty hand and
+     * team sync.
      * 阵营注册表（含原生阵营与阵营胜利服务）、NoellesRoles 碰撞兼容、兼容事件、回放、对局记录、防速通、
-     * 大厅地图重置与团队名单同步。
+     * 大厅地图重置、开局空手与团队名单同步。
      */
     private static void startFactionAndRoundServices() {
         SparkFactionApi.bootstrap();
@@ -150,6 +156,7 @@ public final class SparkDLC implements ModInitializer {
         PsychoRecorder.register();
         AntiFastRoundBootstrap.register();
         LobbyMapResetBootstrap.register();
+        RoundStartHandGuard.register();
         CaecorthusTeamSync.start();
     }
 
@@ -230,6 +237,9 @@ public final class SparkDLC implements ModInitializer {
         // NoellesRoles 仍负责装备包过滤，本模组这里只扩展其隐藏物品判定。
         NoellesHiddenEquipmentRegistry.register(SparkDlcItems.perfumeEssence());
         NoellesHiddenEquipmentRegistry.register(SparkDlcItems.cologne());
+        // Only the Orthopedist's shop sells it, so a visible one in the hand would expose the role like the Cologne.
+        // 只有骨科大夫的商店出售它，手中可见的外骨骼会像古龙水一样暴露身份。
+        NoellesHiddenEquipmentRegistry.register(SparkDlcItems.exoskeleton());
         NoellesHiddenEquipmentRegistry.register(SparkDlcItems.blackRavenLedger());
         NoellesHiddenEquipmentRegistry.register(SparkDlcItems.timeStealerClock());
         NoellesHiddenEquipmentRegistry.register(SparkDlcItems.timeStealerGiftWatch());
@@ -289,6 +299,16 @@ public final class SparkDLC implements ModInitializer {
         CurserFeatureService.register();
         RoleEvents.register();
         dev.caecorthus.sparkdlc.cooldown.provider.RoleForcedCooldowns.register();
+        // The M16A4 (an item of no role): its reload intent and recoil payloads, the reload timer with its cleanup
+        // listeners and its replay line. Appended after every role service, so each earlier listener keeps its place.
+        // M16A4（不属于任何职业的物品）：换弹意图与后坐数据包、换弹计时及其清理监听器，以及回放文本。追加在所有职业服务
+        // 之后，既有监听器的位置都不变。
+        M16A4Service.register();
+        // 侠客 and 双面怜人 (PR #21): their listeners and terminal death reason, appended after the M16A4 for the same
+        // reason, so every earlier listener keeps its place. / 侠客与双面怜人（PR #21）：其监听器与终结死因，出于同样的
+        // 原因追加在 M16A4 之后，所有更早的监听器位置不变。
+        dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.registerGameplay();
+        dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPairing.register();
         dev.caecorthus.sparkdlc.round.dualselect.DualSelectService.register();
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register(
                 (message, sender, params) -> mayUseTextChat(sender)
@@ -298,6 +318,20 @@ public final class SparkDLC implements ModInitializer {
             return sender == null || mayUseTextChat(sender);
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> SparkDlcRoles.refreshAssassinGuessRoleOrder());
+    }
+
+    /**
+     * The body-health pool: its reset on Wathe's {@code ResetPlayer}. It belongs to no role, kit or trait and was
+     * added after the fusion, so it is a step of its own after every gameplay step: its listener runs after every
+     * older {@code ResetPlayer} listener and none of them changes place. The pose history of the body-part hitboxes
+     * records at the end of each server tick, after every older end-of-tick listener for the same reason.
+     * 部位血量池：在 Wathe 的 {@code ResetPlayer} 时重置。它不属于任何职业、套件或词条，且在融合之后新增，因此单独成为排在
+     * 所有玩法步骤之后的一步：它的监听器在所有更早的 {@code ResetPlayer} 监听器之后执行，后者的位置均不变。部位命中箱的
+     * 姿态历史在每个服务端刻结束时记录，出于同样的原因排在所有更早的刻末监听器之后。
+     */
+    private static void registerBodyHealth() {
+        BodyHealthService.register();
+        BodyPoseHistory.register();
     }
 
     private static boolean mayUseTextChat(ServerPlayerEntity sender) {

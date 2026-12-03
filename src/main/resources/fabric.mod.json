@@ -93,6 +93,7 @@
       "sparkdlc:preparefull",
       "sparkdlc:trait_world",
       "sparkdlc:judge_round",
+      "sparkdlc:dual_faced_round",
       "sparkdlc:player",
       "sparkdlc:perfumer_player",
       "sparkdlc:prophet_player",
@@ -166,6 +167,11 @@
       "sparkdlc:planner_master_player",
       "sparkdlc:sphinx_hao_player",
       "sparkdlc:sphinx_hao_world",
+      "sparkdlc:discoverer_player",
+      "sparkdlc:dual_faced_pair",
+      "sparkdlc:body_health",
+      "sparkdlc:health_mode",
+      "sparkdlc:placed_bells",
       "sparkdlc:dual_role_selection"
     ],
     "sparkdlc:native_wathe_factions": {

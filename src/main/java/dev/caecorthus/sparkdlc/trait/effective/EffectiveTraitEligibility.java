@@ -3,6 +3,8 @@ package dev.caecorthus.sparkdlc.trait.effective;
 import dev.caecorthus.sparkdlc.trait.component.TraitPlayerComponent;
 import dev.caecorthus.sparkdlc.trait.civilian.laststand.LastStandTrait;
 import dev.caecorthus.sparkdlc.trait.civilian.police.PoliceRoleCategory;
+import dev.caecorthus.sparkdlc.trait.killer.conscience.ConscienceTrait;
+import dev.caecorthus.sparkdlc.trait.selection.RoleExcludedTraits;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -61,12 +63,15 @@ public final class EffectiveTraitEligibility {
                 && !EffectiveTraitService.hasImpostor(selectedTraits);
     }
 
-    /** Owner rule: the Bell Ringer and the Specter never receive Conscience; other killer traits stay eligible.
-     *  所有者规则：敲钟人与幽魂永不获得善良；其他杀手词条不受影响。 */
+    /** Owner rule: the Bell Ringer and Specter never receive Conscience, nor does a role that excludes it through
+     *  {@code SparkTraitsApi.registerRoleExcludedTraits} (the Commander); other killer traits stay eligible.
+     *  所有者规则：敲钟人与幽魂永不获得善良，通过 {@code SparkTraitsApi.registerRoleExcludedTraits} 排除善良的职业（指挥官）
+     *  同样如此；其他杀手词条不受影响。 */
     public static boolean isConscienceBlockedRole(Role role) {
         return role != null
                 && (role.identifier().equals(BELL_RINGER_ID)
-                || role.identifier().equals(SPECTER_ID));
+                || role.identifier().equals(SPECTER_ID)
+                || RoleExcludedTraits.excludes(role, ConscienceTrait.ID));
     }
 
     public static boolean canSelectImpostor(Role role, GameWorldComponent gameComponent, Collection<Identifier> selectedTraits) {
@@ -117,6 +122,9 @@ public final class EffectiveTraitEligibility {
                 // Toxicologist owns the blue-poison kit, which must stay on the innocent side.
                 // 毒理学家持有蓝毒道具，必须保持好人身份。
                 || role.identifier().equals(Noellesroles.TOXICOLOGIST_ID)
+                // Owner 2026-11-28 (Impostor nerf): the Coroner never rolls Impostor.
+                // 所有者 2026-11-28（内鬼削弱）：验尸官永不获得内鬼。
+                || role.identifier().equals(Noellesroles.CORONER_ID)
                 || role.identifier().equals(PIG_GOD_ID)
                 || role.identifier().equals(SAINT_ID)
                 || role.identifier().equals(BLIND_ID)

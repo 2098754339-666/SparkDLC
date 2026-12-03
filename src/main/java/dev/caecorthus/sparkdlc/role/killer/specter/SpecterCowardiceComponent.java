@@ -14,14 +14,13 @@ import org.ladysnake.cca.api.v3.component.ComponentRegistry;
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 
 /**
- * Cowardice (怯懦), granted by the ghost trigger. While cowardly, the player counts as sanity below 25 for every
- * Specter mechanic: the Specter can kill them in the Otherworld even if their real bar is full, they receive the
- * peachwood sword / Specter x-ray during the window, and the Specter sees a blue-purple outline.
+ * Cowardice (怯懦), granted by the ghost trigger. A cowardly player can be killed by the Specter in the Otherworld
+ * even at full sanity, receives a peachwood sword, and can see the invisible Specter. The Specter sees a blue-purple outline.
  * <p>Sync contract: only the owner (their own low-sanity viewer rule) and players whose raw role is the Specter (the
  * outline) receive the flag, so nobody else learns who stepped on a trigger. CCA's start-tracking sync covers a
  * Specter who joins or comes into range later; a player who becomes the Specter mid-tracking gets every current flag
  * through {@link #resyncTo} on role assignment, which also overwrites flags their client kept from an earlier stint.
- * 鬼魂触发器给予的怯懦。怯懦期间对所有幽魂机制视为理智低于 25：即使真实理智条是满的，幽魂也能在里世界击杀；
+ * 鬼魂触发器给予的怯懦。即使真实理智条是满的，幽魂也能在里世界击杀怯懦的玩家；
  * 里世界期间能拿到桃木剑并透视幽魂；幽魂视角显示蓝紫色描边。
  * 同步契约：只有本人（其自身的低理智观察者规则）与真实职业为幽魂的玩家（描边）会收到该标记，其他人无法得知谁踩中了触发器。
  * 之后加入或进入范围的幽魂由 CCA 开始追踪时的同步覆盖；追踪期间才成为幽魂的玩家会在职业分配时经 {@link #resyncTo} 收到当前所有

@@ -155,7 +155,7 @@ public final class TabletChatView {
                     if (anonymousLabel == null) {
                         anonymousLabel = Text.translatable("screen.sparkdlc.tablet.chat.anonymous").getString();
                     }
-                    name = anonymousLabel;
+                    name = bubble.name().isEmpty() ? anonymousLabel : bubble.name();
                     nameColor = TabletTheme.TEXT_3;
                 } else {
                     name = bubble.name();
@@ -228,15 +228,17 @@ public final class TabletChatView {
             int bubbleTop = cursor;
             cursor += bubbleHeight;
 
-            // Anonymous rows carry no uuid/name by server redaction; keep them that way here.
-            // 匿名行经服务端脱敏不含 uuid/名字，此处保持不含。
+            // The role alias stays anonymous and never becomes a skin lookup.
+            // 职业别名依然匿名，绝不用于查询皮肤。
             UUID uuid = anonymous ? null : row.senderUuid();
             String skinName = anonymous ? "" : row.senderName();
             int signal = row.signal();
             int headerRoom = Math.max(0, otherMax - 3 - (signal > 0 ? SIGNAL_ICON + SIGNAL_GAP : 0));
             String name = "";
             String idLabel = "";
-            if (!anonymous && header) {
+            if (row.isAnonymousAlias() && header) {
+                name = TabletCanvas.trim(tr, Text.translatable(row.senderName()).getString(), headerRoom);
+            } else if (!anonymous && header) {
                 String displayName = displayName(uuid, row.senderName());
                 name = TabletCanvas.trim(tr, displayName, headerRoom);
                 if (!displayName.equals(row.senderName())) {

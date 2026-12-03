@@ -3,6 +3,8 @@ package dev.caecorthus.sparkdlc.mixin.trait;
 import dev.caecorthus.sparkdlc.mixin.cooldown.ServerItemCooldownManagerAccessor;
 import dev.caecorthus.sparkdlc.trait.civilian.depression.DepressionFakeKillCooldowns;
 import dev.caecorthus.sparkdlc.trait.killer.combat.ForcedMeleeCooldownService;
+import dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownModifiers;
+import dev.caecorthus.sparkdlc.trait.killer.combat.ItemCooldownWaivers;
 import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
 import net.minecraft.entity.player.ItemCooldownManager;
 import net.minecraft.item.Item;
@@ -27,7 +29,20 @@ public abstract class ExactItemCooldownMixin {
                 ? ((ServerItemCooldownManagerAccessor) manager).sparkdlc$getPlayer() : null;
         int start = args.get(0);
         int end = args.get(1);
-        args.set(1, start + ForcedMeleeCooldownService.durationForWrite(manager, item, end - start, owner));
+        if (ItemCooldownWaivers.waives(owner, item)) {
+            // A registered waiver (SparkTraitsApi.registerItemCooldownWaiver) zeroes every write, exact ones too.
+            // 已登记的豁免（SparkTraitsApi.registerItemCooldownWaiver）把每次写入（含精确写入）都清零。
+            args.set(1, start);
+        } else {
+            int ticks = end - start;
+            if (!ExactItemCooldowns.isExactWrite(manager, item)) {
+                // Registered modifiers (SparkTraitsApi.registerItemCooldownModifier) see ordinary writes only, before the
+                // forced melee floor. / 已登记的修正（SparkTraitsApi.registerItemCooldownModifier）只处理普通写入，
+                // 位于强制近战下限之前。
+                ticks = ItemCooldownModifiers.apply(owner, item, ticks);
+            }
+            args.set(1, start + ForcedMeleeCooldownService.durationForWrite(manager, item, ticks, owner));
+        }
     }
 
     @ModifyArg(method = "set", at = @At(value = "INVOKE",
@@ -50,6 +65,7 @@ public abstract class ExactItemCooldownMixin {
     private void sparkdlc$preserveForcedFloor(Item item, CallbackInfo ci) {
         if ((Object) this instanceof ServerItemCooldownManager manager) {
             ServerPlayerEntity owner = ((ServerItemCooldownManagerAccessor) manager).sparkdlc$getPlayer();
+            if (ItemCooldownWaivers.waives(owner, item)) return;
             int floor = ForcedMeleeCooldownService.remainingTicks(owner, item);
             if (floor > 0) {
                 ExactItemCooldowns.setPastModifiers(owner, item,

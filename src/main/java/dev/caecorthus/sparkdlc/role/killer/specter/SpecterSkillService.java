@@ -28,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
  * 标记 10 秒自然过期不进冷却；尖啸后 45 秒冷却。
  */
 public final class SpecterSkillService {
+    private static final float SHRIEK_VOLUME = 1.0F;
     private static boolean registered;
 
     private SpecterSkillService() {
@@ -115,7 +116,7 @@ public final class SpecterSkillService {
                 target.getZ(),
                 SoundEvents.BLOCK_SCULK_SHRIEKER_SHRIEK,
                 SoundCategory.PLAYERS,
-                1.0F,
+                SHRIEK_VOLUME,
                 1.0F
         );
         // White action-bar line for 3 s (the vanilla overlay-message lifetime). / 白色动作栏小字，3 秒。
@@ -163,22 +164,17 @@ public final class SpecterSkillService {
     }
 
     /**
-     * Living, non-spectator, non-creative participants within 5 blocks of the marked target that have an effective real
-     * sanity bar ({@link SpecterRules#hasRealSanity}: Conscience killers count, Impostors and active Wraiths never) and
-     * that the faction core lets the caster affect ({@link SpecterRules#FEAR_ACTION_ID}) gain one level; the marked
-     * target gains one extra.
-     * 被标记者 5 格内、存活且非旁观/创造的参与者，若拥有有效真实理智条（{@link SpecterRules#hasRealSanity}：善良杀手计入，
-     * 内鬼与激活冤魂永不计入）且阵营核心允许施放者影响（{@link SpecterRules#FEAR_ACTION_ID}），则 +1 层；
-     * 被标记者额外 +1 层。
+     * Match the sound broadcast's distance test, then apply the existing sanity and affect gates.
+     * 距离判定与尖啸音效广播一致，再应用已有的真实理智与阵营影响判定。
      */
     private static void applyFear(ServerPlayerEntity caster, ServerPlayerEntity markedTarget) {
         ServerWorld world = markedTarget.getServerWorld();
-        double radiusSquared = SpecterRules.FEAR_SHRIEK_RADIUS * SpecterRules.FEAR_SHRIEK_RADIUS;
+        double range = SoundEvents.BLOCK_SCULK_SHRIEKER_SHRIEK.getDistanceToTravel(SHRIEK_VOLUME);
+        double radiusSquared = range * range;
         for (ServerPlayerEntity player : world.getPlayers()) {
-            if (player.isSpectator()
-                    || GameFunctions.isPlayerSpectatingOrCreative(player)
+            if (GameFunctions.isPlayerSpectatingOrCreative(player)
                     || !GameFunctions.isPlayerPlayingAndAlive(player)
-                    || player.squaredDistanceTo(markedTarget) > radiusSquared
+                    || player.squaredDistanceTo(markedTarget.getX(), markedTarget.getY(), markedTarget.getZ()) >= radiusSquared
                     || !SpecterRules.hasRealSanity(player)
                     || !canAffect(caster, player, SpecterRules.FEAR_ACTION_ID)) {
                 continue;

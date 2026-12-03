@@ -2,6 +2,7 @@ package dev.caecorthus.sparkdlc.event;
 
 import dev.caecorthus.sparkdlc.role.civilian.accountant.AccountantFeatureService;
 import dev.caecorthus.sparkdlc.role.civilian.athlete.AthleteFeatureService;
+import dev.caecorthus.sparkdlc.role.civilian.fruitvendor.FruitVendorFeatureService;
 import dev.caecorthus.sparkdlc.role.killer.witchmaiden.wither.MiniWitherFeatureService;
 import dev.caecorthus.sparkdlc.role.civilian.usec.UsecFeatureService;
 import dev.caecorthus.sparkdlc.role.witch.potiongunner.PotionGunnerFeatureService;
@@ -24,6 +25,7 @@ import dev.caecorthus.sparkdlc.role.civilian.apprentice.ApprenticeFeatureService
 import dev.caecorthus.sparkdlc.role.civilian.apprentice.abilities.mightyforce.MightyForceCombatService;
 import dev.caecorthus.sparkdlc.role.civilian.blind.BlindFeatureService;
 import dev.caecorthus.sparkdlc.role.civilian.controlexpert.ControlExpertFeatureService;
+import dev.caecorthus.sparkdlc.role.civilian.discoverer.DiscovererNightVisionService;
 import dev.caecorthus.sparkdlc.role.civilian.discoverer.DiscovererService;
 import dev.caecorthus.sparkdlc.role.civilian.discoverer.DiscovererShopService;
 import dev.caecorthus.sparkdlc.role.civilian.fisher.FisherFeatureService;
@@ -39,6 +41,8 @@ import dev.caecorthus.sparkdlc.role.civilian.savior.SaviorSanityService;
 import dev.caecorthus.sparkdlc.role.civilian.seeker.SeekerFeatureService;
 import dev.caecorthus.sparkdlc.role.civilian.judge.JudgeRuntime;
 import dev.caecorthus.sparkdlc.role.civilian.junker.JunkerService;
+import dev.caecorthus.sparkdlc.role.civilian.orthopedist.OrthopedistEconomyService;
+import dev.caecorthus.sparkdlc.role.civilian.orthopedist.OrthopedistShopService;
 import dev.caecorthus.sparkdlc.role.civilian.orthopedist.OrthopedistSkillService;
 import dev.caecorthus.sparkdlc.role.killer.dominator.DominatorForcedShotLifecycle;
 import dev.caecorthus.sparkdlc.role.killer.dominator.DominatorForcedShotService;
@@ -177,6 +181,10 @@ public final class RoleEvents {
         NinjaFeatureService.register();
         HunterFeatureService.register();
         OrthopedistSkillService.registerReplayFormatter();
+        // The Orthopedist's economy and Exoskeleton shop (owner 2026-11-28): money visibility, then the shop entry.
+        // 骨科大夫的经济与外骨骼商店（所有者 2026-11-28）：先是金币可见性，然后是商店条目。
+        OrthopedistEconomyService.register();
+        OrthopedistShopService.register();
         GuardianAngelFeatureService.register();
         VendettaInteractionService.register();
         VendettaDisconnectService.register();
@@ -229,7 +237,7 @@ public final class RoleEvents {
         // （fork 中位于 main 没有的共享 SparkWitchReplayFormatters 类）。
         dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeService.register();
         dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeReplay.register();
-        // Hypnosis item and skill lock (both sides). / 催眠的道具与技能锁（两端）。
+        // Item lock after a timed-out hypnosis task (both sides). / 催眠任务超时后的物品锁（两端）。
         dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeHypnosisGuards.register();
         SaviorLoadoutService.register();
         SaviorSanityService.register();
@@ -313,6 +321,7 @@ public final class RoleEvents {
                 PerfumerEconomyService.assignForRole(serverPlayer, role);
                 NinjaFeatureService.assignForRole(serverPlayer, role);
                 OrthopedistSkillService.assignForRole(serverPlayer, role);
+                OrthopedistEconomyService.assignForRole(serverPlayer, role);
                 DominatorSkillService.assignForRole(serverPlayer, role);
                 SaviorDomainService.assignForRole(serverPlayer, role);
                 if (!GuardianAngelRules.isGuardianAngel(role)) {
@@ -322,6 +331,9 @@ public final class RoleEvents {
         });
         TaskComplete.EVENT.register(WitchManaService::onTaskComplete);
         DiscovererService.register();
+        // Night Vision key (PR #12): its payload and its cooldown lifecycle, right after the passives.
+        // 夜视键（PR #12）：数据包与冷却生命周期，紧随被动之后。
+        DiscovererNightVisionService.register();
         DiscovererShopService.register();
         AccountantFeatureService.register();
         // Tono Hanna (PR #212): after the shared RoleAssigned listener above, whose WitchManaService.assignForRole
@@ -355,6 +367,7 @@ public final class RoleEvents {
         TaskComplete.EVENT.register((player, taskType) -> ProphetEconomyService.onTaskComplete(player));
         TaskComplete.EVENT.register((player, taskType) -> SaintEconomyService.onTaskComplete(player));
         TaskComplete.EVENT.register((player, taskType) -> PerfumerEconomyService.onTaskComplete(player));
+        TaskComplete.EVENT.register((player, taskType) -> OrthopedistEconomyService.onTaskComplete(player));
         KillPlayer.AFTER.register(WraithConversion::afterKill);
         KillPlayer.AFTER.register(WitchManaService::afterKill);
         KillPlayer.AFTER.register(WitchEconomyService::afterKill);
@@ -384,7 +397,14 @@ public final class RoleEvents {
                 // 死亡的橘雪莉失去冷却、徽章持有者与揭示（同一背水一战先例）。
                 dev.caecorthus.sparkdlc.role.civilian.sherry.SherryComponent.KEY.get(victim).clear();
             }
-            OrthopedistSkillService.clearPlayer(victim);
+            if (SparkTraitsApi.isLastStandDeathIntercepted(victim)) {
+                // A Last Stand survivor keeps the Exoskeleton layers (they last until death); the Orthopedist cooldown
+                // and Bone Setting are cleared as they always were.
+                // 背水一战存活者保留外骨骼层数（它们持续到死亡）；骨科大夫的冷却与正骨照旧清除。
+                OrthopedistSkillService.clearPlayerKeepingExoskeleton(victim);
+            } else {
+                OrthopedistSkillService.clearPlayer(victim);
+            }
             if (!SparkTraitsApi.isLastStandDeathIntercepted(victim)) {
                 DominatorSkillService.clearPlayer(victim);
             }
@@ -479,6 +499,17 @@ public final class RoleEvents {
         // last. / 狙击手（嘉豪阵营）：各服务端服务（开局物品、金钱与商店、M1903A4 音效与回放文本、开枪惩罚豁免）的顺序由其
         // 注册中心固定；注册在狮身豪之后、USEC 之前，USEC 保持最后。
         SniperFeatureService.register();
+        // The Fruit Vendor (PR #16): her hub fixes the order of her services (shop and coins, then the banana peel);
+        // registered after the Sniper and before USEC, which stays last, so every existing listener keeps its order.
+        // 水果贩（PR #16）：各服务（商店与金币，然后是香蕉皮）的顺序由其注册中心固定；注册在狙击手之后、USEC 之前，USEC
+        // 保持最后，所有既有监听器的顺序不变。
+        FruitVendorFeatureService.register();
+        // 巨幕 Dream and the Commander (killers, PR #21): each registers its own listeners; registered after the Fruit
+        // Vendor and before USEC, which stays last, so every existing listener keeps its order.
+        // 巨幕与指挥官（杀手，PR #21）：各自注册自己的监听器；注册在水果贩之后、USEC 之前，USEC 保持最后，所有既有监听器的
+        // 顺序不变。
+        dev.caecorthus.sparkdlc.role.killer.dream.DreamRole.register();
+        dev.caecorthus.sparkdlc.role.killer.commander.CommanderRole.register();
         // USEC (police variant): appended last so every existing listener keeps its order; the hub fixes the order of
         // the USEC services. / USEC（警察变体）：追加在最后，使所有既有监听器保持顺序；USEC 各服务的顺序由注册中心固定。
         UsecFeatureService.register();

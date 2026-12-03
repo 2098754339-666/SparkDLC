@@ -36,6 +36,12 @@ public final class GunShotCycles {
     }
     public static void addListener(GunShotCycleListener listener) { LISTENERS.add(java.util.Objects.requireNonNull(listener)); }
     public static Cycle current() { return CURRENT.get(); }
+    /** The active trigger's exact weapon. / 当前这次扣扳机所使用的确切武器。 */
+    public static Item currentWeapon(ServerPlayerEntity shooter) {
+        Cycle cycle = current();
+        return cycle != null && cycle.shooter == shooter ? cycle.weapon : null;
+    }
+
     public static void setCurrent(Cycle cycle) { if (cycle == null) CURRENT.remove(); else CURRENT.set(cycle); }
 
     public static void begin(ServerPlayerEntity shooter, Item weapon) {

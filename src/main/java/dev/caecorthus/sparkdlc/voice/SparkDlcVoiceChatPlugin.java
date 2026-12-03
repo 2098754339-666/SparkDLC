@@ -21,7 +21,7 @@ import dev.caecorthus.sparkdlc.role.civilian.reporter.ReporterCommunicationCompo
 import dev.caecorthus.sparkdlc.role.civilian.reporter.ReporterCommunicationManager;
 import dev.caecorthus.sparkdlc.role.civilian.reporter.ReporterCommunicationService;
 import dev.caecorthus.sparkdlc.role.killer.blackraven.crow.BlackRavenCrowForm;
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroVictimFeignService;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.killer.kidnapper.KidnapperControlComponent;
 import dev.caecorthus.sparkdlc.role.killer.morphling.MorphMarkPlayerComponent;
 import dev.caecorthus.sparkdlc.role.killer.morphling.MorphlingService;
@@ -532,7 +532,7 @@ public final class SparkDlcVoiceChatPlugin implements VoicechatPlugin {
             event.cancel();
             return;
         }
-        if (HiroVictimFeignService.isFeigned(speaker)) {
+        if (FeigningVictims.isFeigned(speaker)) {
             // A fake-dead victim of 二阶堂希罗 lies dead to everyone: muted but still hears, and it joins the dead
             // players' group only when the death becomes real.
             // 二阶堂希罗的假死受害者在所有人眼中已经死亡：被静默但仍能听见，只有死亡成真时才加入死者语音组。

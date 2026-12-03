@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeClientState;
+import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeGlErrors;
 import dev.caecorthus.sparkdlc.client.role.civilian.bear.smoke.SmokeOcclusion;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
@@ -105,6 +106,11 @@ public final class SmokeOutlineMask {
      */
     private static boolean maskInPlace;
     private static boolean broken;
+    /**
+     * One mask finished with no GL error ({@link SmokeGlErrors}); later passes skip the checks.
+     * 已有一次遮罩无 GL 错误地完成（{@link SmokeGlErrors}）；之后的渲染不再检查。
+     */
+    private static boolean glVerified;
 
     private SmokeOutlineMask() {
     }
@@ -295,10 +301,16 @@ public final class SmokeOutlineMask {
         }
         SmokeGlState state = SmokeGlState.captureForFullscreenPass(0, 0);
         try {
+            if (!glVerified) {
+                SmokeGlErrors.drain();
+            }
             ensureScratch(outline);
             for (int[] region : silhouettesInScratch ? List.<int[]>of() : regions) {
                 blit(outline, SmokeOcclusionMath.grow(region, SmokeOcclusionMath.SILHOUETTE_SEARCH_RADIUS + 1,
                         width, height), GL11.GL_DEPTH_BUFFER_BIT);
+            }
+            if (!glVerified) {
+                SmokeGlErrors.check("outline silhouette copy");
             }
             masking = true;
         } catch (RuntimeException exception) {
@@ -325,7 +337,14 @@ public final class SmokeOutlineMask {
         try {
             if (ok && !broken) {
                 try {
+                    if (!glVerified) {
+                        SmokeGlErrors.drain();
+                    }
                     mask(outline, regions);
+                    if (!glVerified) {
+                        SmokeGlErrors.check("outline mask");
+                        glVerified = true;
+                    }
                     return;
                 } catch (RuntimeException exception) {
                     fail(exception);

@@ -1,7 +1,8 @@
 // Selectors and descriptors the mod's mixins name in the classes of the pinned upstream jars (Wathe, NoellesRoles;
 // see gradle/verify/upstream.gradle for the jars themselves). The source selectors are Yarn names; what ships is the
 // remapped jar, so these tasks compare what remapJar actually produced with the intermediary upstream jars. A renamed
-// or renumbered upstream member must fail here instead of silently skipping an injection at runtime.
+// or renumbered upstream member must fail here instead of silently skipping an injection at runtime. remapJar also
+// expands a bare method name in the source (`"setMood"`) to its full descriptor, so a row names the expanded form.
 //
 // Two tasks:
 // - verifyUpstreamMixinSelectors: the table of required injections (one row per handler: config entry, annotation,
@@ -12,7 +13,8 @@
 //
 // 本模组的 mixin 在固定上游 jar（Wathe、NoellesRoles；jar 本身见 gradle/verify/upstream.gradle）的类中点名的选择器与描述符。
 // 源码选择器为 Yarn 名称；实际发布的是重映射后的 jar，因此这些任务把 remapJar 的真实产物与 intermediary 的上游 jar 相比较。
-// 上游成员被改名或重新编号时必须在这里失败，而不是在运行时悄悄跳过注入。
+// 上游成员被改名或重新编号时必须在这里失败，而不是在运行时悄悄跳过注入。remapJar 还会把源码中的裸方法名（`"setMood"`）
+// 展开为完整描述符，因此表中各行写展开后的形式。
 // 两个任务：
 // - verifyUpstreamMixinSelectors：必需注入的表（每个处理方法一行：配置条目、注解、选择器、可选的 @At 目标与 @Mixin 优先级，
 //   以及它必须解析到的上游成员）；
@@ -799,38 +801,6 @@ def watheClientMixinContracts = [
                 providerDescriptor: "(Ldev/doctor4t/wathe/cca/PlayerMoodComponent\$TrainTask;FZ)Z"
         ],
         [
-                // 夏目安安 hypnosis: no instinct at all for the hypnotised viewer (outermost veto + both keyed gates).
-                // 夏目安安催眠：被催眠的观察者完全没有本能（最外层否决 + 两个按键入口）。
-                configName: "role.killer.natsume.NatsumeInstinctGateMixin",
-                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/killer/natsume/NatsumeInstinctGateMixin.class",
-                handler: "sparkdlc\$vetoHypnotisedInstinct",
-                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
-                selector: "getInstinctHighlight(Lnet/minecraft/class_1297;)I",
-                providerEntry: "dev/doctor4t/wathe/client/WatheClient.class",
-                providerMethod: "getInstinctHighlight",
-                providerDescriptor: "(Lnet/minecraft/class_1297;)I"
-        ],
-        [
-                configName: "role.killer.natsume.NatsumeInstinctGateMixin",
-                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/killer/natsume/NatsumeInstinctGateMixin.class",
-                handler: "sparkdlc\$gateHypnotisedInstinct",
-                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
-                selector: "isInstinctEnabled()Z",
-                providerEntry: "dev/doctor4t/wathe/client/WatheClient.class",
-                providerMethod: "isInstinctEnabled",
-                providerDescriptor: "()Z"
-        ],
-        [
-                configName: "role.killer.natsume.NatsumeInstinctGateMixin",
-                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/killer/natsume/NatsumeInstinctGateMixin.class",
-                handler: "sparkdlc\$gateHypnotisedKillerInstinct",
-                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
-                selector: "isInstinctEnabledAndIsKiller()Z",
-                providerEntry: "dev/doctor4t/wathe/client/WatheClient.class",
-                providerMethod: "isInstinctEnabledAndIsKiller",
-                providerDescriptor: "()Z"
-        ],
-        [
                 // Hunter shotgun: confirms the predicted first-person flash against Wathe's muzzle packet.
                 // 猎人霰弹枪：用 Wathe 枪口数据包核对预测的第一人称火焰。
                 configName: "role.killer.hunter.DoubleBarrelOwnMuzzlePacketMixin",
@@ -841,6 +811,237 @@ def watheClientMixinContracts = [
                 providerEntry: "dev/doctor4t/wathe/util/ShootMuzzleS2CPayload\$Receiver.class",
                 providerMethod: "receive",
                 providerDescriptor: "(Ldev/doctor4t/wathe/util/ShootMuzzleS2CPayload;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking\$Context;)V"
+        ],
+        [
+                // Top-left HUD re-layout (body health figure): renderHud HEAD resets how present the task rows are.
+                // 左上角 HUD 重排（身体健康示意图）：renderHud 的 HEAD 清零任务行存在度。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$beginTopLeftFrame",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "renderHud(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderHud",
+                providerDescriptor: "(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderHud's only drawTextWithShadow(TextRenderer, Text, III) draws one task row.
+                // 左上角 HUD 重排：renderHud 中唯一的 drawTextWithShadow(TextRenderer, Text, III) 绘制一行任务。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$moveTaskRow",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderHud(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V",
+                atTarget: "Lnet/minecraft/class_332;method_27535(Lnet/minecraft/class_327;Lnet/minecraft/class_2561;III)I",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderHud",
+                providerDescriptor: "(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderHud's only renderPsycho call, moved as one block with the flag.
+                // 左上角 HUD 重排：renderHud 中唯一的 renderPsycho 调用，随旗帜整体移动。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$movePsychoBlock",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderHud(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V",
+                atTarget: "Ldev/doctor4t/wathe/client/gui/MoodRenderer;renderPsycho(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;Lnet/minecraft/class_9779;)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderHud",
+                providerDescriptor: "(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderPsycho's only enableScissor, the banner clip, shifted with that block.
+                // 左上角 HUD 重排：renderPsycho 中唯一的 enableScissor（横幅裁剪区域），随该区块平移。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$movePsychoScissor",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderPsycho(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;Lnet/minecraft/class_9779;)V",
+                atTarget: "Lnet/minecraft/class_332;method_44379(IIII)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderPsycho",
+                providerDescriptor: "(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;Lnet/minecraft/class_9779;)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderPsycho's only drawTextWithShadow, the scrolling banner, hidden in the re-laid corner.
+                // 左上角 HUD 重排：renderPsycho 中唯一的 drawTextWithShadow（滚动横幅），在重排后的左上角隐藏。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$hidePsychoBanner",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderPsycho(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;Lnet/minecraft/class_9779;)V",
+                atTarget: "Lnet/minecraft/class_332;method_27535(Lnet/minecraft/class_327;Lnet/minecraft/class_2561;III)I",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderPsycho",
+                providerDescriptor: "(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;Lnet/minecraft/class_9779;)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderPsycho's only fill(IIIII), the psycho timer bar, hidden in the re-laid corner.
+                // 左上角 HUD 重排：renderPsycho 中唯一的 fill(IIIII)（疯魔计时条），在重排后的左上角隐藏。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$hidePsychoTimerBar",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderPsycho(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;Lnet/minecraft/class_9779;)V",
+                atTarget: "Lnet/minecraft/class_332;method_25294(IIIII)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderPsycho",
+                providerDescriptor: "(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;Lnet/minecraft/class_9779;)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderHud's normal end draws the task-list header (as the no-sanity flag does).
+                // 左上角 HUD 重排：renderHud 的正常结尾绘制任务清单标题（与无理智旗帜相同）。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$taskListHeader",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "renderHud(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderHud",
+                providerDescriptor: "(Lnet/minecraft/class_1657;Lnet/minecraft/class_327;Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderCivilian's flag block translate (MatrixStack.translate(FFF) ordinal 1).
+                // 左上角 HUD 重排：renderCivilian 的旗帜区块平移（MatrixStack.translate(FFF) 第 1 个）。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$moveCivilianFlag",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderCivilian(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V",
+                atTarget: "Lnet/minecraft/class_4587;method_46416(FFF)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderCivilian",
+                providerDescriptor: "(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V"
+        ],
+        [
+                // Top-left HUD re-layout: the mood percentage follows the civilian icon call Noa, Natsume and the faction
+                // flags wrap; this wrap is the outermost (last config entry).
+                // 左上角 HUD 重排：理智百分比跟随诺亚、夏目安安与阵营旗帜包装的同一平民图标调用；本包装位于最外层（配置最后一项）。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$moodPercentBesideFlag",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderCivilian(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V",
+                atTarget: "Lnet/minecraft/class_332;method_52706(Lnet/minecraft/class_2960;IIII)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderCivilian",
+                providerDescriptor: "(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderCivilian's bar block translate (MatrixStack.translate(FFF) ordinal 5).
+                // 左上角 HUD 重排：renderCivilian 的理智条区块平移（MatrixStack.translate(FFF) 第 5 个）。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$releaseCivilianBarBlock",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderCivilian(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V",
+                atTarget: "Lnet/minecraft/class_4587;method_46416(FFF)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderCivilian",
+                providerDescriptor: "(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderCivilian's two fill(IIIII) calls are the mood bar (hidden, require = 2).
+                // 左上角 HUD 重排：renderCivilian 的两次 fill(IIIII) 即理智条（隐藏，require = 2）。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$hideCivilianMoodBar",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderCivilian(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V",
+                atTarget: "Lnet/minecraft/class_332;method_25294(IIIII)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderCivilian",
+                providerDescriptor: "(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderCivilian's only drawTextWithShadow is the breakdown warning.
+                // 左上角 HUD 重排：renderCivilian 中唯一的 drawTextWithShadow 即崩溃警告。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$moveBreakdownWarning",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderCivilian(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V",
+                atTarget: "Lnet/minecraft/class_332;method_27535(Lnet/minecraft/class_327;Lnet/minecraft/class_2561;III)I",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderCivilian",
+                providerDescriptor: "(Lnet/minecraft/class_327;Lnet/minecraft/class_332;F)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderKiller's flag block translate (MatrixStack.translate(FFF) ordinal 0).
+                // 左上角 HUD 重排：renderKiller 的旗帜区块平移（MatrixStack.translate(FFF) 第 0 个）。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$moveKillerFlag",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderKiller(Lnet/minecraft/class_327;Lnet/minecraft/class_332;)V",
+                atTarget: "Lnet/minecraft/class_4587;method_46416(FFF)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderKiller",
+                providerDescriptor: "(Lnet/minecraft/class_327;Lnet/minecraft/class_332;)V"
+        ],
+        [
+                // Top-left HUD re-layout: renderKiller's only fill(IIIII) is the fake mood bar (hidden).
+                // 左上角 HUD 重排：renderKiller 中唯一的 fill(IIIII) 即伪装理智条（隐藏）。
+                configName: "health.TopLeftHudMoodRendererMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/health/TopLeftHudMoodRendererMixin.class",
+                handler: "sparkdlc\$hideKillerMoodBar",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "renderKiller(Lnet/minecraft/class_327;Lnet/minecraft/class_332;)V",
+                atTarget: "Lnet/minecraft/class_332;method_25294(IIIII)V",
+                providerEntry: "dev/doctor4t/wathe/client/gui/MoodRenderer.class",
+                providerMethod: "renderKiller",
+                providerDescriptor: "(Lnet/minecraft/class_327;Lnet/minecraft/class_332;)V"
+        ],
+        [
+                // Demon Hunter pistol rework (2026-11-28): Wathe's client gun-drop notice removes the first wathe:guns
+                // stack; its only PlayerInventory#remove (vanilla, remapped in the shipped jar) skips the pistol.
+                // 猎魔枪重做（2026-11-28）：Wathe 的客户端丢枪通知会移除第一个 wathe:guns 物品堆；其中唯一的
+                // PlayerInventory#remove（原版，发布包中已重映射）跳过猎魔枪。
+                configName: "role.civilian.demonhunter.GunDropKeepsDemonHunterPistolMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/civilian/demonhunter/GunDropKeepsDemonHunterPistolMixin.class",
+                handler: "sparkdlc\$dropTheGunNotThePistol",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/ModifyArg;",
+                selector: "receive(Ldev/doctor4t/wathe/util/GunDropPayload;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking\$Context;)V",
+                atTarget: "Lnet/minecraft/class_1661;method_29280(Ljava/util/function/Predicate;ILnet/minecraft/class_1263;)I",
+                providerEntry: "dev/doctor4t/wathe/util/GunDropPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/GunDropPayload;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking\$Context;)V"
+        ],
+        [
+                // Dual-Faced marked range: the crosshair's private gun-target query.
+                // 双面怜人标记射程：准星的私有枪械目标查询。
+                configName: "role.neutral.dualfaced.DualFacedCrosshairMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/neutral/dualfaced/DualFacedCrosshairMixin.class",
+                handler: "sparkdlc\$markedRange",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
+                selector: "getVisibleGunTarget(Lnet/minecraft/class_1657;D)Lnet/minecraft/class_239;",
+                providerEntry: "dev/doctor4t/wathe/client/gui/CrosshairRenderer.class",
+                providerMethod: "getVisibleGunTarget",
+                providerDescriptor: "(Lnet/minecraft/class_1657;D)Lnet/minecraft/class_239;"
+        ],
+        [
+                // Dual-Faced marked range: HEAD of the static gun-target selector, which the revolver and the derringer
+                // each declare (one mixin class on both targets).
+                // 双面怜人标记射程：静态枪械选靶方法的 HEAD；左轮与德林加各自声明一份（一个 mixin 类作用于两个目标）。
+                configName: "role.neutral.dualfaced.DualFacedGunAimMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/neutral/dualfaced/DualFacedGunAimMixin.class",
+                handler: "sparkdlc\$useMarkedRange",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "getGunTarget(Lnet/minecraft/class_1657;)Lnet/minecraft/class_239;",
+                providerEntry: "dev/doctor4t/wathe/item/RevolverItem.class",
+                providerMethod: "getGunTarget",
+                providerDescriptor: "(Lnet/minecraft/class_1657;)Lnet/minecraft/class_239;"
+        ],
+        [
+                configName: "role.neutral.dualfaced.DualFacedGunAimMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/client/mixin/role/neutral/dualfaced/DualFacedGunAimMixin.class",
+                handler: "sparkdlc\$useMarkedRange",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "getGunTarget(Lnet/minecraft/class_1657;)Lnet/minecraft/class_239;",
+                providerEntry: "dev/doctor4t/wathe/item/DerringerItem.class",
+                providerMethod: "getGunTarget",
+                providerDescriptor: "(Lnet/minecraft/class_1657;)Lnet/minecraft/class_239;"
         ]
 ]
 
@@ -888,6 +1089,125 @@ def watheCommonMixinContracts = [
                 providerEntry: "org/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket\$Receiver.class",
                 providerMethod: "receive",
                 providerDescriptor: "(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // Demon Hunter pistol rework (2026-11-28), shot rules in NoellesRoles' receiver: "is anyone frenzied"
+                // is read at the accepted-shot record anchor, before the kill.
+                // 猎魔枪重做（2026-11-28），NoellesRoles 接收器内的射击规则：“是否有人疯魔”在已接受射击的记录锚点、击杀之前读取。
+                configName: "role.civilian.demonhunter.DemonHunterPistolShotMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/demonhunter/DemonHunterPistolShotMixin.class",
+                handler: "sparkdlc\$noteFrenzyAtShot",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "receive(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Ldev/doctor4t/wathe/record/GameRecordManager;recordItemUse(Lnet/minecraft/class_3222;Lnet/minecraft/class_2960;Lnet/minecraft/class_3222;Lnet/minecraft/class_2487;)V",
+                provider: "noellesroles",
+                providerEntry: "org/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // The receiver's single Jester read, reached only with a valid player target: a frenzied hit is noted.
+                // 接收器唯一一次小丑判定读取，只有存在有效玩家目标时才会到达：在此记下命中疯魔者。
+                configName: "role.civilian.demonhunter.DemonHunterPistolShotMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/demonhunter/DemonHunterPistolShotMixin.class",
+                handler: "sparkdlc\$noteFrenziedHit",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "receive(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Ldev/doctor4t/wathe/cca/GameWorldComponent;isRole(Lnet/minecraft/class_1657;Ldev/doctor4t/wathe/api/Role;)Z",
+                provider: "noellesroles",
+                providerEntry: "org/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // The emptied pistol's removal (vanilla PlayerInventory#removeOne, remapped in the shipped jar): a Demon
+                // Hunter's pistol and a refunded one stay with 0 bullets.
+                // 打空后移除猎魔枪的调用（原版 PlayerInventory#removeOne，发布包中已重映射）：猎魔人的枪与返还子弹的枪以 0 发保留。
+                configName: "role.civilian.demonhunter.DemonHunterPistolShotMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/demonhunter/DemonHunterPistolShotMixin.class",
+                handler: "sparkdlc\$keepEmptiedPistol",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "receive(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Lnet/minecraft/class_1661;method_7378(Lnet/minecraft/class_1799;)V",
+                provider: "noellesroles",
+                providerEntry: "org/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // The receiver's kill call, always reached for a frenzied hit: the bullet is paid back just before it.
+                // 接收器的击杀调用，命中疯魔者时必然到达：子弹在它之前返还。
+                configName: "role.civilian.demonhunter.DemonHunterPistolShotMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/demonhunter/DemonHunterPistolShotMixin.class",
+                handler: "sparkdlc\$refundFrenziedHit",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "receive(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Ldev/doctor4t/wathe/game/GameFunctions;killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;)V",
+                provider: "noellesroles",
+                providerEntry: "org/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // The receiver's 10 s cooldown (vanilla ItemCooldownManager#set, remapped in the shipped jar): skipped
+                // for a shot fired during a frenzy.
+                // 接收器的 10 秒冷却（原版 ItemCooldownManager#set，发布包中已重映射）：疯魔期间开的枪跳过它。
+                configName: "role.civilian.demonhunter.DemonHunterPistolShotMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/demonhunter/DemonHunterPistolShotMixin.class",
+                handler: "sparkdlc\$noCooldownDuringFrenzy",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;",
+                selector: "receive(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Lnet/minecraft/class_1796;method_7906(Lnet/minecraft/class_1792;I)V",
+                provider: "noellesroles",
+                providerEntry: "org/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Lorg/agmas/noellesroles/demonhunter/DemonHunterShootC2SPacket;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // NoellesRoles' ON_PSYCHO_START listener in the pinned jar (javac lambda $10): the 5 s cooldown on a
+                // pistol it has just handed out, its only ItemCooldownManager#set, is skipped.
+                // 固定 jar 中 NoellesRoles 的 ON_PSYCHO_START 监听器（javac lambda $10）：跳过它给刚发出的猎魔枪加的 5 秒冷却，
+                // 即其中唯一的 ItemCooldownManager#set。
+                configName: "role.civilian.demonhunter.DemonHunterFrenzyListenerMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/demonhunter/DemonHunterFrenzyListenerMixin.class",
+                handler: "sparkdlc\$noCooldownAtFrenzyStart",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;",
+                selector: "lambda\$registerEvents\$10(Lnet/minecraft/class_3222;Ldev/doctor4t/wathe/api/event/PsychoType;)V",
+                atTarget: "Lnet/minecraft/class_1796;method_7906(Lnet/minecraft/class_1792;I)V",
+                provider: "noellesroles",
+                providerEntry: "org/agmas/noellesroles/Noellesroles.class",
+                providerMethod: "lambda\$registerEvents\$10",
+                providerDescriptor: "(Lnet/minecraft/class_3222;Ldev/doctor4t/wathe/api/event/PsychoType;)V"
+        ],
+        [
+                // NoellesRoles' ON_PSYCHO_END listener in the pinned jar (javac lambda $12): its removePistol is
+                // skipped for a Demon Hunter, who keeps the pistol until the round reset.
+                // 固定 jar 中 NoellesRoles 的 ON_PSYCHO_END 监听器（javac lambda $12）：对猎魔人跳过其中的 removePistol，
+                // 猎魔人把枪保留到回合重置。
+                configName: "role.civilian.demonhunter.DemonHunterFrenzyListenerMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/demonhunter/DemonHunterFrenzyListenerMixin.class",
+                handler: "sparkdlc\$keepPistolAfterFrenzy",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;",
+                selector: "lambda\$registerEvents\$12(Lnet/minecraft/class_3222;Ldev/doctor4t/wathe/api/event/PsychoType;)V",
+                atTarget: "Lorg/agmas/noellesroles/demonhunter/DemonHunterPistolItem;removePistol(Lnet/minecraft/class_1657;)V",
+                provider: "noellesroles",
+                providerEntry: "org/agmas/noellesroles/Noellesroles.class",
+                providerMethod: "lambda\$registerEvents\$12",
+                providerDescriptor: "(Lnet/minecraft/class_3222;Ldev/doctor4t/wathe/api/event/PsychoType;)V"
+        ],
+        [
+                // NoellesRoles' Demon Hunter component tick: the same removePistol, once its frenzy list has run out.
+                // NoellesRoles 猎魔人组件的 tick：疯魔名单耗尽后的同一个 removePistol。
+                configName: "role.civilian.demonhunter.DemonHunterComponentTickMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/demonhunter/DemonHunterComponentTickMixin.class",
+                handler: "sparkdlc\$keepPistolAfterFrenzy",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;",
+                selector: "serverTick()V",
+                atTarget: "Lorg/agmas/noellesroles/demonhunter/DemonHunterPistolItem;removePistol(Lnet/minecraft/class_1657;)V",
+                provider: "noellesroles",
+                providerEntry: "org/agmas/noellesroles/demonhunter/DemonHunterPlayerComponent.class",
+                providerMethod: "serverTick",
+                providerDescriptor: "()V"
         ],
         [
                 // BEAR: the Wathe grenade's whole onCollision runs in its origin scope, then carves smoke.
@@ -1013,6 +1333,32 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
         ],
         [
+                // Bell Ringer shield, at the same psycho-armour branch (first getPsychoTicks, ordinal 0).
+                // 敲钟人护盾，挂在同一疯魔护甲分支（第一次 getPsychoTicks，ordinal 0）。
+                configName: "role.killer.bellringer.GameFunctionsBellRingerShieldMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/bellringer/GameFunctionsBellRingerShieldMixin.class",
+                handler: "sparkdlc\$absorbWithBellRingerShield",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                atTarget: "Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;getPsychoTicks()I",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // Dual-Faced curtain shield, at the same psycho-armour branch (first getPsychoTicks, ordinal 0).
+                // 双面怜人谢幕护盾，挂在同一疯魔护甲分支（第一次 getPsychoTicks，ordinal 0）。
+                configName: "role.neutral.dualfaced.GameFunctionsCurtainShieldMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/GameFunctionsCurtainShieldMixin.class",
+                handler: "sparkdlc\$absorbCurtainHit",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                atTarget: "Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;getPsychoTicks()I",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
                 // Specter Otherworld knife drop: HEAD 900, before the default-1000 knife guards (rejected targets only).
                 // 幽魂里世界刀刺丢弃：HEAD 900，先于默认 1000 的刀守卫（仅被拒绝的目标）。
                 configName: "role.killer.specter.SpecterOtherworldKnifeMixin",
@@ -1077,6 +1423,59 @@ def watheCommonMixinContracts = [
                 providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
                 providerMethod: "killPlayer",
                 providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // Saint gunshot (owner 2026-11-28): the commit point (changeGameMode call), order 1050, after Tofana and
+                // Last Escape, before the Cat (1100) and Hiro's fake death (1200); the kill becomes a root and a glow.
+                // 圣徒枪击（所有者 2026-11-28）：提交点（changeGameMode 调用），order 1050，位于托法娜与绝境逃生之后、
+                // 猫（1100）与希罗假死（1200）之前；击杀改为禁锢与发光。
+                configName: "role.civilian.saint.GameFunctionsSaintGunShotMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/saint/GameFunctionsSaintGunShotMixin.class",
+                handler: "sparkdlc\$saintGunShotRootsInsteadOfKilling",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                atTarget: "Lnet/minecraft/class_3222;method_7336(Lnet/minecraft/class_1934;)Z",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // Saint gunshot: a victim in psycho mode keeps it, both stopPsycho calls before the commit point.
+                // 圣徒枪击：处于疯魔状态的受害者保留疯魔，包裹提交点之前的两处 stopPsycho 调用。
+                configName: "role.civilian.saint.GameFunctionsSaintGunShotMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/saint/GameFunctionsSaintGunShotMixin.class",
+                handler: "sparkdlc\$saintGunShotKeepsPsycho",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                atTarget: "Ldev/doctor4t/wathe/cca/PlayerPsychoComponent;stopPsycho()V",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // Saint shooter in Wathe's gun receiver: no backfire, no innocent-shot punishment.
+                // Wathe 枪械接收器中的圣徒射手：不走火，没有误伤惩罚。
+                configName: "role.civilian.saint.SaintGunShotReceiverMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/saint/SaintGunShotReceiverMixin.class",
+                handler: "sparkdlc\$saintShotIsNeverPunished",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "receive(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Ldev/doctor4t/wathe/api/event/ShouldPunishGunShooter;shouldPunish(Lnet/minecraft/class_1657;Lnet/minecraft/class_1657;)Ldev/doctor4t/wathe/api/event/ShouldPunishGunShooter\$PunishResult;",
+                providerEntry: "dev/doctor4t/wathe/util/GunShootPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // Saint shooter in Wathe's gun receiver: no passenger mood loss. / Wathe 枪械接收器中的圣徒射手：不扣乘客理智。
+                configName: "role.civilian.saint.SaintGunShotReceiverMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/saint/SaintGunShotReceiverMixin.class",
+                handler: "sparkdlc\$saintShotCostsNoMood",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "receive(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Ldev/doctor4t/wathe/cca/PlayerMoodComponent;setMood(F)V",
+                providerEntry: "dev/doctor4t/wathe/util/GunShootPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
         ],
         [
                 // 二阶堂希罗 死亡回归: the Swapper never swaps a fake-dead victim. / 二阶堂希罗死亡回归：换位者不会换走假死的受害者。
@@ -1163,6 +1562,328 @@ def watheCommonMixinContracts = [
                 providerEntry: "org/agmas/noellesroles/util/HiddenEquipmentHelper.class",
                 providerMethod: "shouldHideItem",
                 providerDescriptor: "(Lnet/minecraft/class_1799;Lnet/minecraft/class_1657;)Z"
+        ],
+        [
+                // Natsume poison task: GameRecordManager#recordItemUse HEAD (the same record the gun and knife rows anchor on).
+                // 夏目安安下毒任务：GameRecordManager#recordItemUse 的 HEAD（与枪、刀各行锚定的是同一条记录）。
+                configName: "role.killer.natsume.NatsumePoisonTaskMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/natsume/NatsumePoisonTaskMixin.class",
+                handler: "sparkdlc\$recordSuccessfulVialUse",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "recordItemUse(Lnet/minecraft/class_3222;Lnet/minecraft/class_2960;Lnet/minecraft/class_3222;Lnet/minecraft/class_2487;)V",
+                providerEntry: "dev/doctor4t/wathe/record/GameRecordManager.class",
+                providerMethod: "recordItemUse",
+                providerDescriptor: "(Lnet/minecraft/class_3222;Lnet/minecraft/class_2960;Lnet/minecraft/class_3222;Lnet/minecraft/class_2487;)V"
+        ],
+        [
+                // Natsume mania: PlayerMoodComponent#setMood, its argument at HEAD and the check at RETURN.
+                // 夏目安安躁狂：PlayerMoodComponent#setMood，HEAD 处改参数、RETURN 处检查。
+                configName: "role.killer.natsume.PlayerMoodNatsumeTasksMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/natsume/PlayerMoodNatsumeTasksMixin.class",
+                handler: "sparkdlc\$keepManiaAboveBreakdown",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/ModifyVariable;",
+                selector: "setMood(F)V",
+                providerEntry: "dev/doctor4t/wathe/cca/PlayerMoodComponent.class",
+                providerMethod: "setMood",
+                providerDescriptor: "(F)V"
+        ],
+        [
+                configName: "role.killer.natsume.PlayerMoodNatsumeTasksMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/natsume/PlayerMoodNatsumeTasksMixin.class",
+                handler: "sparkdlc\$checkMania",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "setMood(F)V",
+                providerEntry: "dev/doctor4t/wathe/cca/PlayerMoodComponent.class",
+                providerMethod: "setMood",
+                providerDescriptor: "(F)V"
+        ],
+        [
+                // Confirmed-role bounty: captured at killPlayer's PlayerMoodComponent#reset (before Wathe clears sanity), paid at TAIL.
+                // 确认身份击杀奖励：在 killPlayer 的 PlayerMoodComponent#reset 处（Wathe 清空理智之前）记录，在 TAIL 入账。
+                configName: "role.GameFunctionsConfirmedRoleKillMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/GameFunctionsConfirmedRoleKillMixin.class",
+                handler: "sparkdlc\$captureBountyRecipient",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                atTarget: "Ldev/doctor4t/wathe/cca/PlayerMoodComponent;reset()V",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                configName: "role.GameFunctionsConfirmedRoleKillMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/GameFunctionsConfirmedRoleKillMixin.class",
+                handler: "sparkdlc\$payConfirmedBounty",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // Knight duel interference: noted at killPlayer HEAD and settled at TAIL through a shared local.
+                // 骑士决斗干扰：在 killPlayer 的 HEAD 记录，经共享局部变量在 TAIL 结算。
+                configName: "role.civilian.knight.GameFunctionsKnightDuelInterferenceMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/knight/GameFunctionsKnightDuelInterferenceMixin.class",
+                handler: "sparkdlc\$punishDuelInterference",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                configName: "role.civilian.knight.GameFunctionsKnightDuelInterferenceMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/knight/GameFunctionsKnightDuelInterferenceMixin.class",
+                handler: "sparkdlc\$settleDuelInterference",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // XiaKe execution: wraps killPlayer's KillPlayer.BEFORE dispatch to bypass consumable shields.
+                // 侠客处决：包装 killPlayer 中 KillPlayer.BEFORE 的分派，以绕过消耗型护盾。
+                configName: "role.civilian.xiake.XiaKeExecutionMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/xiake/XiaKeExecutionMixin.class",
+                handler: "sparkdlc\$bypassConsumableShields",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                atTarget: "Ldev/doctor4t/wathe/api/event/KillPlayer\$Before;beforeKillPlayer(Lnet/minecraft/class_3222;Lnet/minecraft/class_3222;Lnet/minecraft/class_2960;)Ldev/doctor4t/wathe/api/event/KillPlayer\$KillResult;",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // Detective bow: GameFunctions#shouldDropOnDeath HEAD.
+                // 侦探弓：GameFunctions#shouldDropOnDeath 的 HEAD。
+                configName: "role.civilian.detective.DetectiveBowRulesMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/detective/DetectiveBowRulesMixin.class",
+                handler: "sparkdlc\$keepDetectiveBow",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "shouldDropOnDeath(Lnet/minecraft/class_1799;Lnet/minecraft/class_1657;)Z",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "shouldDropOnDeath",
+                providerDescriptor: "(Lnet/minecraft/class_1799;Lnet/minecraft/class_1657;)Z"
+        ],
+        [
+                // Detective stamina: Role#getMaxSprintTime HEAD.
+                // 侦探体力：Role#getMaxSprintTime 的 HEAD。
+                configName: "role.civilian.detective.DetectiveStaminaMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/detective/DetectiveStaminaMixin.class",
+                handler: "sparkdlc\$detectiveStamina",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "getMaxSprintTime()I",
+                providerEntry: "dev/doctor4t/wathe/api/Role.class",
+                providerMethod: "getMaxSprintTime",
+                providerDescriptor: "()I"
+        ],
+        [
+                // Dream strength: wraps the whole five-argument killPlayer.
+                // 巨幕力量：包装整个五参数 killPlayer。
+                configName: "role.killer.dream.GameFunctionsDreamStrengthMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/dream/GameFunctionsDreamStrengthMixin.class",
+                handler: "sparkdlc\$applyStrength",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // Commander (PR #21): only a bought public psycho of the last-killer Commander starts (HEAD gate).
+                // 指挥官（PR #21）：只有最后杀手指挥官购买的公开疯魔才能开始（HEAD 门控）。
+                configName: "role.killer.commander.CommanderPsychoMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
+                handler: "sparkdlc\$checkCommanderPurchase",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "startPsycho(Ldev/doctor4t/wathe/api/event/PsychoType;)Z",
+                providerEntry: "dev/doctor4t/wathe/cca/PlayerPsychoComponent.class",
+                providerMethod: "startPsycho",
+                providerDescriptor: "(Ldev/doctor4t/wathe/api/event/PsychoType;)Z"
+        ],
+        [
+                // Commander: his psycho grants no bat. / 指挥官：其疯魔不发放球棒。
+                configName: "role.killer.commander.CommanderPsychoMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
+                handler: "sparkdlc\$skipCommanderBat",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "startPsycho(Ldev/doctor4t/wathe/api/event/PsychoType;)Z",
+                atTarget: "Ldev/doctor4t/wathe/util/ShopEntry;insertStackInFreeSlot(Lnet/minecraft/class_1657;Lnet/minecraft/class_1799;)Z",
+                providerEntry: "dev/doctor4t/wathe/cca/PlayerPsychoComponent.class",
+                providerMethod: "startPsycho",
+                providerDescriptor: "(Ldev/doctor4t/wathe/api/event/PsychoType;)Z"
+        ],
+        [
+                // Commander: a started psycho caps the running revolver and knife cooldowns at 5 s.
+                // 指挥官：疯魔开始时把进行中的左轮与匕首冷却上限压到 5 秒。
+                configName: "role.killer.commander.CommanderPsychoMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
+                handler: "sparkdlc\$capCommanderCooldowns",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "startPsycho(Ldev/doctor4t/wathe/api/event/PsychoType;)Z",
+                providerEntry: "dev/doctor4t/wathe/cca/PlayerPsychoComponent.class",
+                providerMethod: "startPsycho",
+                providerDescriptor: "(Ldev/doctor4t/wathe/api/event/PsychoType;)Z"
+        ],
+        [
+                // Commander: psycho's client tick does not force the bat slot. / 指挥官：疯魔的客户端 tick 不强选球棒格。
+                configName: "role.killer.commander.CommanderPsychoMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
+                handler: "sparkdlc\$keepCommanderHotbar",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "clientTick()V",
+                atTarget: "Ldev/doctor4t/wathe/game/GameFunctions;isPlayerPlayingAndAlive(Lnet/minecraft/class_1657;)Z",
+                providerEntry: "dev/doctor4t/wathe/cca/PlayerPsychoComponent.class",
+                providerMethod: "clientTick",
+                providerDescriptor: "()V"
+        ],
+        [
+                // Commander: stopping psycho keeps a bat he already owned. / 指挥官：结束疯魔时保留其原有的球棒。
+                configName: "role.killer.commander.CommanderPsychoMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderPsychoMixin.class",
+                handler: "sparkdlc\$keepExistingCommanderBat",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "stopPsycho()V",
+                atTarget: "Lnet/minecraft/class_1661;method_29280(Ljava/util/function/Predicate;ILnet/minecraft/class_1263;)I",
+                providerEntry: "dev/doctor4t/wathe/cca/PlayerPsychoComponent.class",
+                providerMethod: "stopPsycho",
+                providerDescriptor: "()V"
+        ],
+        [
+                // Dual-Faced dancer feign: killPlayer HEAD (order 0) and its single ServerPlayerEntity#changeGameMode (vanilla, remapped).
+                // 双面怜人独舞假死：killPlayer 的 HEAD（order 0）与其中唯一的 ServerPlayerEntity#changeGameMode（原版，已重映射）。
+                configName: "role.neutral.dualfaced.DancerDeathCommitMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DancerDeathCommitMixin.class",
+                handler: "sparkdlc\$protectFeign",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                configName: "role.neutral.dualfaced.DancerDeathCommitMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DancerDeathCommitMixin.class",
+                handler: "sparkdlc\$replaceCommittedDeath",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V",
+                atTarget: "Lnet/minecraft/class_3222;method_7336(Lnet/minecraft/class_1934;)Z",
+                providerEntry: "dev/doctor4t/wathe/game/GameFunctions.class",
+                providerMethod: "killPlayer",
+                providerDescriptor: "(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;Z)V"
+        ],
+        [
+                // Dual-Faced first deal: PlayerMoodComponent#serverTick's single generateTask call.
+                // 双面怜人首发任务：PlayerMoodComponent#serverTick 中唯一一次 generateTask 调用。
+                configName: "role.neutral.dualfaced.DualFacedFirstDealMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DualFacedFirstDealMixin.class",
+                handler: "sparkdlc\$completeFirstDeal",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;",
+                selector: "serverTick()V",
+                atTarget: "Ldev/doctor4t/wathe/cca/PlayerMoodComponent;generateTask()Ldev/doctor4t/wathe/cca/PlayerMoodComponent\$TrainTask;",
+                providerEntry: "dev/doctor4t/wathe/cca/PlayerMoodComponent.class",
+                providerMethod: "serverTick",
+                providerDescriptor: "()V"
+        ],
+        [
+                // Dual-Faced gun: wraps Wathe's gun receiver, marks the accepted shot at its record anchor, and gates its single
+                // ItemCooldownManager#set (vanilla, remapped in the shipped jar).
+                // 双面怜人枪械：包装 Wathe 枪械接收器，在已接受射击的记录锚点做标记，并控制其中唯一的
+                // ItemCooldownManager#set（原版，发布包中已重映射）。
+                configName: "role.neutral.dualfaced.DualFacedGunMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DualFacedGunMixin.class",
+                handler: "sparkdlc\$dualFacedAttack",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
+                selector: "receive(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                providerEntry: "dev/doctor4t/wathe/util/GunShootPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                configName: "role.neutral.dualfaced.DualFacedGunMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DualFacedGunMixin.class",
+                handler: "sparkdlc\$dualFacedAccepted",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "receive(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Ldev/doctor4t/wathe/record/GameRecordManager;recordItemUse(Lnet/minecraft/class_3222;Lnet/minecraft/class_2960;Lnet/minecraft/class_3222;Lnet/minecraft/class_2487;)V",
+                providerEntry: "dev/doctor4t/wathe/util/GunShootPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                configName: "role.neutral.dualfaced.DualFacedGunMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DualFacedGunMixin.class",
+                handler: "sparkdlc\$keepOrdinaryGunTimer",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;",
+                selector: "receive(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Lnet/minecraft/class_1796;method_7906(Lnet/minecraft/class_1792;I)V",
+                providerEntry: "dev/doctor4t/wathe/util/GunShootPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/GunShootPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // Dual-Faced knife: the same three seams on Wathe's knife receiver.
+                // 双面怜人刀：在 Wathe 刀刺接收器上的同样三处接缝。
+                configName: "role.neutral.dualfaced.DualFacedKnifeMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DualFacedKnifeMixin.class",
+                handler: "sparkdlc\$dualFacedAttack",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;",
+                selector: "receive(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                providerEntry: "dev/doctor4t/wathe/util/KnifeStabPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                configName: "role.neutral.dualfaced.DualFacedKnifeMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DualFacedKnifeMixin.class",
+                handler: "sparkdlc\$dualFacedAccepted",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "receive(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Ldev/doctor4t/wathe/record/GameRecordManager;recordItemUse(Lnet/minecraft/class_3222;Lnet/minecraft/class_2960;Lnet/minecraft/class_3222;Lnet/minecraft/class_2487;)V",
+                providerEntry: "dev/doctor4t/wathe/util/KnifeStabPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                configName: "role.neutral.dualfaced.DualFacedKnifeMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DualFacedKnifeMixin.class",
+                handler: "sparkdlc\$keepOrdinaryKnifeTimer",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;",
+                selector: "receive(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Lnet/minecraft/class_1796;method_7906(Lnet/minecraft/class_1792;I)V",
+                providerEntry: "dev/doctor4t/wathe/util/KnifeStabPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // Commander: a knife-stab kill names the knife for the threat settlement's cooldown halving.
+                // 指挥官：匕首刺杀为威胁结算的冷却减半指明匕首。
+                configName: "role.killer.commander.CommanderThreatKnifeMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/killer/commander/CommanderThreatKnifeMixin.class",
+                handler: "sparkdlc\$nameThreatKnife",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "receive(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V",
+                atTarget: "Ldev/doctor4t/wathe/game/GameFunctions;killPlayer(Lnet/minecraft/class_3222;ZLnet/minecraft/class_3222;Lnet/minecraft/class_2960;)V",
+                providerEntry: "dev/doctor4t/wathe/util/KnifeStabPayload\$Receiver.class",
+                providerMethod: "receive",
+                providerDescriptor: "(Ldev/doctor4t/wathe/util/KnifeStabPayload;Lnet/fabricmc/fabric/api/networking/v1/ServerPlayNetworking\$Context;)V"
+        ],
+        [
+                // Police seat choice (XiaKe takes a Veteran seat): assignVigilantes' GameWorldComponent#addRole calls; the handler reads
+                // the method's arguments, including its only int (the police seat count), so the descriptor is pinned too.
+                // 警察席位选择（侠客占用老兵席位）：assignVigilantes 中的 GameWorldComponent#addRole 调用；处理方法读取该方法的参数，
+                // 包括其唯一的 int（警察席位数），因此描述符同样被固定。
+                configName: "role.civilian.judge.PoliceSlotAssignmentMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/civilian/judge/PoliceSlotAssignmentMixin.class",
+                handler: "sparkdlc\$choosePoliceVariant",
+                annotationDesc: "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                selector: "assignVigilantes(Lnet/minecraft/class_3218;Ldev/doctor4t/wathe/cca/GameWorldComponent;Ljava/util/List;I)V",
+                atTarget: "Ldev/doctor4t/wathe/cca/GameWorldComponent;addRole(Lnet/minecraft/class_1657;Ldev/doctor4t/wathe/api/Role;)V",
+                providerEntry: "dev/doctor4t/wathe/cca/ScoreboardRoleSelectorComponent.class",
+                providerMethod: "assignVigilantes",
+                providerDescriptor: "(Lnet/minecraft/class_3218;Ldev/doctor4t/wathe/cca/GameWorldComponent;Ljava/util/List;I)V"
         ]
 ]
 

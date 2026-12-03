@@ -12,6 +12,10 @@ import dev.caecorthus.sparkdlc.role.civilian.apprentice.abilities.purify.PurifyA
 import dev.caecorthus.sparkdlc.role.civilian.athlete.AthleteComponent;
 import dev.caecorthus.sparkdlc.role.civilian.athlete.AthleteRules;
 import dev.caecorthus.sparkdlc.role.civilian.blind.BlindComponent;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedRoles;
+import dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPair;
+import dev.caecorthus.sparkdlc.role.civilian.discoverer.DiscovererComponent;
+import dev.caecorthus.sparkdlc.role.civilian.discoverer.DiscovererRules;
 import dev.caecorthus.sparkdlc.role.civilian.noa.NoaComponent;
 import dev.caecorthus.sparkdlc.role.civilian.noa.NoaRules;
 import dev.caecorthus.sparkdlc.role.civilian.blind.BlindParticipants;
@@ -118,6 +122,7 @@ public final class RoleForcedCooldowns {
     static final Identifier PLANNER_RECOMMEND_ID = PlannerRules.RECOMMEND_SKILL_ID;
     static final Identifier SPHINX_HAO_INFECT_ID = SphinxHaoRules.INFECT_SKILL_ID;
     static final Identifier SPHINX_HAO_ROAR_ID = SphinxHaoRules.ROAR_SKILL_ID;
+    static final Identifier DISCOVERER_NIGHT_VISION_ID = DiscovererRules.NIGHT_VISION_SKILL_ID;
 
     private static final Set<Identifier> NOELLES_ASSASSIN_ROLES = Set.of(NOELLES_ASSASSIN_ROLE_ID);
 
@@ -146,7 +151,6 @@ public final class RoleForcedCooldowns {
     static List<RoleSkillCooldownStore> roleSkillStores() {
         return List.of(
                 new WitchSkillCooldownStore(),
-                new SaintHellfireCooldownStore(),
                 orthopedist(),
                 saboteur(),
                 new NoellesAbilityCooldownStore(),
@@ -231,7 +235,42 @@ public final class RoleForcedCooldowns {
                 sphinxHaoInfect(),
                 // 狮身豪 豪气冲天 (Role Skill 2, 2026-11-17), store 34, appended after its 嘉豪病毒.
                 // 狮身豪豪气冲天（职业技能 2，2026-11-17），第 34 个存储，追加在其嘉豪病毒之后。
-                sphinxHaoRoar()
+                sphinxHaoRoar(),
+                // Discoverer Night Vision (shared key G, PR #12), store 35, appended after 狮身豪's 豪气冲天.
+                // 探索者夜视（共享 G 键，PR #12），第 35 个存储，追加在狮身豪豪气冲天之后。
+                discovererNightVision(),
+                SimpleRoleSkillCooldownStore.raisedReadyTick(
+                        DualFacedRoles.AVENGER,
+                        whileActive((game, player) -> DualFacedRoles.is(game.getRole(player), DualFacedRoles.AVENGER)),
+                        player -> (int) Math.clamp(DualFacedPair.KEY.get(player).revealReady() - player.getWorld().getTime(), 0L, Integer.MAX_VALUE),
+                        () -> DualFacedPair.REVEAL_COOLDOWN, DualFacedPair.KEY::get,
+                        DualFacedPair::revealReady, DualFacedPair::setRevealReady)
+        );
+    }
+
+    /**
+     * The Discoverer's Night Vision cooldown (PR #12), kept as an absolute ready tick in the owner-synced
+     * {@code sparkdlc:discoverer_player} component. An ACTIVE round and the raw role (the
+     * {@code DiscovererNightVisionService} role and round gates). There is no opening cooldown; the nominal is the
+     * 75 s cooldown after every activation but the first of a round (which takes 60 s). Writes only move the ready
+     * tick later through {@code setNightVisionReadyTick} and leave the used-this-round flag alone, so a forced
+     * cooldown never turns the first activation into a later one. The skill has no item, so the admin
+     * {@code clearCooldown} (held item only) does not reach it.
+     * 探索者夜视的冷却（PR #12），以绝对就绪刻保存在只同步给本人的 {@code sparkdlc:discoverer_player} 组件中。ACTIVE 回合且为
+     * 真实职业（与 DiscovererNightVisionService 的职业与回合门控一致）。没有开局冷却；标准冷却为除本局第一次（60 秒）之外每次
+     * 激活后的 75 秒。写入只经 {@code setNightVisionReadyTick} 把就绪刻推后，不改动“本局已使用”标记，因此强制冷却不会把第一次
+     * 激活变成后续激活。该技能没有物品，因此管理员 {@code clearCooldown}（只清手持物品）触及不到它。
+     */
+    static SimpleRoleSkillCooldownStore discovererNightVision() {
+        return SimpleRoleSkillCooldownStore.raisedReadyTick(
+                DISCOVERER_NIGHT_VISION_ID,
+                whileActive((game, player) -> DiscovererRules.isDiscoverer(game.getRole(player))),
+                player -> DiscovererComponent.KEY.get(player)
+                        .nightVisionCooldownRemaining(player.getServerWorld().getTime()),
+                () -> DiscovererRules.NIGHT_VISION_COOLDOWN_TICKS,
+                player -> DiscovererComponent.KEY.get(player),
+                DiscovererComponent::nightVisionReadyTick,
+                DiscovererComponent::setNightVisionReadyTick
         );
     }
 
@@ -690,15 +729,15 @@ public final class RoleForcedCooldowns {
      * {@code sparkdlc:dominator} component; it gates both marking and releasing. An ACTIVE round, the raw role (the
      * Dominator is never a Black Raven disguise target, so {@code DominatorSkillService}'s {@code isRole} gate reads
      * the same) and no active mark: the same counter gates the release press, and the mark's end writes the post-mark
-     * cooldown, so a running mark is never forced (like the Kidnapper's carried body and a burning Hellfire).
+     * cooldown, so a running mark is never forced (like the Kidnapper's carried body).
      * {@code SimpleRoleSkillCooldownStore} has no {@code mayForce}, so that clause sits in the gate; the registry
      * leaves out a store for which either is false. Remaining time includes the 45 s round-start cooldown; the nominal
      * is the 10 s cooldown after each mark ends. The setter is exact (floored at 0) and syncs the owner. The skill has
      * no item, so the admin {@code clearCooldown} (held item only) does not reach it, like Raven Form.
      * 支配者 G 键冷却（PR #192），以倒计时刻数保存在只同步给本人的 {@code sparkdlc:dominator} 组件中；它同时拦住标记与
      * 释放。ACTIVE 回合、真实职业（支配者不可能是黑羽鸦的伪装目标，因此 DominatorSkillService 的 isRole 门控读到的相同）
-     * 且没有进行中的标记：同一计数也拦着释放键，且标记结束时会写入标记后冷却，因此进行中的标记绝不强制（与绑架者携尸、
-     * 业火燃烧相同）。SimpleRoleSkillCooldownStore 没有 mayForce，因此该条件放在门控中；二者任一为假时注册表
+     * 且没有进行中的标记：同一计数也拦着释放键，且标记结束时会写入标记后冷却，因此进行中的标记绝不强制（与绑架者携尸
+     * 相同）。SimpleRoleSkillCooldownStore 没有 mayForce，因此该条件放在门控中；二者任一为假时注册表
      * 都会略过该存储。剩余时间包含 45 秒回合初始冷却；标准冷却为每次标记结束后的 10 秒。setter 为精确写入（下限为 0）并
      * 同步给本人。该技能没有物品，因此管理员 {@code clearCooldown}（只清手持物品）触及不到它，与化鸦相同。
      */
@@ -716,14 +755,16 @@ public final class RoleForcedCooldowns {
     /**
      * 夏目安安's hypnosis cooldown (PR #194), kept as an absolute ready tick in the owner-synced
      * {@code sparkdlc:natsume_anan_player} component. {@code NatsumeService}'s role and round gates: an ACTIVE round
-     * and the raw role (she is never a Black Raven disguise target). Remaining time counts to the ready tick, so it
-     * includes the 60 s opening cooldown; the nominal is the 90 s cooldown after each cast. Every write only moves the
-     * ready tick later through {@code setCooldownReadyTick}, which syncs the shown second to the owner. The skill has no
-     * item, so the admin {@code clearCooldown} (held item only) does not reach it.
+     * and the raw role (she is never a Black Raven disguise target). Remaining time counts to the ready tick; there is
+     * no opening cooldown (role assignment clears it), and the nominal is the 30 s cooldown after each landed hypnosis
+     * (a refused target without real sanity or a Savior sets 5 s). Every write only moves the ready tick later through
+     * {@code setCooldownReadyTick}, which syncs the shown second to the owner. The skill has no item, so the admin
+     * {@code clearCooldown} (held item only) does not reach it.
      * 夏目安安催眠冷却（PR #194），以绝对就绪刻保存在只同步给本人的 {@code sparkdlc:natsume_anan_player} 组件中。与
-     * NatsumeService 的职业与回合门控一致：ACTIVE 回合且为真实职业（她不可能是黑羽鸦的伪装目标）。剩余时间计到就绪刻，因此包含
-     * 60 秒开局冷却；标准冷却为每次施放后的 90 秒。每次写入都只经 {@code setCooldownReadyTick} 把就绪刻推后（并把显示秒数同步给
-     * 本人）。该技能没有物品，因此管理员 {@code clearCooldown}（只清手持物品）触及不到它。
+     * NatsumeService 的职业与回合门控一致：ACTIVE 回合且为真实职业（她不可能是黑羽鸦的伪装目标）。剩余时间计到就绪刻；没有开局
+     * 冷却（分配职业时清零），标准冷却为每次催眠成功后的 30 秒（目标没有真实理智或为救世主而被拒绝时为 5 秒）。每次写入都只经
+     * {@code setCooldownReadyTick} 把就绪刻推后（并把显示秒数同步给本人）。该技能没有物品，因此管理员 {@code clearCooldown}
+     * （只清手持物品）触及不到它。
      */
     static SimpleRoleSkillCooldownStore natsumeHypnosis() {
         return SimpleRoleSkillCooldownStore.raisedReadyTick(
@@ -923,8 +964,12 @@ public final class RoleForcedCooldowns {
 
     /**
      * The Seeker car is exempt: {@code SeekerCooldowns} is its frozen sole "max + exact" writer, driven only by the
-     * Seeker state machine, and offers no write path to other features.
-     * 搜寻者小车豁免：SeekerCooldowns 是其冻结的唯一“取最大 + 精确”写入方，只由搜寻者状态机驱动，不向其他功能开放写入。
+     * Seeker state machine (and shortened only by the Seeker's own shop), and offers no write path to other features.
+     * The Seeker camera is not exempt: its cooldown is a plain per-item gate with no state behind it, and a carried
+     * camera was a forced-cooldown slot before it had a cooldown of its own.
+     * 搜寻者小车豁免：SeekerCooldowns 是其冻结的唯一“取最大 + 精确”写入方，只由搜寻者状态机驱动（且只由搜寻者自己的商店缩短），
+     * 不向其他功能开放写入。搜寻者摄像头不豁免：它的冷却只是按物品的普通门槛、背后没有状态，而且携带的摄像头在拥有自己的冷却之前
+     * 就已经是强制冷却槽位。
      * The Knight's cross sword is exempt too: it has no cooldown at all, so forced raises must not lock it.
      * 骑士十字剑同样豁免：它完全没有冷却，强制抬高不得将其锁住。
      */

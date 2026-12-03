@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
  *       mark), marks the victim for the normal 10 s through the shriek target gate and the faction core. Pressing G
  *       then shrieks exactly as after a manual mark.</li>
  *   <li>Grants cowardice to living, non-Wraith participants outside the killer team (non-Conscience killers +
- *       Impostors) that have no effective real bar, and to the Savior, who otherwise never sits below 25 sanity.</li>
+ *       Impostors) that have no effective real bar, and to the Savior.</li>
  * </ul>
  * 鬼魂触发器效果，服务端权威：对拥有有效真实理智条（{@link SpecterRules#hasRealSanity}）的踩中者扣除 30 理智，与
  * {@code AbyssSuppression.drainSanity} 一样是单纯相减：已低于 0 的理智绝不会被抬高，降至 Wathe 的 -100% 下限即为正常的

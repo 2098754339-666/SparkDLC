@@ -11,6 +11,10 @@ import dev.doctor4t.wathe.api.event.CanTargetBody;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.entity.PlayerBodyEntity;
 import dev.doctor4t.wathe.game.GameFunctions;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -29,6 +33,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,19 +44,20 @@ import org.jetbrains.annotations.Nullable;
  *   spends the mana, starts the 20 s stream, pays the first second of traffic and puts the vanilla Glowing effect on
  *   her for 10 s, which is how every other player sees her through walls. A refused request changes nothing.</li>
  *   <li>The corpse stream is a vanilla right-click on a Wathe body ({@code UseEntityCallback}, main hand): no mana,
- *   Glowing on the body for 50 s, +100 traffic, once per dead player, and the shared cooldown. Her own client answers
+ *   Glowing for 50 s on the body and on up to 2 more not-yet-streamed bodies within 5 blocks of it, +100 traffic
+ *   each, once per dead player, and the shared cooldown. Her own client answers
  *   SUCCESS for any body so the held item is never used by the same click; the server alone decides.</li>
  *   <li>The world tick pays a live second's traffic, ends a stream that ran out or that her death, a role change or
- *   the round's end cut short, and renews Speed III while she holds 1000 traffic.</li>
+ *   the round's end cut short, and grants the permanent Speed III once she holds half the win threshold.</li>
  * </ul>
  * Client/server authority: the client only sends the empty request or the vanilla interaction; role, round, control
  * states, cooldown, Fear and mana are all checked here.
  * 可可两种直播与 {@link KokoComponent} 中全部计时的服务端部分：
  * {@link #tryGoLive} 判定 {@code sparkdlc:use_koko_stream} 请求（{@link KokoRules#streamVerdict}）、扣除魔力、开始 20 秒
  * 直播、结算第一秒流量，并给她挂上 10 秒原版发光效果——其他玩家正是靠它隔墙看到她；被拒绝的请求不改变任何东西。
- * 尸体直播是对 Wathe 尸体的一次原版右键（{@code UseEntityCallback}，主手）：不耗魔力，尸体发光 50 秒，+100 流量，每名死者
- * 一次，并进入共用冷却。她自己的客户端对任何尸体都回答 SUCCESS，使同一次点击不会再使用手中物品；是否生效只由服务端决定。
- * 世界刻负责结算直播每秒的流量，结束已到时或因死亡、换职业、对局结束而中断的直播，并在流量达到 1000 时续上速度 III。
+ * 尸体直播是对 Wathe 尸体的一次原版右键（{@code UseEntityCallback}，主手）：不耗魔力，该尸体及其 5 格内至多另外 2 具尚未直播的尸体发光
+ * 50 秒，每具 +100 流量，每名死者一次，并进入共用冷却。她自己的客户端对任何尸体都回答 SUCCESS，使同一次点击不会再使用手中物品；是否生效只由服务端决定。
+ * 世界刻负责结算直播每秒的流量，结束已到时或因死亡、换职业、对局结束而中断的直播，并在流量达到获胜阈值一半时给予永久速度 III。
  * 客户端/服务端权威：客户端只发送空请求或原版交互；职业、回合、受控状态、冷却、恐惧与魔力全部在这里校验。
  */
 public final class KokoStreamService {
@@ -188,7 +194,7 @@ public final class KokoStreamService {
                 GrandWitchFearService.isPlayerFeared(player),
                 state.isLive(),
                 state.cooldownRemaining(now) <= 0,
-                state.hasStreamed(corpseKey(body)));
+                corpseCluster(player, state, body).isEmpty());
         switch (verdict) {
             case PASS -> {
                 return ActionResult.PASS;
@@ -199,20 +205,63 @@ public final class KokoStreamService {
                     TickTime.ceilSeconds(state.cooldownRemaining(now))));
             case ALREADY_STREAMED -> tell(player, Text.translatable("message.sparkdlc.koko.corpse.already"));
             case USE -> {
-                // Everyone sees the body through walls for 50 s: vanilla Glowing, as the NoellesRoles Noisemaker does.
-                // 所有人隔墙看到这具尸体 50 秒：原版发光，与 NoellesRoles 大嗓门的做法相同。
-                body.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, KokoRules.CORPSE_GLOW_TICKS, 0,
-                        false, false));
-                state.recordCorpseStream(corpseKey(body), now);
+                // Every body in the cluster lights up for 50 s and pays once: vanilla Glowing, as the NoellesRoles
+                // Noisemaker does. Up to three bodies within five blocks of the one she clicked.
+                // 簇内每具尸体都发光 50 秒并各计一次流量：原版发光，与 NoellesRoles 大嗓门的做法相同。以她点中的那具为中心，
+                // 五格内最多三具。
+                List<PlayerBodyEntity> cluster = corpseCluster(player, state, body);
+                for (PlayerBodyEntity target : cluster) {
+                    target.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, KokoRules.CORPSE_GLOW_TICKS,
+                            0, false, false));
+                    state.recordCorpseStream(corpseKey(target), now);
+                    KokoReplay.recordCorpseStream(player, target.getPlayerUuid());
+                }
                 cue(player, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8F, 0.8F);
                 player.sendMessage(Text.translatable("message.sparkdlc.koko.corpse.streamed",
-                        KokoRules.CORPSE_TRAFFIC), true);
-                KokoReplay.recordCorpseStream(player, body.getPlayerUuid());
+                        KokoRules.CORPSE_TRAFFIC * cluster.size()), true);
                 return ActionResult.SUCCESS;
             }
         }
         // A refusal still consumes the click, as her client predicted. / 被拒绝的点击同样被吞掉，与她客户端的预测一致。
         return ActionResult.FAIL;
+    }
+
+    /**
+     * The bodies one corpse stream lights up: the clicked one first, then every other live-camera body within
+     * {@link KokoRules#CORPSE_CLUSTER_RADIUS} blocks, capped at {@link KokoRules#CORPSE_CLUSTER_MAX}. Bodies she already
+     * streamed this round are skipped, so a repeated feigned death never pays twice.
+     * 一次尸体直播点亮的尸体：先是被点中的那具，然后是 {@link KokoRules#CORPSE_CLUSTER_RADIUS} 格内的其它可瞄准尸体，
+     * 上限 {@link KokoRules#CORPSE_CLUSTER_MAX}。本局已直播过的尸体跳过，因此反复假死不会重复给流量。
+     */
+    private static List<PlayerBodyEntity> corpseCluster(ServerPlayerEntity player, KokoComponent state,
+                                                        PlayerBodyEntity origin) {
+        double radius = KokoRules.CORPSE_CLUSTER_RADIUS;
+        Box box = Box.of(origin.getPos(), radius * 2, radius * 2, radius * 2);
+        List<PlayerBodyEntity> fresh = player.getServerWorld().getEntitiesByClass(PlayerBodyEntity.class, box,
+                b -> b.canHit()
+                        && CanTargetBody.EVENT.invoker().canTarget(player, b)
+                        && b.squaredDistanceTo(origin) <= radius * radius
+                        && !state.hasStreamed(corpseKey(b)));
+        // The clicked body always comes first, so the cap never drops it in favour of a neighbour. Bodies are counted
+        // by dead player (corpseKey), so two bodies of one player in the cluster (a fake one next to the real one) light
+        // up only the first and pay once.
+        // 被点中的那具始终排在最前，保证上限不会为了邻居把它挤掉。尸体按死者计（corpseKey），所以同一名玩家在簇内的两具尸体
+        // （真尸体旁边的假尸体）只点亮第一具、只计一次流量。
+        List<PlayerBodyEntity> ordered = new ArrayList<>(KokoRules.CORPSE_CLUSTER_MAX);
+        Set<UUID> keys = new HashSet<>();
+        if (origin.canHit() && !state.hasStreamed(corpseKey(origin))) {
+            ordered.add(origin);
+            keys.add(corpseKey(origin));
+        }
+        for (PlayerBodyEntity candidate : fresh) {
+            if (ordered.size() >= KokoRules.CORPSE_CLUSTER_MAX) {
+                break;
+            }
+            if (candidate != origin && keys.add(corpseKey(candidate))) {
+                ordered.add(candidate);
+            }
+        }
+        return ordered;
     }
 
     /**
@@ -257,14 +306,26 @@ public final class KokoStreamService {
                     && GameFunctions.isPlayerPlayingAndAlive(player)
                     && KokoRules.isKoko(game.getRole(player));
             tickStream(player, state, now, livingKoko);
-            if (livingKoko && now % KokoRules.SPEED_REFRESH_TICKS == 0L && KokoRules.hasSpeed(state.traffic())) {
-                // Renewed once per second and gone within 2.5 s of dropping under 1000 (a lightstick purchase), her
-                // death or the round's end. Ambient, no particles, icon on.
-                // 每秒续一次；流量跌破 1000（买应援棒）、死亡或对局结束后 2.5 秒内消失。环境效果、无粒子、显示图标。
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, KokoRules.SPEED_EFFECT_TICKS,
-                        KokoRules.SPEED_AMPLIFIER, true, false, true));
+            int roundPlayers = game.getAllPlayers().size();
+            // Permanent, not renewed: once she reaches half the win threshold the Speed III never expires, so the
+            // server only has to grant it when the current effect is missing, finite or weaker.
+            // 永久而非续期：流量达到获胜阈值一半后速度 III 不再过期，因此服务端只需在当前效果缺失、有限或更弱时补一次。
+            if (livingKoko && KokoRules.hasSpeed(state.traffic(), roundPlayers)
+                    && !hasPermanentSpeed(player)) {
+                // Infinite duration: it survives the stream ending and spending traffic; a role change takes it away
+                // (clear) and Wathe's reset clears every effect at the round's end. Ambient, no particles, icon on.
+                // 无限时长：直播结束、花掉流量都不会消失；职业变化时移除（clear），对局结束时 Wathe 的重置会清掉所有效果。
+                // 环境效果、无粒子、显示图标。
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED,
+                        StatusEffectInstance.INFINITE, KokoRules.SPEED_AMPLIFIER, true, false, true));
             }
         }
+    }
+
+    /** Whether the Speed III she is holding is already the permanent one. / 她当前的速度 III 是否已经是永久的那一份。 */
+    private static boolean hasPermanentSpeed(ServerPlayerEntity player) {
+        StatusEffectInstance speed = player.getStatusEffect(StatusEffects.SPEED);
+        return speed != null && speed.isInfinite() && speed.getAmplifier() >= KokoRules.SPEED_AMPLIFIER;
     }
 
     private static void tickStream(ServerPlayerEntity player, KokoComponent state, long now, boolean livingKoko) {
@@ -296,6 +357,22 @@ public final class KokoStreamService {
      */
     static void clear(ServerPlayerEntity player) {
         KokoComponent.KEY.get(player).clear();
+        removePermanentSpeed(player);
+    }
+
+    /**
+     * Takes back her permanent Speed III when the role is reassigned (the infinite effect would otherwise follow the
+     * player into the next role). Only the exact effect she is given (infinite, amplifier 2, ambient) is removed, so a
+     * Speed from anything else is left alone.
+     * 职业重新分配时收回她的永久速度 III（否则这份无限效果会跟着玩家进入下一个职业）。只移除她得到的那份效果（无限、等级 2、
+     * 环境效果），其他来源的速度不受影响。
+     */
+    private static void removePermanentSpeed(ServerPlayerEntity player) {
+        StatusEffectInstance speed = player.getStatusEffect(StatusEffects.SPEED);
+        if (speed != null && speed.isInfinite() && speed.getAmplifier() == KokoRules.SPEED_AMPLIFIER
+                && speed.isAmbient()) {
+            player.removeStatusEffect(StatusEffects.SPEED);
+        }
     }
 
     /** A living, non-spectator participant of an ACTIVE round; safe on both sides. / ACTIVE 回合中存活且非旁观的参与者；两端均可调用。 */

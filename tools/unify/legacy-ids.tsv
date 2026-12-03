@@ -531,7 +531,7 @@ item	sparkwitch:wither_gohei	sparkdlc:wither_gohei
 key_binding	key.sparkfactionapi.open_replay	key.sparkdlc.open_replay	options.txt entry key_<id>
 key_binding	key.sparkstrength.secondary_skill	key.sparkdlc.secondary_skill	fallback binding, never registered in the fused mod
 key_binding	key.sparkwitch.secondary_skill	key.sparkdlc.role_skill_2	collision with the strength binding: becomes role_skill_2
-key_category	key.categories.sparkfactionapi	key.categories.sparkdlc	
+key_category	key.categories.sparkfactionapi	category.wathe.keybinds	
 lang_key	gui.sparktraits.inventory.more	gui.sparkdlc.inventory.more	merged: same text
 lang_key	gui.sparkwitch.inventory.more	gui.sparkdlc.inventory.more	merged: same text
 lang_key	guidebook.sparkassist.source_name.sparkassist	guidebook.sparkdlc.source_name.sparkdlc	merged: one source label

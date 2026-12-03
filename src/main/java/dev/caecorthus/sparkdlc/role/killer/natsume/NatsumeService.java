@@ -1,21 +1,22 @@
 package dev.caecorthus.sparkdlc.role.killer.natsume;
 
-import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesSilenceBridge;
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesTaotieSeekerBridge;
-import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
+import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import dev.caecorthus.sparkdlc.net.OpenNatsumeMenuS2CPacket;
-import dev.caecorthus.sparkdlc.role.civilian.seeker.SeekerExitReason;
-import dev.caecorthus.sparkdlc.role.civilian.seeker.remote.SeekerRemoteSessionService;
-import dev.caecorthus.sparkdlc.role.killer.blackraven.crow.BlackRavenCrowEndReason;
-import dev.caecorthus.sparkdlc.role.killer.blackraven.crow.BlackRavenCrowSessions;
+import dev.caecorthus.sparkdlc.role.civilian.controlexpert.ControlExpertStun;
+import dev.caecorthus.sparkdlc.role.civilian.savior.SaviorRules;
+import dev.caecorthus.sparkdlc.role.killer.bellringer.BellEchoPlayerComponent;
+import dev.caecorthus.sparkdlc.role.killer.bellringer.BellRingerEchoRuntime;
 import dev.caecorthus.sparkdlc.role.killer.ninja.NinjaGrappleService;
+import dev.caecorthus.sparkdlc.role.witch.abysslistener.AbyssSuppression;
 import dev.caecorthus.sparkdlc.role.witch.grandwitch.GrandWitchFearService;
 import dev.caecorthus.sparkdlc.role.witch.riftwalker.session.RiftSessionService;
-import dev.caecorthus.sparkdlc.util.ServerDisconnectCleanup;
-import dev.doctor4t.wathe.api.Role;
+import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
+import dev.caecorthus.sparkdlc.trait.api.TraitIds;
 import dev.doctor4t.wathe.api.event.BuildShopEntries;
 import dev.doctor4t.wathe.api.event.GameEvents;
+import dev.doctor4t.wathe.api.event.KillPlayer;
 import dev.doctor4t.wathe.api.event.ResetPlayer;
 import dev.doctor4t.wathe.api.event.RoleAssigned;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
@@ -24,69 +25,61 @@ import dev.doctor4t.wathe.game.GameConstants;
 import dev.doctor4t.wathe.game.GameFunctions;
 import dev.doctor4t.wathe.record.GameRecordManager;
 import dev.doctor4t.wathe.util.ShopEntry;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.util.ActionResult;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * 夏目安安 server authority: the target menu ({@code sparkdlc:request_natsume_menu} →
- * {@code sparkdlc:open_natsume_menu}), the cast ({@code sparkdlc:confirm_natsume_target}), the per-tick hypnosis
- * (blindness, real-sanity drain with a breakdown credited to her, a roar only the victim hears) and her shop. All
- * per-player state lives in {@link NatsumeComponent}; every gate is a pure rule in {@link NatsumeRules}. Both C2S
- * payloads are on the Control Expert stun, Fear, Seeker session, Rift occupant and Knight duel deny lists; this
- * re-checks every gate against server state anyway.
- * 夏目安安的服务端权威：目标菜单（{@code sparkdlc:request_natsume_menu} → {@code sparkdlc:open_natsume_menu}）、施放
- * （{@code sparkdlc:confirm_natsume_target}）、逐刻催眠（失明、扣除真实理智且崩溃死亡记在她名下、只有受害者听得到的咆哮）以及
- * 她的商店。所有每名玩家的状态都在 {@link NatsumeComponent} 中；每个门槛都是 {@link NatsumeRules} 中的纯规则。两个 C2S 数据包
- * 都在控场专家眩晕、恐惧、搜寻者会话、裂隙门内与骑士决斗的拦截名单上；这里仍按服务端状态重新检查每个门槛。
- */
 public final class NatsumeService {
     private static boolean registered;
 
-    private NatsumeService() {
-    }
+    private NatsumeService() {}
 
     public static synchronized void register() {
-        if (registered) {
-            return;
-        }
+        if (registered) return;
         registered = true;
-        RoleAssigned.EVENT.register(NatsumeService::onRoleAssigned);
-        // Every round end and every player reset: no hypnosis or cooldown carries over.
-        // 每次回合结束与玩家重置：催眠与冷却都不会延续。
+        // Her kit is built on Close Quarters, and mania lifts the knife cooldown; both go through trait.api hooks so
+        // the trait feature names no role. / 她的套路建立在狭路相逢之上，疯魔取消刀的冷却；两者都经 trait.api 钩子登记，
+        // 使天赋功能不点名任何职业。
+        SparkTraitsApi.registerRoleRequiredTrait(NatsumeRules::isNatsume, TraitIds.CLOSE_QUARTERS);
+        SparkTraitsApi.registerItemCooldownWaiver((player, item) ->
+                item == dev.doctor4t.wathe.index.WatheItems.KNIFE && NatsumeTasks.manic(player));
+        RoleAssigned.EVENT.register((player, role) -> {
+            if (player instanceof ServerPlayerEntity server) clearPlayer(server);
+        });
         ResetPlayer.EVENT.register(NatsumeService::clearPlayer);
-        // A disconnect ends the victim's hypnosis before Wathe saves the player (NBT never stores it anyway).
-        // 断线在 Wathe 保存玩家之前结束受害者的催眠（NBT 本来也不保存它）。
-        ServerDisconnectCleanup.register((player, server) -> endHypnosis(player, false));
-        ServerTickEvents.END_SERVER_TICK.register(NatsumeService::tick);
-        // Her shop, on both sides (Wathe builds it on both and resolves a purchase by index).
-        // 她的商店，两端执行（Wathe 在两端构建商店并按下标解析购买）。
-        BuildShopEntries.EVENT.register((player, context) -> {
-            if (isNatsume(player)) {
-                applyShop(context.getEntries());
+        KillPlayer.AFTER.register((victim, killer, reason) -> {
+            if (!SparkTraitsApi.isLastStandDeathIntercepted(victim)) clearPlayer(victim);
+        });
+        GameEvents.ON_FINISH_FINALIZE.register((world, game) -> {
+            for (PlayerEntity player : world.getPlayers()) {
+                if (player instanceof ServerPlayerEntity server) clearPlayer(server);
             }
         });
-        GameEvents.ON_FINISH_FINALIZE.register((world, gameComponent) -> {
-            for (PlayerEntity player : world.getPlayers()) {
-                if (player instanceof ServerPlayerEntity serverPlayer) {
-                    clearPlayer(serverPlayer);
-                }
+        ServerLifecycleEvents.SERVER_STARTING.register(server ->
+                SparkTraitsApi.registerTerminalDeathReason(NatsumeTasks.MANIA_DEATH));
+        ServerTickEvents.END_WORLD_TICK.register(world -> {
+            for (ServerPlayerEntity player : List.copyOf(world.getPlayers())) tick(player);
+        });
+        AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+            if (player instanceof ServerPlayerEntity actor && target instanceof ServerPlayerEntity victim
+                    && actor.getStackInHand(hand).getItem() == dev.doctor4t.wathe.index.WatheItems.KNIFE
+                    && GameFunctions.isPlayerPlayingAndAlive(victim)) {
+                NatsumeTasks.knifeHit(actor);
             }
+            return ActionResult.PASS;
+        });
+        BuildShopEntries.EVENT.register((player, context) -> {
+            if (isNatsume(player)) applyShop(context.getEntries());
         });
     }
 
@@ -94,277 +87,144 @@ public final class NatsumeService {
         return NatsumeRules.isNatsume(GameWorldComponent.KEY.get(player.getWorld()).getRole(player));
     }
 
-    /**
-     * Role assignment ends any hypnosis on this player and clears the cooldown; a drawn 夏目安安 starts her 60 s
-     * opening cooldown. / 身份分配结束该玩家身上的催眠并清空冷却；抽到夏目安安时开始 60 秒开局冷却。
-     */
-    private static void onRoleAssigned(PlayerEntity player, @Nullable Role role) {
-        if (!(player instanceof ServerPlayerEntity serverPlayer)) {
-            return;
-        }
-        clearPlayer(serverPlayer);
-        if (NatsumeRules.isNatsume(role)) {
-            NatsumeComponent.KEY.get(serverPlayer).setCooldownReadyTick(
-                    serverPlayer.getWorld().getTime() + NatsumeRules.INITIAL_COOLDOWN_TICKS);
-        }
+    static boolean active(ServerPlayerEntity player) {
+        return GameWorldComponent.KEY.get(player.getWorld()).getGameStatus() == GameWorldComponent.GameStatus.ACTIVE
+                && GameFunctions.isPlayerPlayingAndAlive(player) && !player.isSpectator();
     }
 
     private static void clearPlayer(ServerPlayerEntity player) {
-        endHypnosis(player, false);
-        NatsumeComponent.KEY.get(player).clear();
+        NatsumeComponent state = NatsumeComponent.KEY.get(player);
+        clearPurple(player, state);
+        if (state.maniaUntil > 0) {
+            dev.caecorthus.sparkdlc.role.witch.grandwitch.factor.WitchFactorService.concealRoleColor(player);
+        }
+        state.clear();
     }
 
-    /**
-     * Sends the target menu: herself first, then every player in her world who passes {@link #isTargetable}.
-     * 发送目标菜单：自己在最前，随后是她所在世界中所有通过 {@link #isTargetable} 的玩家。
-     */
     public static void requestMenu(ServerPlayerEntity caster) {
-        if (caster == null || !mayUse(caster)) {
-            return;
-        }
-        // Opening the menu spends no cooldown, so nothing else limits how often the roster is scanned and sent.
-        // 打开菜单不消耗冷却，因此除此之外没有任何东西限制名单被扫描与发送的频率。
+        if (!mayUse(caster)) return;
         NatsumeComponent state = NatsumeComponent.KEY.get(caster);
         long now = caster.getWorld().getTime();
-        if (!NatsumeRules.menuRequestDue(now, state.lastMenuRequestTick())) {
-            return;
-        }
+        if (!NatsumeRules.menuRequestDue(now, state.lastMenuRequestTick())) return;
         state.markMenuRequest(now);
-        GameWorldComponent game = GameWorldComponent.KEY.get(caster.getWorld());
         List<UUID> ids = new ArrayList<>();
         List<String> names = new ArrayList<>();
-        ids.add(caster.getUuid());
-        names.add(caster.getGameProfile().getName());
-        for (ServerPlayerEntity candidate : caster.getServerWorld().getPlayers()) {
-            if (candidate == caster || !isTargetable(caster, candidate, game)) {
-                continue;
+        for (ServerPlayerEntity target : caster.getServerWorld().getPlayers()) {
+            if (active(target)) {
+                ids.add(target.getUuid());
+                names.add(target.getGameProfile().getName());
             }
-            ids.add(candidate.getUuid());
-            names.add(candidate.getGameProfile().getName());
         }
         ServerPlayNetworking.send(caster, new OpenNatsumeMenuS2CPacket(ids, names));
     }
 
-    /** Casts hypnosis on the confirmed pick. / 对确认的目标施放催眠。 */
-    public static void cast(ServerPlayerEntity caster, UUID targetId) {
-        if (caster == null || targetId == null || !mayUse(caster)) {
-            return;
-        }
+    public static void cast(ServerPlayerEntity caster, UUID id, int taskIndex) {
+        var types = PlayerMoodComponent.Task.values();
+        if (taskIndex < 0 || taskIndex >= types.length || !mayUse(caster)) return;
+        ServerPlayerEntity target = caster.getServer().getPlayerManager().getPlayer(id);
+        if (target == null || target.getWorld() != caster.getWorld() || !active(target)) return;
         GameWorldComponent game = GameWorldComponent.KEY.get(caster.getWorld());
-        ServerPlayerEntity target = caster.getServer().getPlayerManager().getPlayer(targetId);
-        if (target == null || !isTargetable(caster, target, game)) {
+        NatsumeComponent casterState = NatsumeComponent.KEY.get(caster);
+        long now = caster.getWorld().getTime();
+        if (!AbyssSuppression.hasRealSanity(target) || SaviorRules.isSavior(game.getRole(target))) {
+            casterState.setCooldownReadyTick(now + 100);
+            caster.sendMessage(Text.translatable("message.sparkdlc.natsume.invalid_target"), true);
             return;
         }
-        boolean self = caster.getUuid().equals(target.getUuid());
-        if (!self) {
-            if (caster.squaredDistanceTo(target) > NatsumeRules.RANGE * NatsumeRules.RANGE) {
-                caster.sendMessage(Text.translatable("message.sparkdlc.natsume.too_far",
-                        target.getGameProfile().getName()).formatted(Formatting.RED), true);
-                return;
-            }
-            // Block line of sight from eye to eye: no hypnosis through walls. 眼到眼的方块视线：不能隔墙催眠。
-            if (!caster.canSee(target)) {
-                caster.sendMessage(Text.translatable("message.sparkdlc.natsume.no_line_of_sight")
-                        .formatted(Formatting.RED), true);
-                return;
-            }
-        }
-        long now = caster.getWorld().getTime();
-        NatsumeComponent.KEY.get(caster).setCooldownReadyTick(now + NatsumeRules.COOLDOWN_TICKS);
-        int ticks = NatsumeRules.durationTicksFor(target, game);
-        long targetNow = target.getWorld().getTime();
-        NatsumeComponent.KEY.get(target).startHypnosis(caster.getUuid(), target.getWorld().getRegistryKey(),
-                targetNow + ticks, targetNow);
-        refreshBlindness(target, ticks);
-        interruptOngoingActions(target);
+        if (target != caster && (NoellesTaotieSeekerBridge.isSwallowed(target) || RiftSessionService.isInside(target)
+                || !SparkFactionApi.canAffectPlayer(caster, target, NatsumeRules.HYPNOSIS_SKILL_ID, game))) return;
+        NatsumeComponent targetState = NatsumeComponent.KEY.get(target);
+        if (targetState.purpleType != null || targetState.isLocked()) return;
 
-        target.getWorld().playSound(null, target.getBlockPos(), SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME,
-                SoundCategory.PLAYERS, 1.0F, 0.7F);
-        caster.sendMessage(Text.translatable("message.sparkdlc.natsume.cast",
-                target.getGameProfile().getName()).formatted(Formatting.DARK_PURPLE), true);
-        target.sendMessage(Text.translatable("message.sparkdlc.natsume.hypnotised")
-                .formatted(Formatting.DARK_PURPLE), true);
-
+        PlayerMoodComponent mood = PlayerMoodComponent.KEY.get(target);
+        int count = mood.tasks.size();
+        if (isNatsume(target)) count += targetState.resetSpecialTasks();
+        BellRingerEchoRuntime.dropEchoSilently(target, BellEchoPlayerComponent.KEY.get(target));
+        mood.tasks.clear();
+        if (count != 0) mood.setMood(mood.getMood() + 0.5F * count);
+        PlayerMoodComponent.Task type = types[taskIndex];
+        mood.tasks.put(type, switch (type) {
+            case SLEEP -> new PlayerMoodComponent.SleepTask(GameConstants.SLEEP_TASK_DURATION);
+            case OUTSIDE -> new PlayerMoodComponent.OutsideTask(GameConstants.OUTSIDE_TASK_DURATION);
+            case EAT -> new PlayerMoodComponent.EatTask();
+            case DRINK -> new PlayerMoodComponent.DrinkTask();
+        });
+        targetState.purpleType = type;
+        targetState.purpleUntil = now + 400;
+        targetState.refreshHypnosisSeconds(now);
+        targetState.sync();
+        mood.sync();
+        casterState.spendCharge();
+        casterState.setCooldownReadyTick(now + NatsumeRules.COOLDOWN_TICKS);
         NbtCompound replay = new NbtCompound();
         replay.putString("action", "hypnosis");
-        replay.putUuid("target", target.getUuid());
+        replay.putUuid("target", id);
         GameRecordManager.recordSkillUse(caster, NatsumeRules.ROLE_ID, target, replay);
     }
 
-    /**
-     * The lock refuses new actions, so what is already running stops at the cast, as for a Control Expert stun: an item
-     * in use (drink, food, knife, bow or grenade charge) is cancelled without a release, and a Seeker remote session or
-     * a Black Raven crow session ends through its own single end path (both idempotent no-ops without a session; the
-     * crow ends like a stun, cooldown included). Sessions owned by other mods are not reachable here.
-     * 封锁只拒绝新的行为，因此已在进行的行为在施放时停止，与控场专家眩晕相同：正在使用的物品（饮品、食物、刀、弓或手雷蓄力）
-     * 被取消且不触发松手；搜寻者遥控会话与黑羽鸦化鸦会话经各自唯一的结束路径结束（无会话时均为幂等空操作；化鸦按眩晕结束，
-     * 含冷却）。其他模组拥有的会话在此无法触及。
-     */
-    private static void interruptOngoingActions(ServerPlayerEntity target) {
-        target.clearActiveItem();
-        SeekerRemoteSessionService.end(target, SeekerExitReason.BLOCKED);
-        BlackRavenCrowSessions.end(target, BlackRavenCrowEndReason.STUNNED);
-    }
-
-    /**
-     * Caster gate ({@link NatsumeRules#casterVerdict}); a Fear refusal tells her why, any other refusal is silent.
-     * 施放者门槛（{@link NatsumeRules#casterVerdict}）；恐惧拒绝会提示原因，其他拒绝均静默。
-     */
     private static boolean mayUse(ServerPlayerEntity caster) {
-        GameWorldComponent game = GameWorldComponent.KEY.get(caster.getWorld());
         NatsumeComponent state = NatsumeComponent.KEY.get(caster);
-        NatsumeRules.CastVerdict verdict = NatsumeRules.casterVerdict(
-                NatsumeRules.isNatsume(game.getRole(caster)),
-                game.getGameStatus() == GameWorldComponent.GameStatus.ACTIVE,
-                GameFunctions.isPlayerPlayingAndAlive(caster) && !caster.isSpectator()
-                        && !NoellesTaotieSeekerBridge.isSwallowed(caster),
-                NinjaGrappleService.isHeld(caster),
-                NoellesSilenceBridge.isSilenced(caster),
-                SparkTraitsApi.isRoleSkillBlocked(caster),
-                state.isHypnotised(),
-                state.cooldownRemainingTicks(caster.getWorld().getTime()) <= 0,
-                GrandWitchFearService.isPlayerFeared(caster));
-        if (verdict == NatsumeRules.CastVerdict.FEARED) {
-            GrandWitchFearService.sendSkillBlocked(caster);
+        if (!active(caster) || !isNatsume(caster) || state.charges() == 0
+                || state.cooldownRemainingTicks(caster.getWorld().getTime()) > 0
+                || NinjaGrappleService.isHeld(caster) || ControlExpertStun.isStunned(caster)
+                || NoellesTaotieSeekerBridge.isSwallowed(caster) || NoellesSilenceBridge.isSilenced(caster)
+                || SparkTraitsApi.isRoleSkillBlocked(caster)
+                || GrandWitchFearService.denyRoleSkillIfFeared(caster)) return false;
+        return true;
+    }
+
+    private static void tick(ServerPlayerEntity player) {
+        NatsumeComponent state = NatsumeComponent.KEY.get(player);
+        long now = player.getWorld().getTime();
+        state.refreshCooldownSeconds(now);
+        if (!active(player)) {
+            clearPurple(player, state);
+            if (state.lockUntil != 0) state.setLock(0);
+            return;
         }
-        return verdict == NatsumeRules.CastVerdict.USE;
-    }
-
-    /** Live {@link NatsumeRules#isTargetable}. / 实时的 {@link NatsumeRules#isTargetable}。 */
-    private static boolean isTargetable(ServerPlayerEntity caster, ServerPlayerEntity target, GameWorldComponent game) {
-        return NatsumeRules.isTargetable(
-                caster.getUuid().equals(target.getUuid()),
-                GameFunctions.isPlayerPlayingAndAlive(target),
-                target.isSpectator(),
-                target.getWorld() == caster.getWorld(),
-                NoellesTaotieSeekerBridge.isSwallowed(target),
-                RiftSessionService.isInside(target),
-                () -> SparkFactionApi.canAffectPlayer(caster, target, NatsumeRules.HYPNOSIS_SKILL_ID, game));
-    }
-
-    private static void tick(MinecraftServer server) {
-        for (ServerWorld world : server.getWorlds()) {
-            long now = world.getTime();
-            GameWorldComponent game = GameWorldComponent.KEY.get(world);
-            boolean active = game.getGameStatus() == GameWorldComponent.GameStatus.ACTIVE;
-            List<ServerPlayerEntity> breakdowns = null;
-            for (ServerPlayerEntity player : world.getPlayers()) {
-                NatsumeComponent state = NatsumeComponent.KEY.get(player);
-                state.refreshCooldownSeconds(now);
-                if (state.hasHypnosis() && tickHypnosis(world, game, active, player, state, now)) {
-                    if (breakdowns == null) {
-                        breakdowns = new ArrayList<>(1);
+        if (state.purpleType != null) {
+            if (now >= state.purpleUntil) {
+                clearPurple(player, state);
+                player.clearActiveItem();
+                state.setLock(now + 300);
+                player.sendMessage(Text.translatable("message.sparkdlc.natsume.task_failed"), true);
+            } else state.refreshHypnosisSeconds(now);
+        }
+        if (state.lockUntil != 0) {
+            if (now >= state.lockUntil) {
+                state.setLock(0);
+            } else {
+                int remaining = (int) (state.lockUntil - now);
+                for (int slot = 0; slot < player.getInventory().size(); slot++) {
+                    var item = player.getInventory().getStack(slot);
+                    if (!item.isEmpty()) {
+                        dev.caecorthus.sparkdlc.util.ExactItemCooldowns.keepRaisedInPlace(player, item.getItem(), remaining);
                     }
-                    breakdowns.add(player);
-                }
-            }
-            // Killed after the loop: a death changes game mode and fires listeners while the world list is iterated.
-            // 循环结束后再处死：死亡会切换游戏模式并触发监听器，不在遍历世界玩家列表时进行。
-            if (breakdowns != null) {
-                for (ServerPlayerEntity victim : breakdowns) {
-                    killByBreakdown(server, victim);
                 }
             }
         }
+        if (isNatsume(player)) NatsumeTasks.tick(player, state, now);
     }
 
-    /**
-     * One hypnosis tick; true when the victim breaks down and must be killed in her name. Ends the window early, with
-     * no message, once the round is no longer ACTIVE or the victim died, spectates or left the cast's world.
-     * 一刻催眠；受害者崩溃、需要以她的名义处死时返回 true。对局不再是 ACTIVE、受害者死亡、旁观或离开施放时所在世界时，静默
-     * 提前结束窗口。
-     */
-    private static boolean tickHypnosis(ServerWorld world, GameWorldComponent game, boolean active,
-                                        ServerPlayerEntity victim, NatsumeComponent state, long now) {
-        if (!active
-                || !GameFunctions.isPlayerPlayingAndAlive(victim)
-                || victim.isSpectator()
-                || !world.getRegistryKey().equals(state.hypnosisWorld())) {
-            endHypnosis(victim, false);
-            return false;
-        }
-        long left = state.hypnosisEndTick() - now;
-        if (left > 0L) {
-            refreshBlindness(victim, left);
-            if (NatsumeRules.roarsAt(left)) {
-                // Owner: only the victim hears it. 所有者：只有受害者能听到。
-                victim.playSoundToPlayer(SoundEvents.ENTITY_WARDEN_ROAR, SoundCategory.HOSTILE, 0.7F, 1.0F);
-            }
-        }
-        Role role = game.getRole(victim);
-        boolean realMood = role != null && role.getMoodType() == Role.MoodType.REAL;
-        PlayerMoodComponent mood = PlayerMoodComponent.KEY.get(victim);
-        if (realMood && NatsumeRules.drainsOn(state.getHypnosisSeconds(),
-                NatsumeRules.secondsLeft(state.hypnosisEndTick(), now))) {
-            mood.setMood(NatsumeRules.drained(mood.getMood()));
-        }
-        // Owner: a breakdown inside the window is hers. Wathe would kill at -1 on its next mood tick with no killer.
-        // 所有者：窗口内的崩溃死亡记在她名下。否则 Wathe 会在下一次理智刻于 -1 处死且没有击杀者。
-        if (realMood && NatsumeRules.breaksDown(mood.getMood())) {
-            return true;
-        }
-        if (left <= 0L) {
-            endHypnosis(victim, true);
-        } else if (state.refreshHypnosisSeconds(now)) {
-            victim.sendMessage(Text.translatable("message.sparkdlc.natsume.remaining", state.getHypnosisSeconds())
-                    .formatted(Formatting.DARK_PURPLE), true);
-        }
-        return false;
+    public static boolean consumePurpleCompletion(PlayerEntity player, PlayerMoodComponent.TrainTask task) {
+        NatsumeComponent state = NatsumeComponent.KEY.get(player);
+        if (player.getWorld().isClient || state.purpleType != task.getType()) return false;
+        state.purpleType = null;
+        state.purpleUntil = 0;
+        state.refreshHypnosisSeconds(player.getWorld().getTime());
+        state.sync();
+        return true;
     }
 
-    /**
-     * Wathe's own breakdown kill ({@code MENTAL_BREAKDOWN}, body, forced), credited to the caster when she is online.
-     * A self-hypnosis breakdown has no killer, exactly like Wathe's own.
-     * Wathe 自身的崩溃处死（{@code MENTAL_BREAKDOWN}、留尸体、强制），施放者在线时记为击杀者。对自己催眠导致的崩溃没有击杀者，
-     * 与 Wathe 自身完全相同。
-     */
-    private static void killByBreakdown(MinecraftServer server, ServerPlayerEntity victim) {
-        NatsumeComponent state = NatsumeComponent.KEY.get(victim);
-        UUID casterId = state.hypnosisCaster();
-        endHypnosis(victim, false);
-        if (!GameFunctions.isPlayerPlayingAndAlive(victim)) {
-            return;
-        }
-        ServerPlayerEntity caster = casterId == null || casterId.equals(victim.getUuid())
-                ? null
-                : server.getPlayerManager().getPlayer(casterId);
-        GameFunctions.killPlayer(victim, true, caster, GameConstants.DeathReasons.MENTAL_BREAKDOWN, true);
-    }
-
-    /**
-     * Ends the victim's hypnosis. On expiry the blindness has already run out and the victim is told; an early end
-     * also removes a blindness no longer than what was left of the window (so another source's longer blindness stays).
-     * 结束受害者的催眠。自然到期时失明已同时结束，并提示受害者；提前结束时还会移除不长于窗口剩余时间的失明（因此其他来源更长的
-     * 失明保持不变）。
-     */
-    private static void endHypnosis(@Nullable ServerPlayerEntity victim, boolean expired) {
-        if (victim == null) {
-            return;
-        }
-        NatsumeComponent state = NatsumeComponent.KEY.get(victim);
-        if (!state.hasHypnosis()) {
-            return;
-        }
-        long left = Math.max(0L, state.hypnosisEndTick() - victim.getWorld().getTime());
-        state.endHypnosis();
-        if (expired) {
-            victim.sendMessage(Text.translatable("message.sparkdlc.natsume.ended")
-                    .formatted(Formatting.GRAY), true);
-            return;
-        }
-        StatusEffectInstance blindness = victim.getStatusEffect(StatusEffects.BLINDNESS);
-        if (blindness != null && !blindness.isInfinite() && blindness.getDuration() <= left + 1L) {
-            victim.removeStatusEffect(StatusEffects.BLINDNESS);
-        }
-    }
-
-    /**
-     * Blindness for exactly the rest of the window (vanilla keeps a longer one), so it ends with the hypnosis.
-     * 失明恰好持续到窗口结束（原版会保留更长的失明），因此与催眠同时结束。
-     */
-    private static void refreshBlindness(ServerPlayerEntity victim, long leftTicks) {
-        int duration = (int) Math.clamp(leftTicks, 1L, Integer.MAX_VALUE);
-        victim.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, duration, 0, false, false, false));
+    private static void clearPurple(ServerPlayerEntity player, NatsumeComponent state) {
+        if (state.purpleType == null) return;
+        PlayerMoodComponent mood = PlayerMoodComponent.KEY.get(player);
+        mood.tasks.remove(state.purpleType);
+        state.purpleType = null;
+        state.purpleUntil = 0;
+        state.refreshHypnosisSeconds(player.getWorld().getTime());
+        state.sync();
+        mood.sync();
     }
 
     /**

@@ -61,6 +61,9 @@ public final class TraitRoleEligibility {
                 && SAVIOR_EXCLUDED_SANITY_TRAITS.contains(candidate.id())) {
             return false;
         }
+        // Traits a role feature excludes for its role (SparkTraitsApi.registerRoleExcludedTraits).
+        // 职业功能为其职业排除的天赋（SparkTraitsApi.registerRoleExcludedTraits）。
+        if (RoleExcludedTraits.excludes(role, candidate.id())) return false;
         return role == null || !UNIVERSAL_ONLY_ROLE_IDS.contains(role.identifier())
                 || candidate.audience() == TraitAudience.UNIVERSAL;
     }

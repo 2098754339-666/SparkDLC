@@ -130,6 +130,7 @@ public final class TraitAssignmentService {
                 lastEscapeCap
         );
         forcePigOntoPigGod(gameComponent, traitWorld, plans);
+        forceRoleRequiredTraits(gameComponent, traitWorld, plans);
         enforceRandomDepressionCap(plans, players.size());
         return new RoundPlan(plans);
     }
@@ -511,6 +512,35 @@ public final class TraitAssignmentService {
             Role role = gameComponent.getRole(plan.player());
             if (shouldForcePigOntoPigGod(role)) {
                 plan.forceRequiredTrait(PigTrait.ID);
+            }
+        }
+    }
+
+    /**
+     * Applies the role → trait rules registered through {@code SparkTraitsApi.registerRoleRequiredTrait}, after the
+     * role-changing steps like the Pig. Unlike the Pig, a rule's trait never removes an admin-locked trait: it lands as
+     * a forced random trait, and is skipped when the locked traits leave it no room or conflict with it.
+     * 应用通过 {@code SparkTraitsApi.registerRoleRequiredTrait} 登记的“职业 → 天赋”规则，与猪一样位于改写身份的步骤之后。
+     * 与猪不同，规则的天赋绝不移除管理员锁定的天赋：它以强制随机天赋落地，锁定天赋不留空位或与之冲突时跳过。
+     */
+    static void forceRoleRequiredTraits(
+            GameWorldComponent gameComponent,
+            TraitWorldComponent traitWorld,
+            List<PlayerPlan> plans
+    ) {
+        for (RoleRequiredTraits.Rule rule : RoleRequiredTraits.rules()) {
+            boolean enabled = traitWorld.isTraitEnabled(rule.traitId());
+            for (PlayerPlan plan : plans) {
+                if (!rule.appliesTo(gameComponent.getRole(plan.player()))) {
+                    continue;
+                }
+                if (!enabled) {
+                    SparkDLC.LOGGER.warn("Skipping required trait {} for {} because it is disabled.",
+                            rule.traitId(), plan.player().getName().getString());
+                } else if (!plan.addForcedRandomTrait(rule.traitId())) {
+                    SparkDLC.LOGGER.warn("Skipping required trait {} for {} because their locked traits leave no room.",
+                            rule.traitId(), plan.player().getName().getString());
+                }
             }
         }
     }

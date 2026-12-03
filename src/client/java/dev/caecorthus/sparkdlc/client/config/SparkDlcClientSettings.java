@@ -9,6 +9,7 @@ import dev.caecorthus.sparkdlc.config.ChargeIndicatorStyle;
 import dev.caecorthus.sparkdlc.config.SparkDlcClientConfig;
 import dev.caecorthus.sparkdlc.config.SparkDlcClientConfig.GuidebookDecor;
 import dev.caecorthus.sparkdlc.config.SparkDlcClientConfig.InstinctKeyMode;
+import dev.caecorthus.sparkdlc.config.SparkDlcClientConfig.SmokeRendering;
 import dev.caecorthus.sparkdlc.sound.EventSoundGroup;
 
 /**
@@ -105,6 +106,22 @@ public final class SparkDlcClientSettings {
 
     public static void setGuidebookDecor(GuidebookDecor decor) {
         config().setGuidebookDecor(decor);
+    }
+
+    public static boolean roleCard() {
+        return config().roleCard();
+    }
+
+    public static void setRoleCard(boolean roleCard) {
+        config().setRoleCard(roleCard);
+    }
+
+    public static SmokeRendering smokeRendering() {
+        return config().smokeRendering();
+    }
+
+    public static void setSmokeRendering(SmokeRendering smokeRendering) {
+        config().setSmokeRendering(smokeRendering);
     }
 
     public static boolean guidebookFoliage() {

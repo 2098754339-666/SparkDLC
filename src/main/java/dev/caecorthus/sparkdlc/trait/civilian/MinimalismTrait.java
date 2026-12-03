@@ -11,9 +11,9 @@ import net.minecraft.util.Identifier;
 import java.util.Set;
 
 /**
- * 极简主义 / Minimalism: caps simultaneous tasks at two. Innocent-only, and only for roles that actually earn money
- * from tasks.
- * 极简主义：同时持有的任务上限降为 2 个。乘客阵营专属，且只有能从任务获得金币的身份才能拥有。
+ * 极简主义 / Minimalism: caps simultaneous tasks at two. Innocent-only, and only for roles with no money system at
+ * all (see {@link #canApply}).
+ * 极简主义：同时持有的任务上限降为 2 个。乘客阵营专属，且只有完全没有金币系统的身份才能拥有（见 {@link #canApply}）。
  */
 public final class MinimalismTrait implements Trait {
     public static final Identifier ID = SparkDLC.id("minimalism");

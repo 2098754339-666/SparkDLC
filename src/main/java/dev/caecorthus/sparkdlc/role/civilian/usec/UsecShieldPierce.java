@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  * spent as if it had blocked, then the shot goes on; the layer that finds the budget empty blocks as usual. The scope
  * also carries the round ({@link #scopedAmmo}), which {@code SparkRoleApi.piercingShotAmmoId} exposes so a
  * shield that is never pierced (the Bodyguard's Democracy Shield) can price its block by round. Every other
- * protection (Saint, Judge, the {@code PlayerAffectPolicy} veto, Fiend, Ninja parry, Pig God, Last Stand, Last Escape,
+ * protection (Judge, the {@code PlayerAffectPolicy} veto, Fiend, Ninja parry, Pig God, Last Stand, Last Escape,
  * Depression, Jester fake death, Tofana) runs exactly once in its native place and is never pierced, because nothing
  * calls {@code killPlayer} again. Only the exact scoped victim, killer and {@code wathe:gun_shot} reason match, so
  * nested kills inside the scope (a Bodyguard sacrifice, a death in AFTER, Tofana retaliation) never spend it. The
@@ -37,7 +37,7 @@ import java.util.function.Supplier;
  * 以及经冻结的 {@code SparkRoleApi.tryPierceShieldLayer} 接入的其他护盾层（所有者 2026-10-07：保镖防弹衣）。
  * 被击穿的一层如同挡下一样被消耗，随后子弹继续；遇到预算已空的那一层照常挡下。作用域还携带弹种（{@link #scopedAmmo}），由
  * {@code SparkRoleApi.piercingShotAmmoId} 对外提供，使从不被击穿的盾牌（保镖的民主盾牌）能按弹种为格挡定价。
- * 其他所有保护（圣徒、法官、{@code PlayerAffectPolicy} 否决、
+ * 其他所有保护（法官、{@code PlayerAffectPolicy} 否决、
  * 魔人、忍者格挡、猪神、背水一战、绝处逢生、抑郁、小丑假死、托法娜）都只在原处执行一次且从不被击穿，因为没有任何地方再次调用
  * {@code killPlayer}。只有作用域内确切的受害者、击杀者与 {@code wathe:gun_shot} 死因才匹配，因此作用域内的嵌套击杀（保镖牺牲、
  * AFTER 中的死亡、托法娜反击）从不花费预算。作用域是服务端线程上的 {@link ThreadLocal}，在 {@code finally} 中恢复。不持有任何
@@ -62,8 +62,18 @@ public final class UsecShieldPierce {
      * 之后恢复原作用域，抛出异常时亦然。
      */
     public static void run(UUID shooter, UUID victim, UsecAmmoType ammo, int budget, Runnable kill) {
+        run(shooter, victim, GameConstants.DeathReasons.GUN, ammo, budget, kill);
+    }
+
+    /**
+     * Runs {@code kill} with {@code budget} pierces for this exact shooter, victim and death {@code reason}; a null
+     * {@code ammo} marks a scope with no round (the Dream's brewed strength). / 以针对该射手、受害者与死因 {@code reason} 的
+     * {@code budget} 次穿透执行 {@code kill}；{@code ammo} 为 null 表示不带弹种的作用域（巨幕的药水力量）。
+     */
+    public static void run(UUID shooter, UUID victim, Identifier reason, @Nullable UsecAmmoType ammo,
+                           int budget, Runnable kill) {
         Budget previous = SCOPE.get();
-        SCOPE.set(new Budget(shooter, victim, ammo, budget));
+        SCOPE.set(new Budget(shooter, victim, reason, ammo, budget));
         try {
             kill.run();
         } finally {
@@ -76,8 +86,10 @@ public final class UsecShieldPierce {
     }
 
     /**
-     * Whether this kill is the scoped AXMC shot (exact victim, exact killer, {@code wathe:gun_shot}), budget left or
-     * not. / 本次击杀是否为作用域内的 AXMC 射击（确切的受害者、击杀者与 {@code wathe:gun_shot}），不论预算是否剩余。
+     * Whether this kill is the scoped one (exact victim, exact killer, the scope's reason: {@code wathe:gun_shot} for
+     * the AXMC, the kill's own reason for the Dream's brewed strength), budget left or not.
+     * 本次击杀是否在作用域内（确切的受害者、击杀者与作用域死因：AXMC 为 {@code wathe:gun_shot}，巨幕药水力量为该次击杀自身的
+     * 死因），不论预算是否剩余。
      */
     public static boolean isScoped(@Nullable PlayerEntity victim, @Nullable PlayerEntity killer,
                                    @Nullable Identifier reason) {
@@ -105,9 +117,12 @@ public final class UsecShieldPierce {
     }
 
     /**
-     * The round of the scoped AXMC shot being settled against exactly this victim, killer and
-     * {@code wathe:gun_shot}, budget left or not; null outside the exact scope. Spends nothing.
-     * 正对确切的受害者、击杀者与 {@code wathe:gun_shot} 结算的作用域内 AXMC 射击的弹种，不论预算是否剩余；不在确切作用域内时为
+     * The round of the scope being settled against exactly this victim, killer and the scope's reason
+     * ({@code wathe:gun_shot} for the AXMC), budget left or not; null outside the exact scope, and also null inside a
+     * scope opened without a round (the Dream's brewed strength, {@code GameFunctionsDreamStrengthMixin}, any of the
+     * Dream's kill reasons). Spends nothing.
+     * 正对确切的受害者、击杀者与作用域死因（AXMC 为 {@code wathe:gun_shot}）结算的作用域的弹种，不论预算是否剩余；不在确切作用域内
+     * 时为 null，在未带弹种开启的作用域内（巨幕的药水力量，{@code GameFunctionsDreamStrengthMixin}，巨幕任一击杀死因）同样为
      * null。不花费任何预算。
      */
     public static @Nullable UsecAmmoType scopedAmmo(@Nullable PlayerEntity victim, @Nullable PlayerEntity killer,
@@ -157,19 +172,25 @@ public final class UsecShieldPierce {
     static final class Budget {
         private final UUID shooter;
         private final UUID victim;
-        private final UsecAmmoType ammo;
+        private final @Nullable UsecAmmoType ammo;
+        private final Identifier reason;
         private int remaining;
 
         Budget(UUID shooter, UUID victim, UsecAmmoType ammo, int remaining) {
+            this(shooter, victim, GameConstants.DeathReasons.GUN, ammo, remaining);
+        }
+
+        Budget(UUID shooter, UUID victim, Identifier reason, @Nullable UsecAmmoType ammo, int remaining) {
             this.shooter = Objects.requireNonNull(shooter, "shooter");
             this.victim = Objects.requireNonNull(victim, "victim");
-            this.ammo = Objects.requireNonNull(ammo, "ammo");
+            this.ammo = ammo;
+            this.reason = Objects.requireNonNull(reason, "reason");
             this.remaining = Math.max(0, remaining);
         }
 
         boolean matches(UUID victimUuid, UUID killerUuid, @Nullable Identifier reason) {
             return victim.equals(victimUuid) && shooter.equals(killerUuid)
-                    && GameConstants.DeathReasons.GUN.equals(reason);
+                    && this.reason.equals(reason);
         }
 
         boolean trySpend() {

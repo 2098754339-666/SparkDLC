@@ -1,6 +1,6 @@
 package dev.caecorthus.sparkdlc.mixin.role.neutral.ferryman;
 
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroFakeBodies;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import dev.caecorthus.sparkdlc.role.neutral.ferryman.FerrymanFeignService;
 import dev.caecorthus.sparkdlc.role.neutral.ferryman.FerrymanMercyService;
 import dev.doctor4t.wathe.entity.PlayerBodyEntity;
@@ -38,7 +38,7 @@ public abstract class BodyBagItemFerrymanFeignMixin {
         // 二阶堂希罗's fake-dead victims lie under the same refusal (owner rule 4): inert, with the same resync.
         // 二阶堂希罗的假死受害者适用同样的拒绝（所有者规则 4）：不可收取，并做同样的重新同步。
         if (entity instanceof PlayerBodyEntity body
-                && (FerrymanFeignService.isFakeBody(body) || HiroFakeBodies.isFake(body))) {
+                && (FerrymanFeignService.isFakeBody(body) || FeigningVictims.isFakeBody(body))) {
             if (user instanceof ServerPlayerEntity bagger) {
                 FerrymanFeignService.resyncRefusedBodyBag(bagger, body, stack);
             }

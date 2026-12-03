@@ -1,6 +1,6 @@
 package dev.caecorthus.sparkdlc.mixin.role.killer.hiro;
 
-import dev.caecorthus.sparkdlc.role.killer.hiro.returning.HiroVictimFeignService;
+import dev.caecorthus.sparkdlc.role.FeigningVictims;
 import net.minecraft.network.packet.c2s.play.SpectatorTeleportC2SPacket;
 import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -33,7 +33,7 @@ public abstract class ServerPlayNetworkHandlerHiroFeignMixin {
             cancellable = true
     )
     private void sparkdlc$blockFeignedVictimSpectatorTeleport(SpectatorTeleportC2SPacket packet, CallbackInfo ci) {
-        if (HiroVictimFeignService.isFeigned(player)) {
+        if (FeigningVictims.isFeigned(player)) {
             ci.cancel();
         }
     }

@@ -1,0 +1,67 @@
+{
+  "entries": [
+    {
+      "id": "sparkdlc:natsume_anan",
+      "tab": "ROLE",
+      "sourceModId": "sparkdlc",
+      "nameKey": "announcement.role.natsume_anan",
+      "summaryKey": "guidebook.sparkdlc.content.role.overview",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "拥有真实理智的杀手。固定获得狭路相逢，完成两个特殊任务获得一次催眠，开局 0 次，最多存 2 次。"
+            },
+            {
+              "type": "section",
+              "text": "特殊任务",
+              "tone": "danger"
+            },
+            {
+              "type": "bullet",
+              "text": "盯住同一具尸体 5 秒、持刀左键击打玩家 10 次、周围 10 格内连续 5 秒没有其他玩家、亲手用毒药瓶下毒一次。四项完成后重新刷新。"
+            },
+            {
+              "type": "section",
+              "text": "催眠",
+              "tone": "danger"
+            },
+            {
+              "type": "bullet",
+              "text": "按技能键选一名存活玩家，再选睡觉、去室外、进食或饮用。自动完成对方未完成的任务并恢复理智，不发奖励。新任务以紫色显示，20 秒未完成则所有物品冷却 15 秒。"
+            },
+            {
+              "type": "bullet",
+              "text": "施放无距离限制，成功冷却 30 秒。选到无真实理智的玩家或救世主时冷却 5 秒，保留使用次数。"
+            },
+            {
+              "type": "section",
+              "text": "特殊疯魔",
+              "tone": "danger"
+            },
+            {
+              "type": "bullet",
+              "text": "理智低于 0 时获得魔女因子，在因子透视里以自身职业色显示。没有球棒，可以切换物品，刀没有冷却。20 秒后死亡。"
+            },
+            {
+              "type": "section",
+              "text": "商店",
+              "tone": "money"
+            },
+            {
+              "type": "bullet",
+              "text": "毒药瓶售价 25 金币。买不到手雷、M67、疯魔模式、蝎式、便条、撬棍和爆竹。"
+            }
+          ]
+        }
+      ],
+      "ownerRoleIds": [],
+      "requiredModIds": [
+        "sparkdlc"
+      ],
+      "color": "#C5B4FF",
+      "order": 472
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import dev.caecorthus.sparkdlc.role.civilian.noisemaker.NoisemakerGlowService;
 import dev.caecorthus.sparkdlc.role.killer.phantom.PhantomBackpackService;
 import dev.caecorthus.sparkdlc.role.civilian.attendant.AttendantFlashlightService;
 import dev.caecorthus.sparkdlc.role.civilian.attendant.DoorLogService;
+import dev.caecorthus.sparkdlc.role.civilian.bartender.BartenderVodkaStaminaService;
 import dev.caecorthus.sparkdlc.role.civilian.bodyguard.BodyguardEconomyService;
 import dev.caecorthus.sparkdlc.role.civilian.bodyguard.BodyguardProtectionService;
 import dev.caecorthus.sparkdlc.role.civilian.bodyguard.BodyguardShieldService;
@@ -27,6 +28,7 @@ import dev.caecorthus.sparkdlc.role.civilian.coroner.CoronerShopService;
 import dev.caecorthus.sparkdlc.role.jiahao.corruptcop.CorruptCopAbilityService;
 import dev.caecorthus.sparkdlc.role.jiahao.corruptcop.CorruptCopFeatureService;
 import dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveCaseService;
+import dev.caecorthus.sparkdlc.role.civilian.demonhunter.DemonHunterPistolService;
 import dev.caecorthus.sparkdlc.role.civilian.demonhunter.DemonHunterSniffService;
 import dev.caecorthus.sparkdlc.economy.RoleEconomyService;
 import dev.caecorthus.sparkdlc.economy.KillerTeamEconomyService;
@@ -70,6 +72,8 @@ import dev.caecorthus.sparkdlc.role.neutral.shadowjester.ShadowJesterShowdownSer
 import dev.caecorthus.sparkdlc.role.civilian.waiter.WaiterTaskRevealService;
 import dev.caecorthus.sparkdlc.role.civilian.timekeeper.TimekeeperWatchService;
 import dev.caecorthus.sparkdlc.role.civilian.timekeeper.TimekeeperWatchComponent;
+import dev.caecorthus.sparkdlc.entity.RealityAnchorAuraService;
+import dev.caecorthus.sparkdlc.entity.RealityAnchorHits;
 import dev.caecorthus.sparkdlc.sabotage.BlackoutSightService;
 import dev.caecorthus.sparkdlc.sabotage.ImpostorLockpickService;
 import dev.caecorthus.sparkdlc.sabotage.SabotageService;
@@ -178,6 +182,11 @@ public final class RoleKitEvents {
         // Bandit moddable revolver: shop (late phase, after NoellesRoles' Bandit handler) and round seating/reconcile.
         // 强盗改装左轮：商店（晚于 NoellesRoles 强盗处理器的阶段）与子弹到位/对账。
         BanditShopService.register();
+        // Reality stabilization anchor: night vision upkeep and the round-end sweep, then the left-click that breaks
+        // one (default attack phase; it answers for anchors only).
+        // 现实稳定锚：夜视维护与回合结束清理，然后是打掉锚的左键回调（默认攻击阶段；只对锚作答）。
+        RealityAnchorAuraService.register();
+        RealityAnchorHits.register();
         ServerTickEvents.END_WORLD_TICK.register(BanditRevolverService::tick);
         // 回溯者被动收入需要按世界 tick 定时结算，注册在服务端世界 tick 末尾。
         ServerTickEvents.END_WORLD_TICK.register(CoronerEconomyService::tick);
@@ -196,6 +205,9 @@ public final class RoleKitEvents {
         // After packet handling in the same tick: sees hotbar switches and raises opened this tick.
         // 位于同一 tick 的数据包处理之后：能看到本 tick 的快捷栏切换与举盾。
         ServerTickEvents.END_WORLD_TICK.register(BodyguardShieldService::tick);
+        // Vodka's stamina cap must not outlive its Stimulation effect (T-0058); see BartenderVodkaStaminaService.
+        // 伏特加的体力上限不能比亢奋效果活得更久（T-0058）；见 BartenderVodkaStaminaService。
+        ServerTickEvents.END_WORLD_TICK.register(BartenderVodkaStaminaService::tick);
 
         RoleAssigned.EVENT.register((player, role) -> {
             if (player instanceof ServerPlayerEntity serverPlayer) {
@@ -206,6 +218,9 @@ public final class RoleKitEvents {
                 AttendantFlashlightService.assignForRole(serverPlayer, role);
                 DetectiveCaseService.assignForRole(serverPlayer, role);
                 DemonHunterSniffService.assignForRole(serverPlayer, role);
+                // The Demon Hunter's pistol comes with the role (empty until a frenzy starts) and leaves with it.
+                // 猎魔枪随猎魔人职业发放（有人疯魔前是空枪），职业变更时收回。
+                DemonHunterPistolService.assignForRole(serverPlayer, role);
                 VultureSuperCurseService.assignForRole(serverPlayer, role);
                 PartygoerSkillService.assignForRole(serverPlayer, role);
                 MorphlingService.assignForRole(serverPlayer, role);
@@ -292,5 +307,9 @@ public final class RoleKitEvents {
                 }
             }
         });
+        // The Detective's bow and poison arrows (PR #21): role grant, death / reset / round-end cleanup. Appended last
+        // so every existing listener keeps its order. / 侦探的弓与毒箭（PR #21）：职业发放，以及死亡、重置、回合结束清理。
+        // 追加在最后，所有既有监听器的顺序不变。
+        dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveCombat.register();
     }
 }

@@ -14,10 +14,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 夏目安安's hypnosis menu: a grid of {@link NatsumeTargetButton} tiles (the Knight duel picker's look), select then
- * confirm. The server sends the candidates and re-validates the pick.
- * 夏目安安的催眠菜单：{@link NatsumeTargetButton} 头像网格（骑士决斗选择器的外观），先选择再确认。候选由服务端下发，
- * 所选目标由服务端重新校验。
+ * 夏目安安's hypnosis menu: a paged grid of {@link NatsumeTargetButton} tiles (the Knight duel picker's look) and a
+ * button cycling Wathe's four tasks; select a player and a task, then confirm. The server sends the candidates and
+ * re-validates the pick.
+ * 夏目安安的催眠菜单：分页的 {@link NatsumeTargetButton} 头像网格（骑士决斗选择器的外观），以及循环切换 Wathe 四种任务的按钮；
+ * 选择一名玩家与一项任务后确认。候选由服务端下发，所选目标由服务端重新校验。
  */
 public final class NatsumeTargetScreen extends Screen {
 
@@ -30,6 +31,8 @@ public final class NatsumeTargetScreen extends Screen {
     private final List<String> names = new ArrayList<>();
     private final List<NatsumeTargetButton> tiles = new ArrayList<>();
     private UUID selected;
+    private int task;
+    private int page;
 
     public NatsumeTargetScreen(List<UUID> targets, List<String> names) {
         super(Text.translatable("screen.sparkdlc.natsume.title"));
@@ -42,29 +45,48 @@ public final class NatsumeTargetScreen extends Screen {
         // init() runs again on resize: rebuild the tile list with the widgets, keeping the selection.
         // 窗口缩放会再次调用 init()：与控件一起重建头像列表，并保留当前选择。
         tiles.clear();
-        int rows = (targets.size() + COLUMNS - 1) / COLUMNS;
+        int pageSize = COLUMNS * Math.max(1, (height - 140) / CELL_HEIGHT);
+        int lastPage = Math.max(0, (targets.size() - 1) / pageSize);
+        page = Math.clamp(page, 0, lastPage);
+        int first = page * pageSize;
+        int last = Math.min(first + pageSize, targets.size());
+        int rows = (last - first + COLUMNS - 1) / COLUMNS;
         int gridWidth = Math.min(targets.size(), COLUMNS) * CELL_WIDTH;
         int left = (this.width - gridWidth) / 2;
         int top = Math.max(34, (this.height - rows * CELL_HEIGHT) / 2 - 20);
-        for (int i = 0; i < targets.size(); i++) {
+        for (int i = first; i < last; i++) {
             UUID uuid = targets.get(i);
             String name = i < names.size() ? names.get(i) : "?";
-            int x = left + (i % COLUMNS) * CELL_WIDTH;
-            int y = top + (i / COLUMNS) * CELL_HEIGHT;
+            int x = left + ((i - first) % COLUMNS) * CELL_WIDTH;
+            int y = top + ((i - first) / COLUMNS) * CELL_HEIGHT;
             NatsumeTargetButton tile = new NatsumeTargetButton(x, y, uuid, name, button -> select(uuid));
             tile.setSelected(uuid.equals(selected));
             tiles.add(tile);
             this.addDrawableChild(tile);
         }
-        int buttonY = Math.min(this.height - 40, top + rows * CELL_HEIGHT + 26);
+        int buttonY = height - 30;
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("<"), b -> { page--; clearAndInit(); })
+                .dimensions(width / 2 - 128, height - 61, 25, 20).build()).active = page > 0;
+        this.addDrawableChild(ButtonWidget.builder(Text.literal(">"), b -> { page++; clearAndInit(); })
+                .dimensions(width / 2 + 103, height - 61, 25, 20).build()).active = page < lastPage;
+        this.addDrawableChild(ButtonWidget.builder(taskLabel(), button -> {
+            task = (task + 1) % dev.doctor4t.wathe.cca.PlayerMoodComponent.Task.values().length;
+            button.setMessage(taskLabel());
+        }).dimensions(width / 2 - 100, height - 61, 200, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.translatable("screen.sparkdlc.natsume.back"), b -> this.close())
                 .dimensions(this.width / 2 - 154, buttonY, 150, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.translatable("screen.sparkdlc.natsume.confirm"), b -> {
             if (this.selected != null) {
-                ClientPlayNetworking.send(new ConfirmNatsumeTargetC2SPacket(this.selected));
+                ClientPlayNetworking.send(new ConfirmNatsumeTargetC2SPacket(this.selected, task));
                 this.close();
             }
         }).dimensions(this.width / 2 + 4, buttonY, 150, 20).build());
+    }
+
+    private Text taskLabel() {
+        String name = dev.doctor4t.wathe.cca.PlayerMoodComponent.Task.values()[task].name()
+                .toLowerCase(java.util.Locale.ROOT);
+        return Text.translatable("screen.sparkdlc.natsume.task." + name);
     }
 
     private void select(UUID uuid) {
@@ -94,7 +116,7 @@ public final class NatsumeTargetScreen extends Screen {
         }
         context.drawCenteredTextWithShadow(this.textRenderer,
                 Text.translatable("screen.sparkdlc.natsume.current", chosen), this.width / 2,
-                this.height - 62, 0xFFFFFF);
+                this.height - 75, 0xFFFFFF);
     }
 
     @Override

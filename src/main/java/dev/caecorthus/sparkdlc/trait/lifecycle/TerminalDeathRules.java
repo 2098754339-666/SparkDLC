@@ -8,7 +8,15 @@ import net.minecraft.util.Identifier;
  * 已注册的终结惩罚不是可保护的战斗攻击。 */
 public final class TerminalDeathRules {
     private static final Set<Identifier> REASONS = new HashSet<>();
+    private static final Set<Identifier> LAST_ESCAPE_ALLOWED = new HashSet<>();
     private TerminalDeathRules() { }
     public static void register(Identifier reason) { REASONS.add(java.util.Objects.requireNonNull(reason)); }
     public static boolean contains(Identifier reason) { return reason != null && REASONS.contains(reason); }
+    public static void registerAllowingLastEscape(Identifier reason) {
+        register(reason);
+        LAST_ESCAPE_ALLOWED.add(reason);
+    }
+    public static boolean allowsLastEscape(Identifier reason) {
+        return !contains(reason) || LAST_ESCAPE_ALLOWED.contains(reason);
+    }
 }

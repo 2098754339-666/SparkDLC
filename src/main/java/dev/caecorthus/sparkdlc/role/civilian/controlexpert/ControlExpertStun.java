@@ -37,6 +37,16 @@ public final class ControlExpertStun {
      * for 3 s ({@link RopeStrangleHold}), without the Taser's Blindness or Slowness.
      * 接缝：绳索勒杀（{@code item/rope}，2026-11-11）以同样的方式定身勒杀者与被勒者 3 秒（{@link RopeStrangleHold}），不附带电击枪的
      * 失明与缓慢。</p>
+     *
+     * <p>Seam: the Ninja's 10 s Focus self-hold ({@code NinjaSecondSkill}, PR #21) sets
+     * {@link ControlExpertStatusComponent#hasInputHold()}, which this method also answers true for. Every consumer of
+     * this read (some 45 classes: interaction guards, the stun payload deny-list, role-skill refusals, the client key
+     * lock) therefore treats the self-hold exactly as a Control Expert stun, by design (owner). It carries no Taser
+     * Blindness or Slowness, and {@link ControlExpertStatusComponent#isStunned()} itself stays false.
+     * 接缝：忍者 10 秒“专注”自我定身（{@code NinjaSecondSkill}，PR #21）会设置
+     * {@link ControlExpertStatusComponent#hasInputHold()}，本方法对其同样返回 true。因此本判定的所有调用方（约 45 个类：交互拦截、
+     * 眩晕数据包拦截名单、职业技能拒绝、客户端按键锁）都把这次自我定身完全当作控场专家眩晕处理，这是设计如此（所有者）。它不附带
+     * 电击枪的失明与缓慢，{@link ControlExpertStatusComponent#isStunned()} 本身仍为 false。</p>
      */
     public static boolean isStunned(@Nullable PlayerEntity player) {
         if (player == null) {
@@ -49,16 +59,18 @@ public final class ControlExpertStun {
             return true;
         }
         ControlExpertStatusComponent status = ControlExpertStatusComponent.KEY.get(player);
-        return status.isStunned() && ControlExpertTargeting.isParticipant(player);
+        return (status.isStunned() || status.hasInputHold()) && ControlExpertTargeting.isParticipant(player);
     }
 
     /**
      * Server only. Non-lethal and attributed to {@code ce}; callers have already passed targeting. The long Slowness I
-     * tail goes in first so vanilla hides it under Slowness III and restores it when the stun ends.
+     * tail goes in first so vanilla hides it under Slowness III and restores it when the stun ends. {@code ce} is null
+     * only for a Shock Device whose thrower left mid-flight; the effects then carry no source.
      * 仅服务端。非致命且来源记为 {@code ce}；调用方已通过目标判定。先施加较长的缓慢 I 尾段，
-     * 原版会将其隐藏在缓慢 III 之下，并在眩晕结束时恢复。
+     * 原版会将其隐藏在缓慢 III 之下，并在眩晕结束时恢复。仅当电击装置的投掷者在飞行途中离开时 {@code ce} 为 null，
+     * 此时效果不带来源。
      */
-    public static void apply(ServerPlayerEntity ce, ServerPlayerEntity target, int tailTicks) {
+    public static void apply(@Nullable ServerPlayerEntity ce, ServerPlayerEntity target, int tailTicks) {
         boolean slownessAbsent = target.getStatusEffect(StatusEffects.SLOWNESS) == null;
         boolean blindnessAbsent = target.getStatusEffect(StatusEffects.BLINDNESS) == null;
         target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, ControlExpertRules.STUN_TICKS + tailTicks,

@@ -75,6 +75,7 @@ public final class KnightDuelService {
             SparkTraitsApi.registerTerminalDeathReason(SparkDlcDeathReasons.DUEL_SUICIDE);
             SparkTraitsApi.registerTerminalDeathReason(SparkDlcDeathReasons.DUEL_FAILED);
             SparkTraitsApi.registerTerminalDeathReason(SparkDlcDeathReasons.DUEL_INTERFERENCE);
+            SparkTraitsApi.registerTerminalDeathReason(SparkDlcDeathReasons.DUEL_TARGET_STOLEN);
         });
         ServerLifecycleEvents.SERVER_STARTED.register(KnightDuelService::resetDuelTeams);
         KillPlayer.AFTER.register(KnightDuelService::afterKill);
