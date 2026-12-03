@@ -4412,9 +4412,17 @@ pure lineups by method reference:
 - Team Jiahao (`role/jiahao/insider/JiahaoThirdFactionLineup`, rules in `JiahaoThirdFactionLineupRules`): the Corrupt
   Cop, found by exact id in `WatheRoles.ROLES` (empty without NoellesRoles or when it is disabled), plus one partner
   when a second slot is free: one of the enabled Insider, 狮身豪 or Sniper, selected uniformly with the draw world's
-  `getRandom()::nextInt`. With one eligible candidate, it is dealt directly. A forced member fills the corresponding
-  seat, so the draw fills only the missing seat. The draw deals at most two members (`MAX_MEMBERS`) and has no
-  killer-count condition.
+  `getRandom()::nextInt` (PR #24; before it the Sniper had no seat and the pick was a 50/50 `nextBoolean` coin
+  between the Insider and 狮身豪, owner Q1 2026-11-17). With all three enabled each gets 1/3 of the partner seats
+  (the Insider and 狮身豪 each had 1/2); the Corrupt Cop seat and the odds of Team Jiahao against the witch faction
+  are unchanged. The index is read at most once, over the enabled candidates in the fixed order Insider, 狮身豪,
+  Sniper, and only when a partner seat is dealt with at least two enabled, so the draw sequence is otherwise
+  unchanged; with the Sniper disabled the odds are the old 50/50, but the read is `nextInt(2)` where it was
+  `nextBoolean()`, so a seed no longer maps to the same partner. With one eligible candidate, it is dealt directly,
+  and with none the Corrupt Cop alone. A forced member fills the corresponding seat, and a present Insider, 狮身豪
+  or Sniper counts as the partner, so a round never gets two partners from the draw. The draw deals at most two
+  members (`MAX_MEMBERS`) and has no killer-count condition; `appearanceCondition` stays false on all three partners
+  so no Wathe pass deals them.
 Admins set the minimum with `/sparkdlc:thirdFactionMinRequirement <players>` (`command/ThirdFactionSettingsCommand`,
 permission `sparkdlc.command.thirdfactionminrequirement`, op level 2, `0` = no minimum; it writes
 `SparkFactionApi.setThirdFactionMinPlayers` and applies next round, like the Wraith settings) and the dividend with
