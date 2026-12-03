@@ -171,7 +171,13 @@ public final class FerrymanMomentService {
 
         invite.paying = true;
         try {
-            if (!FerrymanParticipation.isActiveFerryman(invite.owner)
+            // The last pending offers are also withdrawn (answered false) when the round leaves ACTIVE; Wathe still
+            // counts STOPPING as playing, so without this gate the moment would be bought and souls raised on the
+            // end screen.
+            // 对局离开 ACTIVE 时，剩余的邀请也会被撤回（以 false 回调）；Wathe 仍把 STOPPING 视为进行中，没有这道门槛，
+            // 时刻会在结算画面上被购买、灵魂被复活。
+            if (GameWorldComponent.KEY.get(world).getGameStatus() != GameWorldComponent.GameStatus.ACTIVE
+                    || !FerrymanParticipation.isActiveFerryman(invite.owner)
                     || player(world.getServer(), invite.owner.getUuid()) != invite.owner) return;
             if (invite.accepted.isEmpty()) {
                 invite.owner.sendMessage(Text.translatable("message.sparkdlc.revive_offer.denied"), true);
