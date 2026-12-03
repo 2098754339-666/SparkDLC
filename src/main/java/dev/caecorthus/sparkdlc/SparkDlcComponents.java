@@ -591,13 +591,15 @@ public final class SparkDlcComponents
         // 对局服务：回合结束、防速通、大厅地图重置、第三阵营抽取。
         registry.registerScoreboardComponent(FactionRoundEndComponent.KEY, FactionRoundEndComponent::new);
         registry.registerScoreboardComponent(
-                dev.caecorthus.sparkdlc.round.dualselect.DualRoleSelectionComponent.KEY,
-                dev.caecorthus.sparkdlc.round.dualselect.DualRoleSelectionComponent::new);
-        registry.registerScoreboardComponent(
                 AntiFastRoundComponent.KEY,
                 AntiFastRoundComponent::new
         );
         registry.registerScoreboardComponent(LobbyMapResetComponent.KEY, LobbyMapResetComponent::new);
+        // The dual-select mode's opening pick (offers, picks, the countdown); not saved.
+        // 双选模式的开局抉择（选项、选择、倒计时）；不写入存档。
+        registry.registerScoreboardComponent(
+                dev.caecorthus.sparkdlc.gamemode.dualselect.DualRoleSelectionComponent.KEY,
+                dev.caecorthus.sparkdlc.gamemode.dualselect.DualRoleSelectionComponent::new);
         registry.registerScoreboardComponent(
                 ThirdFactionComponent.KEY,
                 ThirdFactionComponent::new

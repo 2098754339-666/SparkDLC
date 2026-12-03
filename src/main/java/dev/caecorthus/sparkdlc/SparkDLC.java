@@ -309,7 +309,10 @@ public final class SparkDLC implements ModInitializer {
         // 原因追加在 M16A4 之后，所有更早的监听器位置不变。
         dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe.registerGameplay();
         dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedPairing.register();
-        dev.caecorthus.sparkdlc.round.dualselect.DualSelectService.register();
+        // The dual-select game mode (PR #7): the mode, its pick payload and the drop of an abandoned pick. Appended
+        // after PR #21, so every earlier listener keeps its place. / 双选模式（PR #7）：模式本身、选择数据包与被放弃抉择的
+        // 清理。追加在 PR #21 之后，所有更早的监听器位置不变。
+        dev.caecorthus.sparkdlc.gamemode.dualselect.DualSelectService.register();
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register(
                 (message, sender, params) -> mayUseTextChat(sender)
         );

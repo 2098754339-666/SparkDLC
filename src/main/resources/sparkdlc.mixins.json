@@ -575,11 +575,10 @@
     "role.killer.dream.GameFunctionsDreamStrengthMixin",
     "role.GameFunctionsConfirmedRoleKillMixin",
     "role.killer.commander.CommanderThreatKnifeMixin",
-    "round.dualselect.GameTimeComponentFreezeMixin",
-    "round.dualselect.PlayerMoodComponentFreezeMixin",
-    "round.dualselect.PlayerShopComponentFreezeMixin",
-    "round.dualselect.MurderGameModeAnnounceMixin",
-    "round.dualselect.GameFunctionsLettersMixin"
+    "wathe.GameFunctionsAccessor",
+    "wathe.MurderGameModeAccessor",
+    "gamemode.dualselect.GameFunctionsDualSelectHoldMixin",
+    "gamemode.dualselect.MurderGameModeDualSelectMixin"
   ],
   "injectors": {
     "defaultRequire": 1
