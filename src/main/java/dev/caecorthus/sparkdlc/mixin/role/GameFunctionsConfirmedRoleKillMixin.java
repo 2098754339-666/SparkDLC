@@ -97,14 +97,25 @@ public abstract class GameFunctionsConfirmedRoleKillMixin {
             PlayerShopComponent shop = PlayerShopComponent.KEY.get(ringer);
             int previousBalance = shop.getBalance();
             BellRingerBuffs.reward(ringer);
-            int bonus = shop.getBalance() - previousBalance;
-            if (bonus > 0) ringer.sendMessage(Text.translatable("message.sparkdlc.low_sanity_kill_bonus", bonus), true);
+            sparkdlc$showLowSanityKillBonus(ringer, shop.getBalance() - previousBalance);
         }
         ServerPlayerEntity specter = recipient.get();
         if (specter != null) {
-            int bonus = SpecterRules.LOW_SANITY_KILL_BOUNTY;
-            PlayerShopComponent.KEY.get(specter).addToBalance(bonus);
-            specter.sendMessage(Text.translatable("message.sparkdlc.low_sanity_kill_bonus", bonus), true);
+            PlayerShopComponent shop = PlayerShopComponent.KEY.get(specter);
+            int previousBalance = shop.getBalance();
+            shop.addToBalance(SpecterRules.LOW_SANITY_KILL_BOUNTY);
+            sparkdlc$showLowSanityKillBonus(specter, shop.getBalance() - previousBalance);
+        }
+    }
+
+    /**
+     * Action-bar line for the coins a low-sanity kill bonus really credited, read from the balance change: a balance
+     * frozen while the Dominator forces this player's shot credits nothing and shows nothing.
+     * 低理智击杀奖励的 Action Bar 提示，金额取自余额的实际变化：支配者强制此玩家开枪期间余额被冻结，不入账也不提示。
+     */
+    private static void sparkdlc$showLowSanityKillBonus(ServerPlayerEntity player, int credited) {
+        if (credited > 0) {
+            player.sendMessage(Text.translatable("message.sparkdlc.low_sanity_kill_bonus", credited), true);
         }
     }
 }
