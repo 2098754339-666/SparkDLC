@@ -18,7 +18,11 @@ import net.minecraft.util.math.BlockPos;
  * 车厢熄灯只熄灭卡戎所在的内部空间，3 秒租约到期后由共享灯具账本按服务器自身的刻恢复灯具的原状态。
  */
 public final class FerrymanCarriageGameTest implements FabricGameTest {
-    @GameTest(templateName = EMPTY_STRUCTURE, tickLimit = FerrymanCarriageLights.OUTAGE_TICKS + 60)
+    // Its own batch: the lease runs on the shared world clock and lamp ledger for 60 ticks, which tests of the default
+    // batch disturb while running beside it (they jump the clock or pass round boundaries that restore every lamp).
+    // 单独成批：租约在 60 刻内依赖共享的世界时钟与灯具账本，默认批次中同时运行的测试会扰动它们（跳动时钟或经过回合边界而恢复所有灯具）。
+    @GameTest(templateName = EMPTY_STRUCTURE, batchId = "ferryman_carriage_outage",
+            tickLimit = FerrymanCarriageLights.OUTAGE_TICKS + 60)
     public void blackoutRestoresOnlyLightsInTheCurrentInterior(TestContext test) {
         var world = test.getWorld();
         var origin = test.getAbsolutePos(new BlockPos(1, 32, 1));
