@@ -8,7 +8,7 @@ import dev.caecorthus.sparkdlc.role.civilian.engineer.EngineerStunnedPlayerCompo
 import dev.caecorthus.sparkdlc.role.civilian.knight.KnightDuelSkillLock;
 import dev.caecorthus.sparkdlc.role.killer.ninja.NinjaGrappleService;
 import dev.caecorthus.sparkdlc.role.witch.grandwitch.GrandWitchFearService;
-import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
+import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.trait.api.TraitIds;
 import dev.doctor4t.wathe.api.event.BuildShopEntries;
@@ -36,7 +36,9 @@ public final class StowawaySkills {
 
     public static void register() {
         SparkTraitsApi.registerRoleExcludedTraits(StowawayRules::isStowaway, Set.of(TraitIds.PIG));
-        DirectSkillTargeting.register((actor, target) -> !isCamouflaged(target));
+        SparkTraitsApi.registerSecondStrikeShield(player -> StowawayPlayerComponent.KEY.get(player).shieldLayers());
+        SparkFactionApi.registerPlayerAffectPolicy((actor, target, action, game) ->
+                actor == target || !SparkFactionApi.isDirectPlayerSkill(action) || !isCamouflaged(target));
         BuildShopEntries.EVENT.register((player, context) -> {
             if (StowawayRules.isStowaway(GameWorldComponent.KEY.get(player.getWorld()).getRole(player))) {
                 context.addEntry(new ShopEntry.Builder("lockpick", WatheItems.LOCKPICK.getDefaultStack(),
@@ -104,6 +106,7 @@ public final class StowawaySkills {
             return false;
         }
         state.applyCamouflage(new StowawayPlayerComponent.Camouflage(block, hit.getSide()), now);
+        player.sendMessage(Text.translatable("message.sparkdlc.stowaway.camouflaged"), true);
         GameRecordManager.recordSkillUse(player, StowawayRules.CAMOUFLAGE_SKILL, null, null);
         return true;
     }

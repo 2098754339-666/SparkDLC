@@ -356,6 +356,7 @@
     "role.neutral.stowaway.StowawayWelcomeTextMixin",
     "role.neutral.stowaway.StowawayCamouflageRendererMixin",
     "role.neutral.stowaway.StowawaySpriteImageAccessor",
+    "role.neutral.stowaway.StowawayInstinctMixin",
     "role.civilian.blind.BlindAttuneSoundSystemMixin",
     "role.civilian.blind.BlindGateArmorFeatureRendererMixin",
     "role.civilian.blind.BlindGateBipedEntityModelMixin",

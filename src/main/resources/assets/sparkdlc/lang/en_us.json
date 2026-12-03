@@ -1,4 +1,10 @@
 {
+  "hud.sparkdlc.stowaway.shield_layers": "Psycho shield: %s",
+  "hud.sparkdlc.stowaway.camouflaged": "Camouflaged · %s",
+  "hud.sparkdlc.stowaway.manual_unavailable": "Camouflage unavailable",
+  "hud.sparkdlc.stowaway.whistle_unavailable": "Manual whistle unavailable",
+  "message.sparkdlc.stowaway.camouflaged": "Camouflage applied.",
+  "message.sparkdlc.stowaway.shield_blocked": "Your psycho shield blocked the attack. Layers left: %s",
   "hud.sparkdlc.stowaway.heartbeat": "Heartbeat %s/100",
   "hud.sparkdlc.stowaway.camouflage": "Press %s to Camouflage",
   "hud.sparkdlc.stowaway.camouflage_cooldown": "Camouflage cooldown %ss",

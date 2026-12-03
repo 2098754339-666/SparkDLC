@@ -5,6 +5,10 @@ import dev.caecorthus.sparkdlc.SparkDlcRoles;
 import dev.caecorthus.sparkdlc.component.WitchPlayerComponent;
 import dev.caecorthus.sparkdlc.role.civilian.engineer.EngineerStunnedPlayerComponent;
 import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
+import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.trait.component.TraitPlayerComponent;
+import dev.caecorthus.sparkdlc.trait.killer.KillerTraits;
+import dev.caecorthus.sparkdlc.trait.api.TraitAssignmentReason;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheRoles;
 import dev.doctor4t.wathe.api.event.ResetPlayer;
@@ -73,6 +77,9 @@ public final class StowawayGameTest implements FabricGameTest {
             test.assertEquals(Blocks.GLASS.getDefaultState(), state.camouflage().block(), "copy block state");
             test.assertEquals(originalBox, player.getBoundingBox(), "camouflage does not resize the hitbox");
             test.assertFalse(DirectSkillTargeting.allows(other, player), "individual skills cannot select camouflage");
+            var newSkill = SparkFactionApi.directPlayerSkill(dev.caecorthus.sparkdlc.SparkDLC.id("test_direct_player_skill"));
+            test.assertFalse(SparkFactionApi.canAffectPlayer(other, player, newSkill, round.game),
+                    "a newly classified skill is blocked through the shared policy");
             test.assertTrue(DirectSkillTargeting.allows(player, player), "self selection remains allowed");
             test.assertTrue(dev.caecorthus.sparkdlc.faction.api.SparkFactionApi.canAffectPlayer(
                     other, player, GameConstants.DeathReasons.KNIFE, round.game), "ordinary knife still affects camouflage");
@@ -141,6 +148,12 @@ public final class StowawayGameTest implements FabricGameTest {
             kill(round, witch, true);
             test.assertEquals(baseGold + 50, witchShop.getBalance() - goldBefore, "witch gains 50 bonus gold");
             test.assertEquals(baseMana + 50, mana.getMana() - manaBefore, "witch gains 50 extra mana");
+
+            kill(round, civilian, true);
+            TraitPlayerComponent.KEY.get(killer).setActiveTraits(List.of(KillerTraits.SECOND_STRIKE),
+                    TraitAssignmentReason.COMMAND);
+            GameFunctions.killPlayer(civilian, false, killer, GameConstants.DeathReasons.KNIFE);
+            test.assertTrue(round.game.isPlayerDead(civilian.getUuid()), "Second Strike retries after the earned shield blocks");
         }
         test.complete();
     }

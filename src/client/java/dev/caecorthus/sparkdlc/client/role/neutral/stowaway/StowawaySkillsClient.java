@@ -10,6 +10,11 @@ import dev.caecorthus.sparkdlc.role.neutral.stowaway.StowawaySkillC2SPacket;
 import dev.caecorthus.sparkdlc.role.neutral.stowaway.StowawaySkills;
 import dev.caecorthus.sparkdlc.util.TickTime;
 import dev.doctor4t.wathe.client.WatheClient;
+import dev.caecorthus.sparkdlc.role.civilian.controlexpert.ControlExpertStun;
+import dev.caecorthus.sparkdlc.role.civilian.engineer.EngineerStunnedPlayerComponent;
+import dev.caecorthus.sparkdlc.role.civilian.knight.duel.KnightDuelWorldComponent;
+import dev.caecorthus.sparkdlc.role.witch.grandwitch.GrandWitchFearService;
+import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
@@ -32,9 +37,16 @@ public final class StowawaySkillsClient {
 
     private static void render(DrawContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (!SparkDlcServerConnection.isConfirmedServer() || !StowawaySkills.active(client.player)
+        if (!SparkDlcServerConnection.isConfirmedServer() || client.player == null
                 || client.options.hudHidden || WatheClient.trainComponent == null || !WatheClient.trainComponent.hasHud()) return;
         var state = StowawayPlayerComponent.KEY.get(client.player);
+        int lineHeight = client.textRenderer.fontHeight + 2;
+        int bottom = context.getScaledWindowHeight() - client.textRenderer.fontHeight - 5;
+        if (state.shieldLayers() > 0 && StowawaySkills.livingParticipant(client.player)) {
+            draw(context, client, Text.translatable("hud.sparkdlc.stowaway.shield_layers", state.shieldLayers()),
+                    bottom - 3 * lineHeight);
+        }
+        if (!StowawaySkills.active(client.player)) return;
         long now = client.player.getWorld().getTime();
         Text camouflage = now >= state.camouflageReadyAt()
                 ? Text.translatable("hud.sparkdlc.stowaway.camouflage", AbilityKeyBridge.keyText())
@@ -42,8 +54,19 @@ public final class StowawaySkillsClient {
         Text whistle = now >= state.whistleReadyAt()
                 ? Text.translatable("hud.sparkdlc.stowaway.whistle", SecondaryAbilityController.secondaryKeyText())
                 : Text.translatable("hud.sparkdlc.stowaway.whistle_cooldown", TickTime.ceilSeconds(state.whistleReadyAt() - now));
-        int lineHeight = client.textRenderer.fontHeight + 2;
-        int bottom = context.getScaledWindowHeight() - client.textRenderer.fontHeight - 5;
+        boolean locked = ControlExpertStun.isStunned(client.player)
+                || EngineerStunnedPlayerComponent.KEY.get(client.player).isStunned()
+                || KnightDuelWorldComponent.KEY.get(client.player.getWorld()).isDuelist(client.player.getUuid())
+                || GrandWitchFearService.isPlayerFeared(client.player)
+                || SparkTraitsApi.isRoleSkillBlocked(client.player);
+        if (locked) {
+            Text unavailable = Text.translatable("hud.sparkdlc.stowaway.manual_unavailable");
+            if (now >= state.camouflageReadyAt()) camouflage = unavailable;
+            if (now >= state.whistleReadyAt()) whistle = Text.translatable("hud.sparkdlc.stowaway.whistle_unavailable");
+        }
+        if (state.camouflage() != null) {
+            camouflage = Text.translatable("hud.sparkdlc.stowaway.camouflaged", camouflage);
+        }
         draw(context, client, camouflage, bottom);
         draw(context, client, whistle, bottom - lineHeight);
         draw(context, client, Text.translatable("hud.sparkdlc.stowaway.heartbeat", state.heartbeat()), bottom - 2 * lineHeight);

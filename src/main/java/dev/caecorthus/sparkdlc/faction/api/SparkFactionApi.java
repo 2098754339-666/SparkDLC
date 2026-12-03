@@ -263,6 +263,16 @@ public final class SparkFactionApi {
         EffectiveFactionResolvers.register(resolver);
     }
 
+    /** Classifies an action ID as an active, single-player skill for all player-affect policies.
+     * 为所有玩家影响策略将此行为 ID 标记为主动单体技能。 */
+    public static Identifier directPlayerSkill(Identifier actionId) {
+        return PlayerAffectRules.directSkill(actionId);
+    }
+
+    public static boolean isDirectPlayerSkill(Identifier actionId) {
+        return PlayerAffectRules.isDirectSkill(actionId);
+    }
+
     public static void registerPlayerAffectPolicy(PlayerAffectPolicy policy) {
         PlayerAffectRules.register(policy);
     }

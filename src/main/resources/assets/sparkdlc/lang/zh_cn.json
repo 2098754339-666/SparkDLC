@@ -1,4 +1,10 @@
 {
+  "hud.sparkdlc.stowaway.shield_layers": "疯魔护盾 %s 层",
+  "hud.sparkdlc.stowaway.camouflaged": "已变色 · %s",
+  "hud.sparkdlc.stowaway.manual_unavailable": "暂时无法变色",
+  "hud.sparkdlc.stowaway.whistle_unavailable": "暂时无法主动吹哨",
+  "message.sparkdlc.stowaway.camouflaged": "已变色。",
+  "message.sparkdlc.stowaway.shield_blocked": "疯魔护盾挡下了攻击，剩余 %s 层。",
   "hud.sparkdlc.stowaway.heartbeat": "心跳 %s/100",
   "hud.sparkdlc.stowaway.camouflage": "按 %s 变色",
   "hud.sparkdlc.stowaway.camouflage_cooldown": "变色冷却 %s 秒",

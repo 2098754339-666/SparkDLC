@@ -59,6 +59,7 @@ public final class StowawayKillRewardService {
         var state = StowawayPlayerComponent.KEY.get(victim);
         if (!state.consumeShield()) return false;
         if (UsecShieldPierce.tryPierce(victim, killer, reason)) return false;
+        victim.sendMessage(Text.translatable("message.sparkdlc.stowaway.shield_blocked", state.shieldLayers()), true);
         victim.playSoundToPlayer(WatheSounds.ITEM_PSYCHO_ARMOUR, SoundCategory.MASTER, 5.0F, 1.0F);
         var event = GameRecordManager.event(GameRecordTypes.SHIELD_BLOCKED)
                 .actor(victim).put("source", SHIELD_SOURCE.toString()).put("death_reason", reason.toString())

@@ -34,10 +34,12 @@ import org.agmas.noellesroles.taotie.SwallowedPlayerComponent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.ToIntFunction;
 
 /**
  * Shared runtime rules for killer-only traits.
@@ -61,6 +63,7 @@ public final class KillerTraitService {
     public static final double MANIC_ATTACK_SPEED_BONUS = 0.25;
     public static final Identifier MANIC_ATTACK_SPEED_MODIFIER_ID = SparkDLC.id("manic_attack_speed");
 
+    private static final List<ToIntFunction<ServerPlayerEntity>> EXTRA_SHIELDS = new ArrayList<>();
     private static final ThreadLocal<Deque<KillAttempt>> KILL_ATTEMPTS = ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<Boolean> SECOND_STRIKE_REPLAYING = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<Boolean> MASTER_SABOTEUR_BLACKOUT = ThreadLocal.withInitial(() -> false);
@@ -307,6 +310,10 @@ public final class KillerTraitService {
             return proposedMood;
         }
         return oppressiveAdjustedMood(currentMood, proposedMood, hasActiveOppressiveInWorld(affectedPlayer));
+    }
+
+    public static void registerSecondStrikeShield(ToIntFunction<ServerPlayerEntity> layers) {
+        EXTRA_SHIELDS.add(layers);
     }
 
     public static boolean shouldRetrySecondStrike(
@@ -592,21 +599,24 @@ public final class KillerTraitService {
         private KillAttempt(@Nullable ShieldState before, boolean forced) { this.before = before; this.forced = forced; }
     }
 
-    private record ShieldState(int psychoArmour, boolean psychoActive, boolean ironManBuff, int whiskeyLayers) {
+    private record ShieldState(int psychoArmour, boolean psychoActive, boolean ironManBuff, int whiskeyLayers,
+                               int extraShieldLayers) {
         private static ShieldState capture(ServerPlayerEntity player) {
             PlayerPsychoComponent psycho = PlayerPsychoComponent.KEY.get(player);
             int armour = psycho.getPsychoTicks() > 0 ? psycho.getArmour() : 0;
             boolean ironMan = IronManPlayerComponent.KEY.get(player).hasBuff();
             StatusEffectInstance whiskey = player.getStatusEffect(ModEffects.WHISKEY_SHIELD);
             int whiskeyLayers = whiskey == null ? 0 : whiskey.getAmplifier() + 1;
-            return new ShieldState(armour, psycho.getPsychoTicks() > 0, ironMan, whiskeyLayers);
+            int extraLayers = EXTRA_SHIELDS.stream().mapToInt(layers -> layers.applyAsInt(player)).sum();
+            return new ShieldState(armour, psycho.getPsychoTicks() > 0, ironMan, whiskeyLayers, extraLayers);
         }
 
         private boolean wasConsumedBy(ShieldState after) {
             // stopPsycho clears armour too; only an active psycho losing armour absorbed a hit.
             return (after.psychoActive && after.psychoArmour < psychoArmour)
                     || (ironManBuff && !after.ironManBuff)
-                    || after.whiskeyLayers < whiskeyLayers;
+                    || after.whiskeyLayers < whiskeyLayers
+                    || after.extraShieldLayers < extraShieldLayers;
         }
     }
 
