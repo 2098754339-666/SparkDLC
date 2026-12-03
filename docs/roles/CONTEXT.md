@@ -665,7 +665,8 @@ Current build baseline:
     effective killer faction and have real sanity (`AbyssSuppression.hasRealSanity`; `canAffectPlayer` with the Echo
     skill id while the placer is in that world), with the action-bar line `message.sparkdlc.placed_bell.heard`; it keeps
     working after the placer dies. Any living player may right-click it to ring it for 75 coins: every living
-    non-killer within 15 blocks gets Slowness II for 10 s. A living player's attack or the shared gun trace
+    non-killer within 15 blocks gets Slowness II for 10 s, without particles (icon kept for the slowed player; PR #29),
+    so the swirl no longer singles out who is not of the killer faction. A living player's attack or the shared gun trace
     (`RealityAnchorHits` → `PlacedBell.gunHit`, only when no entity was hit first) breaks it. All bells go at round
     start, round finalize, server start and server stop; the saved positions let a bell left by a crash be cleaned up
     at the next server or round start (only if the block there is still a bell).
@@ -674,7 +675,9 @@ Current build baseline:
     skill may affect. Every 5 ticks each living Bell Ringer gets, through the owner-only `sparkdlc:bell_echo` sync,
     the other living players below 50 real sanity; `BellRingerClient` highlights them (`0xC57AE6`, keyed instinct,
     `PRIORITY_DEFAULT + 1`). A confirmed kill of such a player (sanity read before Wathe resets it, in the shared
-    `mixin/role/GameFunctionsConfirmedRoleKillMixin`) pays 50 coins on top of the normal kill money; the second one
+    `mixin/role/GameFunctionsConfirmedRoleKillMixin`) pays 50 coins on top of the normal kill money and, since PR #29,
+    tells the ringer on the action bar (`message.sparkdlc.low_sanity_kill_bonus`, the balance change actually credited,
+    nothing when it was frozen, as for a shot the Dominator forces); the second one
     in a round grants a one-time shield that `GameFunctionsBellRingerShieldMixin` spends on the next non-forced kill
     at Wathe's psycho-armour step (psycho armour sound; USEC-style shield piercing still kills through it), never
     restored. Kill counts and the shield reset at round start, round end and server stop.
@@ -1086,7 +1089,9 @@ Current build baseline:
     is the shared `mixin/role/GameFunctionsConfirmedRoleKillMixin` (also the Bell Ringer, Detective, Dream and
     Commander kill hooks): it snapshots the eligible actor at Wathe's `PlayerMoodComponent.reset()` call inside
     `killPlayer`, using `JudgeKillAttribution.committedResponsible` (else the killer; never a self-kill), and pays at
-    `killPlayer` TAIL only if the victim is still dead and SparkTraits Last Stand did not intercept the death.
+    `killPlayer` TAIL only if the victim is still dead and SparkTraits Last Stand did not intercept the death. Since
+    PR #29 the Specter reads the credited amount on its action bar (`message.sparkdlc.low_sanity_kill_bonus`, shared
+    with the Bell Ringer; the balance change, so a balance the Dominator's forced shot froze shows nothing).
   - Otherworld (`SpecterSecondSkillService`, empty C2S `sparkdlc:use_specter_second_skill`, Role Skill 2): unlocks
     120 s after role assignment, lasts 30 s, 120 s cooldown from the end. The window is world-level and outlives the
     Specter's death. The Specter gets invisibility, +40 % speed and a Specter-owned shield of 3 layers per alive
@@ -1140,7 +1145,9 @@ Current build baseline:
     19 `sparkdlc:specter_skill` and 20 `sparkdlc:specter_otherworld`.
   - Client (presentation only): `SpecterFeatureService` instinct policy (always-on sanity-band outlines from the
     owner-only map, mark outline, cowardice outline; low-sanity or cowardly viewers see an invisible Specter);
-    `SpecterHudRenderer` draws two bottom-right rows (skill one below, Otherworld above), and `SaintHudLayoutRules`
+    `SpecterHudRenderer` draws two bottom-right rows (skill one below, Otherworld above; while the window runs the
+    Otherworld row shows its seconds and, since PR #29, the shield layers left, 0 included, from the owner-synced
+    `SpecterSecondSkillComponent`, which re-syncs on every spent layer), and `SaintHudLayoutRules`
     reserves two rows for the role. `SpecterOtherworldScreenEffects` (post chain `sparkdlc:shaders/post/otherworld`,
     `GameRenderer#render` before `beginWrite`) draws the "Yin realm" look for living participants (owner pick
     2026-11-11, replacing the saturation/contrast ramp and red vignette): a ghost-fire teal split-tone that keeps only
