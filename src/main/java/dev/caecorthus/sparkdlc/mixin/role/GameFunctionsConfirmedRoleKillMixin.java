@@ -28,12 +28,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = GameFunctions.class, remap = false)
 public abstract class GameFunctionsConfirmedRoleKillMixin {
     @Inject(method = "killPlayer(Lnet/minecraft/server/network/ServerPlayerEntity;ZLnet/minecraft/server/network/ServerPlayerEntity;Lnet/minecraft/util/Identifier;Z)V",
+            at = @At("HEAD"), require = 1, allow = 1)
+    private static void sparkdlc$snapshotBellRingerSanity(ServerPlayerEntity victim, boolean spawnBody,
+            @Nullable ServerPlayerEntity killer, Identifier reason, boolean force, CallbackInfo ci,
+            @Share("bellRingerVictimLowSanity") LocalBooleanRef lowSanity) {
+        GameWorldComponent game = GameWorldComponent.KEY.get(victim.getWorld());
+        lowSanity.set(game.getGameStatus() == GameWorldComponent.GameStatus.ACTIVE
+                && BellRingerBuffs.lowSanity(victim));
+    }
+
+    @Inject(method = "killPlayer(Lnet/minecraft/server/network/ServerPlayerEntity;ZLnet/minecraft/server/network/ServerPlayerEntity;Lnet/minecraft/util/Identifier;Z)V",
             at = @At(value = "INVOKE", target = "Ldev/doctor4t/wathe/cca/PlayerMoodComponent;reset()V"),
             require = 1, allow = 1)
     private static void sparkdlc$captureBountyRecipient(ServerPlayerEntity victim, boolean spawnBody,
             @Nullable ServerPlayerEntity killer, Identifier reason, boolean force, CallbackInfo ci,
             @Share("specterBountyRecipient") LocalRef<ServerPlayerEntity> recipient,
             @Share("bellRingerBountyRecipient") LocalRef<ServerPlayerEntity> bellRinger,
+            @Share("bellRingerVictimLowSanity") LocalBooleanRef lowSanity,
             @Share("confirmedResponsibleActor") LocalRef<ServerPlayerEntity> actorSnapshot,
             @Share("commanderDeathCaptured") LocalBooleanRef commanderDeathCaptured,
             @Share("commanderTraitor") LocalBooleanRef traitor,
@@ -50,7 +61,7 @@ public abstract class GameFunctionsConfirmedRoleKillMixin {
                 ? killer : victim.getServerWorld().getServer().getPlayerManager().getPlayer(responsible);
         if (actor == null || actor.getUuid().equals(victim.getUuid())) return;
         actorSnapshot.set(actor);
-        if (BellRingerRules.isBellRinger(game.getRole(actor)) && BellRingerBuffs.lowSanity(victim)) {
+        if (lowSanity.get() && BellRingerRules.isBellRinger(game.getRole(actor))) {
             bellRinger.set(actor);
         }
         if (!SpecterRules.isSpecter(game.getRole(actor)) || !SpecterRules.hasRealSanity(victim)) return;

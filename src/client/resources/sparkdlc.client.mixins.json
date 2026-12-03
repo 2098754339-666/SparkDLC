@@ -413,6 +413,7 @@
     "role.civilian.accountant.AccountantAirSwingMixin",
     "role.civilian.planner.PlannerTaskRowMixin",
     "role.killer.natsume.NatsumeMoodRendererMixin",
+    "role.killer.natsume.NatsumeCameraShakeMixin",
     "hud.MoodFlagRendererMixin",
     "role.civilian.bear.SmokeOutlineWorldRendererMixin",
     "role.civilian.bear.SmokeOutlineDepthMixin",
@@ -444,6 +445,7 @@
     "role.neutral.dualfaced.DualFacedCrosshairMixin",
     "role.neutral.dualfaced.DualFacedWeaponUseMixin",
     "role.neutral.dualfaced.DualFacedCooldownDisplayMixin",
+    "item.ChargedWeaponCrosshairMixin",
     "health.BodyHitboxDebugMixin",
     "role.civilian.xiake.XiaKeGunArmPoseMixin",
     "role.civilian.xiake.XiaKeGunEquipMixin"
