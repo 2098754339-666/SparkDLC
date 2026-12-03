@@ -1687,8 +1687,9 @@ Current build baseline:
     menu (victim grid, then alive / dead suspects), three bottom-right HUD rows (key or cooldown, progress, charges or
     invisibility countdown) reserved in `SaintHudLayoutRules`, and the key handlers, which drop presses a dead,
     spectating or swallowed Reasoner makes.
-  - Lang: `role`/`announcement` keys for `criminal_reasoner` and `sparkdlc.criminal_reasoner`,
-    `screen.sparkdlc.criminal_reasoner.*`, `tip.sparkdlc.criminal_reasoner.*`, `hud.sparkdlc.criminal_reasoner.*`
+  - Lang: `role`/`announcement` keys for `criminal_reasoner` and `sparkdlc.criminal_reasoner`, the win subtitle
+    `game.win.criminal_reasoner` (PR #23; Wathe's round-end screen reads `game.win.<path of the first winner's role>`
+    on a neutral win), `screen.sparkdlc.criminal_reasoner.*`, `tip.sparkdlc.criminal_reasoner.*`, `hud.sparkdlc.criminal_reasoner.*`
     and the two `replay.skill.sparkdlc.criminal_reasoner.*` keys.
 - `role/jiahao/sphinxhao/`: 狮身豪 Sphinx Hao (`sparkdlc:sphinx_hao`, color `0xFF7F50`, the toy pistol's coral), a
   Team Jiahao partner (owner spec and answers Q1–Q4 2026-11-17); every number and id lives in `SphinxHaoRules`. Server
