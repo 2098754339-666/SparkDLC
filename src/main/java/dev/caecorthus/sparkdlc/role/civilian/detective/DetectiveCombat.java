@@ -177,8 +177,8 @@ public final class DetectiveCombat {
         }
         GameFunctions.killPlayer(target, true, player, ARROW);
         if (impostor && game.isPlayerDead(target.getUuid()) && !SparkTraitsApi.isLastStandDeathIntercepted(target)) {
-            // The arrow costs 50 from the pre-hit wallet; native kill rewards may have already been applied.
-            // 从命中前的余额收取 50 元，保留击杀流程已发出的正常奖励。
+            // The balance check happens before the hit; the Impostor reward excludes this arrow.
+            // 命中前检查余额；内鬼的击杀奖励排除此弓箭。
             wallet.addToBalance(-PRICE);
             player.getItemCooldownManager().set(SparkDlcItems.detectiveBow(), 300);
         }

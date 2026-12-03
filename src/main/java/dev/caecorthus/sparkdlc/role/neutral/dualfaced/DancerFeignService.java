@@ -140,6 +140,11 @@ public final class DancerFeignService {
         victim.changeGameMode(GameMode.SPECTATOR);
         victim.setCameraEntity(body);
         victim.setVelocity(Vec3d.ZERO);
+        // Only the Dancer blade's hit reaches here with the knife reason (DualFacedWeapons.dancerAttack), so a feign
+        // it caused reloads one spent Dancer gun; the gun's own shot at a valid target already reloads it.
+        // 只有独舞之刃的命中会以小刀死因到达这里（DualFacedWeapons.dancerAttack），因此由它造成的假死会为一把已打空的独舞手枪
+        // 补弹；手枪自身对有效目标开枪时已经补弹。
+        if (GameConstants.DeathReasons.KNIFE.equals(cause)) DualFacedWeapons.reloadDancerGun(dancer);
         DualFacedDancer.tryFinish(dancer);
         return true;
     }

@@ -35,31 +35,14 @@ import java.util.UUID;
 public final class BellRingerBuffs {
     private record Aura(long next, int remaining) {}
     private static final Map<UUID, Aura> AURAS = new HashMap<>();
-    private static final Map<UUID, Integer> LOW_SANITY_KILLS = new HashMap<>();
-    private static final HashSet<UUID> SHIELDS = new HashSet<>();
 
     private BellRingerBuffs() {}
 
     static void register() {
         PlacedBell.register();
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            AURAS.clear();
-            LOW_SANITY_KILLS.clear();
-            SHIELDS.clear();
-        });
-        GameEvents.ON_FINISH_INITIALIZE.register((world, game) -> {
-            for (var player : world.getPlayers()) {
-                LOW_SANITY_KILLS.remove(player.getUuid());
-                SHIELDS.remove(player.getUuid());
-            }
-        });
-        GameEvents.ON_FINISH_FINALIZE.register((world, game) -> {
-            for (var player : world.getPlayers()) {
-                AURAS.remove(player.getUuid());
-                LOW_SANITY_KILLS.remove(player.getUuid());
-                SHIELDS.remove(player.getUuid());
-            }
-        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> AURAS.clear());
+        GameEvents.ON_FINISH_FINALIZE.register((world, game) ->
+                world.getPlayers().forEach(player -> AURAS.remove(player.getUuid())));
         ServerTickEvents.END_WORLD_TICK.register(BellRingerBuffs::tick);
     }
 
@@ -122,18 +105,15 @@ public final class BellRingerBuffs {
 
     public static void reward(ServerPlayerEntity player) {
         PlayerShopComponent.KEY.get(player).addToBalance(50);
-        if (LOW_SANITY_KILLS.merge(player.getUuid(), 1, Integer::sum) == 2) {
-            SHIELDS.add(player.getUuid());
-        }
+        BellEchoPlayerComponent.KEY.get(player).recordLowSanityKill();
     }
 
     public static boolean absorbShield(ServerPlayerEntity victim, ServerPlayerEntity killer,
                                        net.minecraft.util.Identifier reason, boolean force) {
-        if (force || !SHIELDS.contains(victim.getUuid())
-                || !BellRingerRules.isBellRinger(GameWorldComponent.KEY.get(victim.getWorld()).getRole(victim))) {
+        if (force || !BellRingerRules.isBellRinger(GameWorldComponent.KEY.get(victim.getWorld()).getRole(victim))
+                || !BellEchoPlayerComponent.KEY.get(victim).consumeEarnedShield()) {
             return false;
         }
-        SHIELDS.remove(victim.getUuid());
         victim.getWorld().playSound(null, victim.getBlockPos(),
                 dev.doctor4t.wathe.index.WatheSounds.ITEM_PSYCHO_ARMOUR,
                 net.minecraft.sound.SoundCategory.PLAYERS, 1.0F, 1.0F);

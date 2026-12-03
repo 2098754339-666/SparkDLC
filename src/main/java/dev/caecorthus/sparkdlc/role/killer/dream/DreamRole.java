@@ -3,8 +3,9 @@ package dev.caecorthus.sparkdlc.role.killer.dream;
 import com.mojang.authlib.properties.PropertyMap;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
-import dev.caecorthus.sparkdlc.SparkDlcSounds;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.util.ChargedMeleeKnockback;
+import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
 import dev.doctor4t.wathe.api.event.BuildShopEntries;
 import dev.doctor4t.wathe.api.event.GameEvents;
 import dev.doctor4t.wathe.api.event.ResetPlayer;
@@ -17,6 +18,9 @@ import dev.caecorthus.sparkdlc.util.ServerDisconnectCleanup;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.component.type.ProfileComponent;
@@ -25,43 +29,54 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
-import net.minecraft.network.packet.s2c.play.StopSoundS2CPacket;
-import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * 巨幕 Dream, a killer: the Dream bow and poison arrows, the Dream axe (two hits on one victim within 30 s kill; three
- * axe kills within 60 s put it on a 60 s cooldown), the Dream pearl, brewed potions and the shop mask (45 s in which the
- * bow and axe have no cooldown and the axe kills in one hit, a poison arrow per three masked kills, mask music for the
- * world). Per-player state is server-only, keyed by UUID and kept for the round: a round end, a reset or a new role
- * drops it, while a disconnect only takes the mask off (before vanilla saves the leaver), so a Dream who comes back
- * alive in the same round (a reconnect grace such as the Vendetta's) keeps the axe kill window and brewed strength.
- * 巨幕，杀手：巨幕之弓与毒箭、巨幕之斧（30 秒内对同一目标两次命中即击杀；60 秒内三次斧杀后斧进入 60 秒冷却）、巨幕珍珠、
- * 调制药水与商店面具（45 秒内弓与斧无冷却、斧一击必杀，戴面具每击杀三人得一支毒箭，并向全世界播放面具音乐）。逐玩家状态只在
- * 服务端，按 UUID 保存并在本回合内保留：回合结束、重置或新职业会丢弃它，断线只会摘下面具（在原版保存离开者之前），因此在同一
- * 回合内存活回来的巨幕（例如复仇者的重连宽限）保留斧杀窗口与药水力量。
+ * axe kills within 60 s put it on a 60 s cooldown; every accepted swing knocks the victim back like a vanilla melee
+ * hit), the Dream pearl, brewed potions and the shop mask (45 s in which the axe sets no cooldown of its own and kills
+ * in one hit, a masked bow kill starts a 2 s bow cooldown, a poison arrow per three masked kills, mask music for the
+ * world; its start clears the bow and axe cooldowns once the opening cooldown is over, while a cooldown still running
+ * holds them, masked or not). Every Dream starts the round with the bow and axe on a 45 s opening cooldown, set on the
+ * player at round start and set again when he rejoins, since vanilla keeps no item cooldown across a relog. Per-player
+ * state is server-only, keyed by UUID and kept for the round: a round end, a reset or a new role drops it, while a
+ * disconnect only takes the mask off (before vanilla saves the leaver), so a Dream who comes back alive in the same
+ * round (a reconnect grace such as the Vendetta's) keeps the axe kill window, brewed strength and the rest of the
+ * opening cooldown.
+ * 巨幕，杀手：巨幕之弓与毒箭、巨幕之斧（30 秒内对同一目标两次命中即击杀；60 秒内三次斧杀后斧进入 60 秒冷却；每次被受理的
+ * 挥砍都像原版近战命中一样击退目标）、巨幕珍珠、调制药水与商店面具（45 秒内斧自身不再进入冷却且一击必杀，戴面具用弓击杀后
+ * 弓冷却 2 秒，戴面具每击杀三人得一支毒箭，并向全世界播放面具音乐；开局冷却结束后，戴上面具会清除弓与斧的冷却，而仍在进行的
+ * 冷却无论是否戴面具都会生效）。每名巨幕开局时弓与斧有 45 秒开局冷却，在回合开始时设在该玩家身上，重新加入时再次设置，因为
+ * 原版不会在重新登录后保留物品冷却。逐玩家状态只在服务端，按 UUID 保存并在本回合内保留：回合结束、重置或新职业会丢弃它，断线
+ * 只会摘下面具（在原版保存离开者之前），因此在同一回合内存活回来的巨幕（例如复仇者的重连宽限）保留斧杀窗口、药水力量与剩余的
+ * 开局冷却。
  */
 public final class DreamRole {
     public static final Identifier ID = SparkDLC.id("dream");
     public static final Identifier AXE_DEATH = SparkDLC.id("dream_axe");
     public static final Identifier ARROW_DEATH = SparkDLC.id("poison_arrow");
     public static final Identifier BREW = SparkDLC.id("dream_brew");
+    public static final int BREW_COST = 50;
+    private static final int MASKED_BOW_KILL_COOLDOWN_TICKS = 2 * 20;
     private static final String MASK_MARKER = "sparkdlc:dream_mask";
+    private static final int OPENING_WEAPON_COOLDOWN_TICKS = 45 * 20;
     private static final Map<UUID, State> STATES = new HashMap<>();
+    private static final Set<ServerWorld> PLAYING_MASK_MUSIC = new HashSet<>();
 
     private static final class State {
+        long openingWeaponsUntil;
         final Map<UUID, Long> axeHits = new HashMap<>();
         final ArrayDeque<Long> axeKills = new ArrayDeque<>();
         long maskUntil;
@@ -74,8 +89,9 @@ public final class DreamRole {
 
     public static void register() {
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
-            if (player.getStackInHand(hand).isOf(SparkDlcItems.dreamAxe()) && target instanceof PlayerEntity) {
-                DreamAxeItem.attack(player, target);
+            if (hand == net.minecraft.util.Hand.MAIN_HAND && player.getMainHandStack().isOf(SparkDlcItems.dreamAxe())
+                    && target instanceof PlayerEntity victim) {
+                DreamAxeItem.attack(player, victim);
                 return ActionResult.SUCCESS;
             }
             return ActionResult.PASS;
@@ -89,7 +105,24 @@ public final class DreamRole {
                 }
             }
         });
+        GameEvents.ON_FINISH_INITIALIZE.register((world, game) -> {
+            if (world instanceof ServerWorld server) {
+                for (ServerPlayerEntity player : server.getPlayers()) {
+                    if (!isDream(player)) continue;
+                    State state = STATES.computeIfAbsent(player.getUuid(), ignored -> new State());
+                    state.openingWeaponsUntil = server.getTime() + OPENING_WEAPON_COOLDOWN_TICKS;
+                    applyOpeningWeaponCooldowns(player, state);
+                }
+            }
+        });
         ResetPlayer.EVENT.register(DreamRole::reset);
+        // Vanilla does not save item cooldowns, so a Dream who rejoins gets the rest of his opening cooldown back.
+        // 原版不保存物品冷却，因此重新加入的巨幕会补回剩余的开局冷却。
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayerEntity player = handler.player;
+            State state = STATES.get(player.getUuid());
+            if (state != null && isDream(player)) applyOpeningWeaponCooldowns(player, state);
+        });
         // Only the mask ends, before vanilla saves the leaver, so the mask head never comes back on the next login; the
         // rest of the state stays for the round. / 只结束面具，且在原版保存离开者之前，使面具头颅不会在下次登录时回来；
         // 其余状态在本回合内保留。
@@ -97,7 +130,16 @@ public final class DreamRole {
             State state = STATES.get(player.getUuid());
             if (state != null) endMask(player, state);
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> STATES.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            STATES.clear();
+            PLAYING_MASK_MUSIC.clear();
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                sendMaskMusic(handler.player, hasActiveMask(handler.player.getServerWorld())));
+        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> {
+            syncMaskMusic(origin);
+            sendMaskMusic(player, hasActiveMask(destination));
+        });
         GameEvents.ON_FINISH_FINALIZE.register((world, game) -> {
             if (world instanceof ServerWorld server) {
                 server.getPlayers().forEach(DreamRole::reset);
@@ -126,6 +168,7 @@ public final class DreamRole {
                     endMask(player, state);
                 }
             }
+            syncMaskMusic(world);
         });
     }
 
@@ -152,6 +195,14 @@ public final class DreamRole {
 
     static void grantStrength(ServerPlayerEntity player) {
         STATES.computeIfAbsent(player.getUuid(), ignored -> new State()).strengthUntil = player.getWorld().getTime() + 600;
+    }
+
+    private static void applyOpeningWeaponCooldowns(ServerPlayerEntity player, State state) {
+        int remaining = (int) Math.clamp(state.openingWeaponsUntil - player.getWorld().getTime(),
+                0L, OPENING_WEAPON_COOLDOWN_TICKS);
+        if (remaining == 0) return;
+        ExactItemCooldowns.setPastModifiers(player, SparkDlcItems.dreamAxe(), remaining);
+        ExactItemCooldowns.setPastModifiers(player, SparkDlcItems.dreamBow(), remaining);
     }
 
     private static ItemStack createMask() {
@@ -186,14 +237,12 @@ public final class DreamRole {
         state.maskKills = 0;
         state.axeHits.clear();
         state.axeKills.clear();
-        player.getItemCooldownManager().remove(SparkDlcItems.dreamAxe());
-        player.getItemCooldownManager().remove(SparkDlcItems.dreamBow());
-        player.getItemCooldownManager().remove(SparkDlcItems.dreamPearl());
-        for (ServerPlayerEntity recipient : player.getServerWorld().getPlayers()) {
-            recipient.networkHandler.sendPacket(new PlaySoundFromEntityS2CPacket(
-                    Registries.SOUND_EVENT.getEntry(SparkDlcSounds.DREAM_MASK_MUSIC),
-                    SoundCategory.MUSIC, recipient, 1.0F, 1.0F, player.getServerWorld().random.nextLong()));
+        if (player.getWorld().getTime() >= state.openingWeaponsUntil) {
+            player.getItemCooldownManager().remove(SparkDlcItems.dreamAxe());
+            player.getItemCooldownManager().remove(SparkDlcItems.dreamBow());
         }
+        player.getItemCooldownManager().remove(SparkDlcItems.dreamPearl());
+        syncMaskMusic(player.getServerWorld());
         return true;
     }
 
@@ -210,14 +259,25 @@ public final class DreamRole {
             if (isMask(player.getInventory().getStack(slot))) player.getInventory().removeStack(slot);
         }
         state.replacedHead = ItemStack.EMPTY;
-        // The music is one shared track per world: stop it only when this was the last mask still up there, so another
-        // Dream's mask keeps its music. / 音乐是每个世界共享的同一曲目：仅当这是该世界最后一个仍戴着的面具时才停止，
-        // 使另一名巨幕的面具保留其音乐。
-        ServerWorld world = player.getServerWorld();
-        if (world.getPlayers().stream().anyMatch(other -> other != player && masked(other))) return;
-        for (ServerPlayerEntity recipient : world.getPlayers()) {
-            recipient.networkHandler.sendPacket(new StopSoundS2CPacket(SparkDlcSounds.DREAM_MASK_MUSIC_ID,
-                    SoundCategory.MUSIC));
+        syncMaskMusic(player.getServerWorld());
+    }
+
+    private static boolean hasActiveMask(ServerWorld world) {
+        return world.getPlayers().stream().anyMatch(player -> masked(player) && isActive(player));
+    }
+
+    /** Play one track until the final mask in this world ends. / 每个世界只播放一条曲目，直到最后一个面具结束。 */
+    private static void syncMaskMusic(ServerWorld world) {
+        boolean playing = hasActiveMask(world);
+        boolean changed = playing ? PLAYING_MASK_MUSIC.add(world) : PLAYING_MASK_MUSIC.remove(world);
+        if (changed) {
+            for (ServerPlayerEntity listener : world.getPlayers()) sendMaskMusic(listener, playing);
+        }
+    }
+
+    private static void sendMaskMusic(ServerPlayerEntity recipient, boolean playing) {
+        if (recipient.networkHandler != null && ServerPlayNetworking.canSend(recipient, DreamMaskMusicS2CPacket.ID)) {
+            ServerPlayNetworking.send(recipient, new DreamMaskMusicS2CPacket(playing));
         }
     }
 
@@ -228,10 +288,8 @@ public final class DreamRole {
 
     public static void arrowHit(ServerPlayerEntity shooter, ServerPlayerEntity victim) {
         if (!isActive(shooter) || !GameFunctions.isPlayerPlayingAndAlive(victim) || shooter == victim) return;
-        if (!masked(shooter)) {
-            if (shooter.getItemCooldownManager().isCoolingDown(SparkDlcItems.dreamBow())) return;
-            shooter.getItemCooldownManager().set(SparkDlcItems.dreamBow(), 300);
-        }
+        if (shooter.getItemCooldownManager().isCoolingDown(SparkDlcItems.dreamBow())) return;
+        if (!masked(shooter)) shooter.getItemCooldownManager().set(SparkDlcItems.dreamBow(), 15 * 20);
         kill(shooter, victim, ARROW_DEATH);
     }
 
@@ -239,7 +297,8 @@ public final class DreamRole {
         if (!isActive(shooter) || shooter == victim || !GameFunctions.isPlayerPlayingAndAlive(victim)
                 || !canDamage(shooter, victim, AXE_DEATH)) return false;
         State state = STATES.computeIfAbsent(shooter.getUuid(), ignored -> new State());
-        if (!masked(shooter) && shooter.getItemCooldownManager().isCoolingDown(SparkDlcItems.dreamAxe())) return false;
+        if (shooter.getItemCooldownManager().isCoolingDown(SparkDlcItems.dreamAxe())) return false;
+        ChargedMeleeKnockback.apply(shooter, victim);
         long now = shooter.getWorld().getTime();
         Long first = state.axeHits.remove(victim.getUuid());
         if (!masked(shooter) && (first == null || now - first > 600)) {
@@ -262,6 +321,9 @@ public final class DreamRole {
         State state = STATES.get(shooter.getUuid());
         if (state == null || !isDream(shooter)) return;
         if (masked(shooter)) {
+            if (ARROW_DEATH.equals(reason)) {
+                shooter.getItemCooldownManager().set(SparkDlcItems.dreamBow(), MASKED_BOW_KILL_COOLDOWN_TICKS);
+            }
             if (++state.maskKills == 3) {
                 state.maskKills = 0;
                 shooter.getInventory().offerOrDrop(SparkDlcItems.poisonArrow().getDefaultStack());
@@ -280,13 +342,13 @@ public final class DreamRole {
     public static boolean brew(ServerPlayerEntity player) {
         if (!isActive(player)) return false;
         PlayerShopComponent shop = PlayerShopComponent.KEY.get(player);
-        if (shop.getBalance() < 50) return false;
+        if (shop.getBalance() < BREW_COST) return false;
         Item[] potions = { SparkDlcItems.dreamSpeedPotion(), SparkDlcItems.dreamStrengthPotion(),
                 SparkDlcItems.dreamInvisibilityPotion(), SparkDlcItems.dreamHastePotion() };
         if (!ShopEntry.insertStackInFreeSlot(player, potions[player.getRandom().nextInt(potions.length)].getDefaultStack())) {
             return false;
         }
-        shop.addToBalance(-50);
+        shop.addToBalance(-BREW_COST);
         return true;
     }
 }
