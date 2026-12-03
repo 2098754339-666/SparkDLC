@@ -3434,6 +3434,7 @@
   "announcement.role.criminal_reasoner": "Criminal Reasoner",
   "announcement.goals.criminal_reasoner": "The dead cannot speak. Name the killer behind every murder.",
   "announcement.win.criminal_reasoner": "Criminal Reasoner Wins",
+  "game.win.criminal_reasoner": "The Reasoner uncovered the truth behind the train's murders.",
   "announcement.title.criminal_reasoner": "Criminal Reasoner",
   "announcement.goal.criminal_reasoner": "The dead cannot speak. Name the killer behind every murder.",
   "announcement.role.sparkdlc.criminal_reasoner": "Criminal Reasoner",
