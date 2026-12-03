@@ -154,7 +154,7 @@ public final class PlacedBell {
         for (ServerPlayerEntity player : world.getPlayers()) {
             if (GameFunctions.isPlayerPlayingAndAlive(player) && !BellRingerBuffs.killerFaction(player, game)
                     && player.getPos().squaredDistanceTo(Vec3d.ofCenter(pos)) <= RANGE * RANGE) {
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 200, 1), actor);
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 200, 1, false, false, true), actor);
             }
         }
     }
