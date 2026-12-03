@@ -495,7 +495,12 @@ Current build baseline:
     parry cooldown and the kunai item cooldown and grants Speed V for 10 s. Leaving the round, death or losing the role
     releases the hold without the reward; a disconnect ends the hold. State is a static per-player map, cleared on
     role (re)assignment, `ResetPlayer`, round finalize and server stop. The payload is on the safe-time, stun,
-    Seeker, Rift, Fear and Taotie daze lists and allowed in the Knight duel (skill-key-2 rule).
+    Seeker, Rift, Fear and Taotie daze lists and allowed in the Knight duel (skill-key-2 rule). S2C
+    `sparkdlc:ninja_focus_status` (`NinjaSecondSkill.Status(readyAt, heldUntil)`, absolute world ticks; sent by every
+    `assign`, zeros for a non-Ninja, at Focus start and end, and on join) feeds `client/role/killer/ninja/NinjaFocusHud`:
+    a bottom-right line one row above the shared witch skill line (`FiendDashHudRules` layout, lifted above the hotbar
+    when it would reach it; `hud.sparkdlc.ninja.focus.holding` / `.cooldown` / `.ready`, with the
+    Role Skill 2 key) for the local living Ninja in an ACTIVE round on a confirmed server.
   - Grappling Hook (`sparkdlc:ninja_grappling_hook`, 钩爪, owner 2026-10-07): a 100-coin, stock-1 shop TOOL,
     role-agnostic like the Kunai and removed on death with the other Ninja items. `NinjaGrappleService` (server only)
     keeps one active hook per player, throws it (`NinjaGrappleService.mayGrapple` / `NinjaRules.mayGrapple`: a match
@@ -662,13 +667,17 @@ Current build baseline:
     (stock, cooldowns and `onBuy` kept), and a `sparkdlc:placed_bell` TOOL row (150 coins) is appended.
   - Placed bell (`PlacedBell`, item `sparkdlc:placed_bell`, 放置钟): only a living Bell Ringer can set it, as a real
     vanilla bell in an air block above a solid block. Each Bell Ringer has one bell, keyed by placer in the world
-    component `PlacedBellWorldComponent` (`sparkdlc:placed_bells`, saved, never synced); placing again replaces only
-    their own. Every 10 s a standing bell drains 0.10 sanity from living players within 15 blocks who are not of the
+    component `PlacedBellWorldComponent` (`sparkdlc:placed_bells`, saved; an `AutoSyncedComponent` that sends clients
+    only the bell positions, synced on place, destroy, vanish and clear); placing again replaces only their own. Every 10 s a standing bell drains 0.10 sanity from living players within 15 blocks who are not of the
     effective killer faction and have real sanity (`AbyssSuppression.hasRealSanity`; `canAffectPlayer` with the Echo
     skill id while the placer is in that world), with the action-bar line `message.sparkdlc.placed_bell.heard`; it keeps
-    working after the placer dies. Any living player may right-click it to ring it for 75 coins: every living
+    working after the placer dies. Any living player may right-click it to ring it for 75 coins
+    (`PlacedBell.RING_COST`; short of coins, `message.sparkdlc.placed_bell.poor` on the action bar): every living
     non-killer within 15 blocks gets Slowness II for 10 s, without particles (icon kept for the slowed player; PR #29),
-    so the swirl no longer singles out who is not of the killer faction. A living player's attack or the shared gun trace
+    so the swirl no longer singles out who is not of the killer faction. `BellRingerClient` draws
+    `hud.sparkdlc.placed_bell.ring` (use key, cost) under the crosshair for any living, non-spectating player looking at
+    a synced placed bell. A living player's attack (the client answers it only on a synced placed bell) or the shared
+    gun trace
     (`RealityAnchorHits` → `PlacedBell.gunHit`, only when no entity was hit first) breaks it. All bells go at round
     start, round finalize, server start and server stop; the saved positions let a bell left by a crash be cleaned up
     at the next server or round start (only if the block there is still a bell).
@@ -676,13 +685,17 @@ Current build baseline:
     second, drains 0.05 sanity from living non-killers with real sanity within 5 blocks of the ringer whom the Echo
     skill may affect. Every 5 ticks each living Bell Ringer gets, through the owner-only `sparkdlc:bell_echo` sync,
     the other living players below 50 real sanity; `BellRingerClient` highlights them (`0xC57AE6`, keyed instinct,
-    `PRIORITY_DEFAULT + 1`). A confirmed kill of such a player (sanity read before Wathe resets it, in the shared
-    `mixin/role/GameFunctionsConfirmedRoleKillMixin`) pays 50 coins on top of the normal kill money and, since PR #29,
+    `PRIORITY_DEFAULT + 1`). A confirmed kill of such a player (the shared
+    `mixin/role/GameFunctionsConfirmedRoleKillMixin` snapshots the victim's low sanity at `killPlayer` HEAD in an
+    ACTIVE round and reads it at the bounty capture) pays 50 coins on top of the normal kill money and, since PR #29,
     tells the ringer on the action bar (`message.sparkdlc.low_sanity_kill_bonus`, the balance change actually credited,
     nothing when it was frozen, as for a shot the Dominator forces); the second one
     in a round grants a one-time shield that `GameFunctionsBellRingerShieldMixin` spends on the next non-forced kill
     at Wathe's psycho-armour step (psycho armour sound; USEC-style shield piercing still kills through it), never
-    restored. Kill counts and the shield reset at round start, round end and server stop.
+    restored. The kill count and the earned shield live in `BellEchoPlayerComponent` (`lowSanityKills`,
+    `earnedShield`; the owner sync appends the shield flag; NBT `LowSanityKills`, `EarnedShield`) and go with its
+    `clear` (a new match id at round start, `ResetPlayer`, round finalize). `BellEchoHintHud` shows
+    `hud.sparkdlc.bell_ringer.shield` under the Echo hint for a Bell Ringer holding it.
   - A Natsume purple task takes precedence: an Echo cast skips a player carrying one, and a hypnosis drops the
     target's Echo silently (`BellRingerEchoRuntime.dropEchoSilently` is public for that).
 - `role/killer/timestealer/`: Time Stealer (`sparkdlc:time_stealer`) Clock use gates and server
@@ -937,8 +950,8 @@ Current build baseline:
     `mixin/role/killer/dominator/GameFunctionsDominatorLetterMixin` from the `.a`-`.e` segments, which concatenate to the plain
     lines. Lang: `hud.sparkdlc.dominator.*`, `tip.letter.dominator.*`, one-sentence `announcement.goal(s)`.
 - `role/killer/natsume/`: 夏目安安 Natsume Anan (`sparkdlc:natsume_anan`, color `0xC5B4FF`), a killer with real
-  sanity and fixed Close Quarters, contributed in PR #194, fixed in review (2026-11-04) and reworked in PR #21 (owner
-  design: every number below stays as designed). `NatsumeRules` keeps the ids, colour and cooldown; the task, charge
+  sanity and fixed Close Quarters, contributed in PR #194, fixed in review (2026-11-04), reworked in PR #21 (owner
+  design: every number below stays as designed) and changed in PR #26 (2026-12-03). `NatsumeRules` keeps the ids, colour and cooldown; the task, charge
   and mania numbers are literals in `NatsumeTasks`, `NatsumeService` and `NatsumeComponent`. Mixins in
   `mixin/role/killer/natsume/`, client in `client/role/killer/natsume/` plus `client/hud/NatsumeHudRenderer` and
   `client/mixin/role/killer/natsume/`.
@@ -952,20 +965,27 @@ Current build baseline:
     in `NatsumeService.register`; applied by `TraitAssignmentService.forceRoleRequiredTraits` after the Pig God's
     Pig as a forced random trait), which is skipped when the trait is disabled in the world or when her admin-locked
     traits conflict with it or fill every slot; a locked trait is never removed for it.
-  - Special tasks (`NatsumeTasks`, server; she never gets ordinary Wathe tasks, `suppressNormalTasks`): watch one real
-    corpse of a dead player for 5 s (a 4.5-block look ray, line of sight, never a fake or feigned body), land ten
+  - Special tasks (`NatsumeTasks`, server): she never gets ordinary Wathe tasks. On Wathe's own task timer the
+    Bell Ringer's `generateTask` wrap (`PlayerMoodComponentBellEchoMixin`, which asks `NatsumeTasks.hasPurpleTask` and
+    `NatsumeService.isNatsume`) hands her instead one random special task she neither holds nor completed this cycle
+    (`NatsumeTasks.generateSpecialTask`; nothing while an Echo or purple task holds generation or while manic), so she
+    holds none at role assignment; `PlayerMoodNatsumeTasksMixin` adds her active special tasks to the task count of
+    Wathe's next-task interval (`@ModifyExpressionValue` on the second `Map#size` in `serverTick`). The four: watch one
+    real corpse of a dead player for 5 s (a 4.5-block look ray, line of sight, never a fake or feigned body), land ten
     left-click knife strikes on living players, stay 10 blocks from every other living player for 5 s, and use a
-    poison vial once (`NatsumePoisonTaskMixin`, HEAD of Wathe's `recordItemUse` for `wathe:poison_vial`). Each
-    unfinished task drains one `MOOD_DRAIN` per tick; each completion gives +0.5 sanity; every second completion
-    earns a hypnosis charge (none at role assignment, cap 2); once all four are done they cycle. Progress freezes
-    during mania.
+    poison vial once (`NatsumePoisonTaskMixin`, HEAD of Wathe's `recordItemUse` for `wathe:poison_vial`). Only active
+    (handed-out, unfinished) tasks make progress, and each drains one `MOOD_DRAIN` per tick; a completion moves the
+    task from the active to the completed mask and gives +0.5 sanity; every second completion earns a hypnosis charge
+    (none at role assignment, cap 2); once all four are completed the cycle resets. Progress freezes during mania.
   - State: `NatsumeComponent` (`sparkdlc:natsume_anan_player`, `NEVER_COPY`, appended last in the CCA list and in
-    `fabric.mod.json`) on every player: her task mask, knife count, charges and cooldown ready tick, and on a victim
+    `fabric.mod.json`) on every player: her completed and active special-task masks (`taskMask`, `activeTaskMask`),
+    knife count, charges and cooldown ready tick, and on a victim
     the purple task, its deadline and the item lock, all absolute world ticks kept on the server. The owner alone
-    receives the shown cooldown and purple-task seconds, the purple task type, charges, task mask, knife count, lock
-    and mania flags; the client never predicts them. NBT also keeps the purple task (saved by Wathe enum name; an int ordinal from early PR #21 builds still reads, an
+    receives the shown cooldown and purple-task seconds, the purple task type, charges, completed task mask, knife
+    count, lock and mania flags and, appended last, the active task mask (a missing value reads as every uncompleted
+    task); the client never predicts them. NBT also keeps the purple task (saved by Wathe enum name; an int ordinal from early PR #21 builds still reads, an
     unknown value reads as none; the sync packet still sends the ordinal + 1), its deadline,
-    the item lock, mania and the task progress. Role assignment, Wathe's `ResetPlayer`, a committed death (not one
+    the item lock, mania and the task progress (`SpecialTasks`, `ActiveSpecialTasks`). Role assignment, Wathe's `ResetPlayer`, a committed death (not one
     SparkTraits Last Stand intercepted) and round finalize clear everything. No static per-player state (the
     blocked-notice and menu throttles are transient component fields).
   - Cooldown: none at role assignment and 30 s after each landed hypnosis (`NatsumeRules.COOLDOWN_TICKS`), exposed as
@@ -984,7 +1004,7 @@ Current build baseline:
     without effective real sanity (`AbyssSuppression.hasRealSanity`) or a Savior is refused with
     `message.sparkdlc.natsume.invalid_target` and a free 5 s cooldown (no charge spent).
   - Hypnosis: every task the target holds is removed and paid out as sanity only (+0.5 each, no money and no
-    `TaskComplete`; a Natsume target's unfinished special tasks count and reset), a Bell Ringer Echo on them is dropped
+    `TaskComplete`; a Natsume target's active special tasks count and her cycle resets), a Bell Ringer Echo on them is dropped
     silently, and the chosen Wathe task (sleep, outside, eat or drink) is imposed as a purple task for 20 s; their
     ordinary tasks are held while it runs, and a Bell Ringer Echo cast skips them. Completing it is consumed like an
     Echo task (Wathe's +0.5 sanity stays, `TaskComplete` never fires). Missing the deadline clears the task and the
@@ -999,8 +1019,22 @@ Current build baseline:
     on clear) and enters a 20 s mania: sanity is held above the -1 breakdown, and her Wathe knife cooldown is waived
     (removed each tick, and the forced-melee floor and exact cooldown writes are skipped) through the `trait.api`
     cooldown-waiver hook (`SparkTraitsApi.registerItemCooldownWaiver`, read by `ExactItemCooldownMixin` and
-    `ForcedMeleeCooldownService` via `ItemCooldownWaivers`). Expiry force-kills her with `sparkdlc:natsume_mania` (Mania Expired), a SparkTraits terminal
+    `ForcedMeleeCooldownService` via `ItemCooldownWaivers`). Mania also runs Wathe's own PUBLIC psycho as presentation
+    (`NatsumeTasks.startPsychoPresentation`: psycho skin and music, a 400-tick timer, no psycho armour; a running psycho
+    is stopped first, it restarts if it ends while mania still runs, and clearing her state resets it).
+    `mixin/role/killer/natsume/NatsumePsychoMixin` skips Wathe's bat grant for a manic Natsume, keeps her hotbar free in
+    `clientTick` and keeps a bat she already had on `stopPsycho`. A batless psycho (a manic Natsume, the Commander)
+    changes hotbar slots on the server through the shared `mixin/inventory/PsychoHotbarServerMixin` (priority 1100,
+    `@WrapMethod` on `ServerPlayNetworkHandler#onUpdateSelectedSlot`, outside Wathe's bat-slot check) with
+    `inventory/PsychoHotbarSelection` and `mixin/inventory/PsychoHotbarComponentMixin`, which skip only Wathe's first
+    `getPsychoTicks` read. Expiry force-kills her with `sparkdlc:natsume_mania` (Mania Expired), a SparkTraits terminal
     death reason.
+  - Low sanity: `PlayerMoodNatsumeTasksMixin` answers Wathe's `isLowerThanMid` / `isLowerThanDepressed` with false for
+    her (server and confirmed client), so the effects that read them (Wathe's psychosis items, skeleton bodies and
+    depressed sprint block, NoellesRoles' `insaneSeesMorphs` name scramble) never reach her. The client
+    `client/mixin/role/killer/natsume/NatsumeCameraShakeMixin` (`MapEnhancementsWorldComponent#getCameraShakeConfig`
+    RETURN) divides the train camera-shake amplitudes by Wathe's (2 - mood) factor for the local non-spectator Natsume
+    in an ACTIVE round on a confirmed server, so low sanity does not amplify the shake.
   - Shop (`NatsumeShopRules`, applied on both sides through `BuildShopEntries`): exact plain Wathe ids only. Seven rows
     go: `grenade` (which also drops the M67, appended only while a grenade row sells), `psycho_mode`, `scorpion`,
     `note`, `crowbar`, `firecracker` and the dead `blackout`. `poison_vial` is repriced to 25 coins with every other
@@ -1022,32 +1056,52 @@ Current build baseline:
       call Noa's mixin wraps too) swaps Wathe's three icons for the `sparkdlc:hud/natsume_mood_*` sketchbook sprites
       for the local living Natsume on a confirmed server.
     - HUD layer: `RoleHudDispatcher.renderNatsume` (a `renderTail` layer right before the Saboteur's; confirmed
-      server, living local player) draws `NatsumeHudRenderer`: a centred line 86 px above the bottom with the cooldown
-      seconds or the ready hint with the ability key plus `charges n/2`, and her four special tasks on the left
-      (purple pending, green with a check when done, the knife count), hidden with F1 or a screen open.
+      server, living local player) draws `NatsumeHudRenderer`: a bottom-right line (`FiendDashHudRules` row, lifted above the hotbar when needed) with the
+      cooldown seconds, `hud.sparkdlc.natsume.no_charges` when ready without a charge, or the ready hint with the
+      ability key, plus `charges n/2`, and on the left only her active special tasks (light purple, the knife count),
+      hidden with F1 or a screen open.
     - PR #21 removed the old blindness, per-second sanity drain and breakdown kill, the chime / roar sounds, the
       instinct gate (`NatsumeInstinctGateMixin`) and the HUD garble (`NatsumeHudGarble*`).
   - Owner decisions: self-target allowed; neither the M67 nor the blackout is in her shop; PR #21 tunings (0 s / 30 s
     cooldowns, no range or line-of-sight limit) stay as designed.
   - Open: the menu sends real profile names (no disguise or Emma visible-name mapping); a lock does not end SparkStrength
     drone or Spiritualist sessions.
-- `role/killer/commander/`: the Commander (`sparkdlc:commander`, 指挥官, color `0x808080`), contributed in PR #21 and
-  fixed in review (2026-12-01). Mixins in `mixin/role/killer/commander/`, client in `client/role/killer/commander/`.
+- `role/killer/commander/`: the Commander (`sparkdlc:commander`, 指挥官, color `0x808080`), contributed in PR #21,
+  fixed in review (2026-12-01) and changed in PR #26 (2026-12-03). Mixins in `mixin/role/killer/commander/`, client in `client/role/killer/commander/`.
   - Threats: after a 50 s opening lock the ability key (`sparkdlc:request_commander_menu` /
     `sparkdlc:select_commander_threat`, token-checked) marks a living player who is neither he nor an effective killer
     (`CommanderRole.isMarkable`); at most two, a third replaces the oldest. `sparkdlc:commander_status` shows them to
     every living effective killer (instinct colour `0xFF9B36`). A threat killed by an effective killer pays the killer
     purse `(living killers + 1) * 25` (`KillerTeamEconomyService.creditBonus`), halves the killer's weapon cooldown
     (`SparkTraitsApi.halveKillWeaponCooldown`, knife named by `CommanderThreatKnifeMixin`) and locks marking for 30 s.
+    S2C `sparkdlc:commander_cooldown` (`CommanderPackets.Cooldown(int seconds)`, sent from the per-tick round sync to a
+    living Commander when the shown second changes) feeds `CommanderClient.renderHud` (the `RoleHudDispatcher`
+    `renderTail` layer after the Saboteur's): a bottom-right (`FiendDashHudRules` row) `hud.sparkdlc.commander.ready` / `.cooldown` line with
+    the ability key for the local living Commander in an ACTIVE round on a confirmed server, hidden with F1.
   - Last killer (counted from the round's death record, offline killers included): grenade and psycho mode join his
-    shop (appended, indices stable), revolver cooldowns -30%, psycho (`CommanderPsychoMixin`: Wathe's timer, shield
-    and music, no bat) caps revolver and knife cooldowns at 5 s, through the role-neutral
-    `SparkTraitsApi.registerItemCooldownModifier` (ordinary writes only, before the forced melee floor). His shop
-    drops the M67 through `M67ShopService.registerExclusion`.
+    shop (appended, indices stable), revolver cooldowns -30% and, in psycho (`CommanderPsychoMixin`: Wathe's timer,
+    shield and music, no bat), revolver and knife cooldowns capped at 5 s, both through the role-neutral
+    `SparkTraitsApi.registerItemCooldownModifier` (ordinary writes only, before the forced melee floor). Starting his
+    psycho clears the revolver, knife and grenade cooldowns (`CommanderShop.refreshPsychoCooldowns`, from
+    `CommanderPsychoMixin`), `CommanderPsychoGrenadeMixin` skips Wathe's grenade throw cooldown while it runs, and the
+    shared `PsychoHotbarServerMixin` (夏目安安's Mania) lets the batless psycho change hotbar slots on the server. His
+    shop drops the M67 through `M67ShopService.registerExclusion`.
   - Fixed Master Saboteur (`SparkTraitsApi.registerRoleRequiredTrait`: skipped when the trait is disabled or his locks
     conflict or fill the slots); never Conscience or Paranoid (`SparkTraitsApi.registerRoleExcludedTraits`). Learns Conscience traitors' roles at the start and hears of
-    traitor and Undercover deaths. In the killer tablet channel an unlinked Commander reads as his role name, through
+    traitor and Undercover deaths as private notices in the killer tablet channel
+    (`TabletStateService.sendPrivateNotice(recipient, TabletChannel.KILLER, text)`); the Commander-death notice (living
+    effective killers and Undercovers) and the threat-cleared notice (living killers) go the same way, while the
+    threat-marked line stays on the action bar. In the killer tablet channel an unlinked Commander reads as his role name, through
     the role-neutral `tablet.TabletAnonymousAliases`.
+  - Private notices (tablet; the Commander is the only caller): `TabletWorldComponent` keeps round-scoped
+    per-recipient notices (channel, text, time; at most `TabletChannelRules.CHAT_HISTORY_LIMIT` per recipient,
+    cleared with `clearRoundState`). `sendPrivateNotice` stores one only for a faction channel the recipient holds by
+    identity (`TabletChannelResolver.identityChannels`) and pushes the snapshot and the chat notification only while
+    the tablet is in the hotbar. `TabletStateService.chatRows` merges the viewer's notices into that faction channel's
+    rows by time as `TabletSnapshot.ChatRow.systemNotice` rows (null sender, sender name `tablet.sparkdlc.chat.system`,
+    the text as JSON in `message`), which `TabletChatView` and `TabletHeldHud` render localised.
+  - Lang: `hud.sparkdlc.commander.*`, `tip.letter.commander.tooltip1`, `announcement.title.sparkdlc.commander` and
+    one-sentence `announcement.goal(s)`.
 - `role/killer/specter/`: the Specter (`sparkdlc:specter`, 幽魂, color `0x6B2F2F`), contributed in PR #207 and
   fixed in review (2026-11-09); every number and shared gate lives in `SpecterRules`. Mixins in `mixin/role/killer/specter/`,
   client in `client/role/killer/specter/`, `client/hud/SpecterHudRenderer` and `client/mixin/role/killer/specter/`
@@ -1518,8 +1572,11 @@ Current build baseline:
     (`SaboteurLightOutageService.darken`), which restores them after any overlapping Wathe blackout, lights sabotage
     or Sabotage skill and at the round boundary; nothing happens while a Wathe blackout is running. The Charon and
     every living soul keep an infinite, particle-free Night Vision for the whole moment (given back each tick if
-    something clears it, removed when the moment or that soul ends, unless something else replaced it). Each revived soul gets a centred red title
-    (`title.sparkdlc.lost_soul.warcry`, after a `ClearTitleS2CPacket`). Settlement exclusion (`FerrymanSettlement`,
+    something clears it, removed when the moment or that soul ends, unless something else replaced it). At the same
+    time `util/MomentTitle.show` (clears titles, 10/100/10 fade, subtitle, then title; the Shadow Jester showdown uses
+    it too) shows everyone in the world `title.sparkdlc.ferryman.moment` (dark aqua, bold) over a subtitle: the red
+    kill order `title.sparkdlc.lost_soul.warcry` for revived souls, the start message
+    (`message.sparkdlc.ferryman.moment.start`, also sent in chat) for everyone else. Settlement exclusion (`FerrymanSettlement`,
     PR #232): a Charon that does not own a running moment with at least one soul is not alive for win determination,
     through `mixin/role/neutral/ferryman/GameFunctionsFerrymanSettlementMixin` (HEAD of `GameFunctions.isPlayerPlayingAndAlive`
     inside `StowawayWinScope`, so every `CheckWinCondition` listener, the Witch and Murderous Witch counts included)
@@ -4868,10 +4925,10 @@ that table and run `python3 tools/payload_policy.py generate --repo .`;
 
 Role HUD panels draw through `client/hud/RoleHudDispatcher` (2026-10-22), behind two default-priority seams:
 `client/mixin/hud/RoleHudRenderTailMixin` (`InGameHud.render` TAIL, which still runs under F1: Curser, Guardian Angel,
-Orthopedist, Savior, Saint, Vendetta, Kidnapper control screen, Natsume, Saboteur) and
+Orthopedist, Savior, Saint, Vendetta, Kidnapper control screen, Natsume, Saboteur, Commander) and
 `RoleHudDispatcher.renderMainHudTail`, called last by the one main-HUD TAIL hook `client/mixin/hud/MainHudDispatchMixin`
 (`renderMainHud` TAIL, hidden by F1: Witch mana with the tarot snapshot and slip, Witch skill, Magician, Black Raven). Since 2026-11-13 every text layer of the first seam returns on vanilla
-`options.hudHidden` itself (`RoleHudDispatcher.hiddenByF1`; Savior and Natsume check it in their own gate); only the
+`options.hudHidden` itself (`RoleHudDispatcher.hiddenByF1`; Savior, Natsume and Commander check it in their own gate); only the
 Kidnapper control screen stays under F1, because its black fill is the drug's blindness. `HudRenderCallback` HUDs
 (`HunterTrapDismantleHud`, the Blind view fallback hint in `BlindRenderWiring`, `BlackRavenCrowBoundaryOverlay`, the
 corner lines) also fire under F1 and check `hudHidden` themselves; full-screen gameplay masks that F1 must not peel
@@ -6988,7 +7045,7 @@ Seeker car.
   Seeker session, Riftwalker session and Fear deny-lists.
 - **Unlock.** `BlackRavenCrowSkillService.onTaskComplete` counts `TaskComplete.EVENT` for a playing, alive RAW Black
   Raven in an ACTIVE round, disguised or not; Bell Ringer Echo tasks never fire the event. The second task tells the
-  owner in chat with the Role Skill 2 keybind.
+  owner on the action bar with the Role Skill 2 keybind.
 - **Toggle.** A press during a session always ends it (`PLAYER`). Otherwise `BlackRavenCrowRules.toggleVerdict` checks,
   in order: eligible (silent), crow-world's landing hold (silent), SparkTraits role-skill block or Taotie swallow
   (silent), locked x/2, Fear (Fear's own message), Control Expert stun, cooldown (shared key), disguised, kidnapped,
