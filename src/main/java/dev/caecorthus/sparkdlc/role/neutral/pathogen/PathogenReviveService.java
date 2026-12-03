@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.role.neutral.pathogen;
 
 import dev.caecorthus.sparkdlc.SparkDLC;
+import dev.caecorthus.sparkdlc.round.revive.RevivalOffers;
 import dev.caecorthus.sparkdlc.mixin.wathe.GameWorldComponentAccessor;
 import dev.caecorthus.sparkdlc.role.killer.morphling.MorphBodyDisguiseWorldComponent;
 import dev.caecorthus.sparkdlc.role.neutral.pathogen.PathogenStrainComponent;
@@ -19,6 +20,7 @@ import dev.doctor4t.wathe.util.AnnounceWelcomePayload;
 import dev.doctor4t.wathe.util.ShopUtils;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -51,9 +53,16 @@ public final class PathogenReviveService {
     private PathogenReviveService() {
     }
 
-    /** Server only: true when the revive happened (the caller consumes the item). / 仅服务端：复活成功时返回 true。 */
-    public static boolean useTVirus(ServerPlayerEntity user, PlayerBodyEntity body) {
-        if (!(body.getWorld() instanceof ServerWorld world)) {
+    /** Sends the offer; only the confirmed revival spends the held dose.
+     * 先询问死者；确认复活后才消耗病毒。 */
+    public static boolean useTVirus(ServerPlayerEntity user, PlayerBodyEntity body, ItemStack dose) {
+        return handleTVirus(user, body, dose, false);
+    }
+
+    private static boolean handleTVirus(ServerPlayerEntity user, PlayerBodyEntity body, ItemStack dose, boolean accepted) {
+        if (!(body.getWorld() instanceof ServerWorld world) || body.isRemoved()
+                || user.getServerWorld() != world || world.getServer().getPlayerManager().getPlayer(user.getUuid()) != user
+                || dose.isEmpty() || !user.getInventory().contains(stack -> stack == dose)) {
             return false;
         }
         GameWorldComponent game = GameWorldComponent.KEY.get(world);
@@ -66,7 +75,7 @@ public final class PathogenReviveService {
                         && SparkPlayers.isLivingParticipant(user)
                         && PathogenVisibility.isPathogen(user),
                 SwallowedPlayerComponent.isPlayerSwallowed(user),
-                owner != null,
+                owner != null && owner.getServerWorld() == world,
                 ownerId != null && game.hasAnyRole(ownerId),
                 ownerId != null && game.isPlayerDead(ownerId),
                 owner != null && owner.isSpectator(),
@@ -84,8 +93,24 @@ public final class PathogenReviveService {
             user.sendMessage(Text.translatable("message.sparkdlc.pathogen.revive_failed"), true);
             return false;
         }
-        revive(user, body, owner, world, game);
-        return true;
+        if (accepted) {
+            revive(user, body, owner, world, game);
+            dose.decrementUnlessCreative(1, user);
+            user.getInventory().markDirty();
+            return true;
+        }
+        UUID token = RevivalOffers.offer(owner, consent -> {
+            if (consent) {
+                if (!handleTVirus(user, body, dose, true)) {
+                    user.sendMessage(Text.translatable("message.sparkdlc.pathogen.revive_failed"), true);
+                }
+            } else {
+                user.sendMessage(Text.translatable("message.sparkdlc.revive_offer.denied"), true);
+            }
+        });
+        user.sendMessage(Text.translatable(token == null
+                ? "message.sparkdlc.revive_offer.unavailable" : "message.sparkdlc.revive_offer.pending"), true);
+        return token != null;
     }
 
     private static void revive(ServerPlayerEntity user, PlayerBodyEntity body, ServerPlayerEntity owner,

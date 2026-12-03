@@ -32,10 +32,9 @@ public final class TVirusItem extends Item {
         if (user.getWorld().isClient()) {
             return ActionResult.SUCCESS;
         }
-        if (!(user instanceof ServerPlayerEntity serverUser) || !PathogenReviveService.useTVirus(serverUser, body)) {
+        if (!(user instanceof ServerPlayerEntity serverUser) || !PathogenReviveService.useTVirus(serverUser, body, stack)) {
             return ActionResult.FAIL;
         }
-        stack.decrementUnlessCreative(1, serverUser);
         return ActionResult.SUCCESS;
     }
 
