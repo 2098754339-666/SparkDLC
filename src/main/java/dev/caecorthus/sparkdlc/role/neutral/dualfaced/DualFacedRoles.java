@@ -80,6 +80,7 @@ public final class DualFacedRoles {
         }
     }
 
+    /** True only for the role of the pair member whose movement tick is running now. / 仅对当前正在执行移动 tick 的搭档成员的职业为真。 */
     public static boolean hasMomentSprintCap(Role role) {
         return MOMENT_SPRINT_ROLE.get() == role;
     }

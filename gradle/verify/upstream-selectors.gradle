@@ -1680,6 +1680,18 @@ def watheCommonMixinContracts = [
                 providerDescriptor: "()I"
         ],
         [
+                // Sworn pair's moment stamina (PR #25): Role#getMaxSprintTime HEAD, inside the scoped movement tick.
+                // 影誓时刻体力（PR #25）：Role#getMaxSprintTime 的 HEAD，仅在划定的移动 tick 内生效。
+                configName: "role.neutral.dualfaced.DualFacedMomentSprintCapMixin",
+                mixinEntry: "dev/caecorthus/sparkdlc/mixin/role/neutral/dualfaced/DualFacedMomentSprintCapMixin.class",
+                handler: "sparkdlc\$allowUnlimitedMomentSprint",
+                annotationDesc: "Lorg/spongepowered/asm/mixin/injection/Inject;",
+                selector: "getMaxSprintTime()I",
+                providerEntry: "dev/doctor4t/wathe/api/Role.class",
+                providerMethod: "getMaxSprintTime",
+                providerDescriptor: "()I"
+        ],
+        [
                 // Dream strength: wraps the whole five-argument killPlayer.
                 // 巨幕力量：包装整个五参数 killPlayer。
                 configName: "role.killer.dream.GameFunctionsDreamStrengthMixin",
