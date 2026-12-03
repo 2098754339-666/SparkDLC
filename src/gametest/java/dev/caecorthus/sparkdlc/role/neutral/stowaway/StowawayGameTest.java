@@ -3,6 +3,8 @@ package dev.caecorthus.sparkdlc.role.neutral.stowaway;
 import com.mojang.authlib.GameProfile;
 import dev.caecorthus.sparkdlc.SparkDlcRoles;
 import dev.caecorthus.sparkdlc.component.WitchPlayerComponent;
+import dev.caecorthus.sparkdlc.component.WraithPlayerComponent;
+import dev.caecorthus.sparkdlc.role.special.wraith.WraithState;
 import dev.caecorthus.sparkdlc.role.civilian.engineer.EngineerStunnedPlayerComponent;
 import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
@@ -81,6 +83,11 @@ public final class StowawayGameTest implements FabricGameTest {
             test.assertFalse(SparkFactionApi.canAffectPlayer(other, player, newSkill, round.game),
                     "a newly classified skill is blocked through the shared policy");
             test.assertTrue(DirectSkillTargeting.allows(player, player), "self selection remains allowed");
+            var unclassified = dev.caecorthus.sparkdlc.SparkDLC.id("test_unclassified_skill");
+            test.assertFalse(DirectSkillTargeting.canAffect(other, player, unclassified, round.game),
+                    "canAffect adds the selection veto");
+            test.assertFalse(SparkFactionApi.isDirectPlayerSkill(unclassified),
+                    "canAffect does not re-classify the action for later kill checks");
             test.assertTrue(dev.caecorthus.sparkdlc.faction.api.SparkFactionApi.canAffectPlayer(
                     other, player, GameConstants.DeathReasons.KNIFE, round.game), "ordinary knife still affects camouflage");
 
@@ -112,6 +119,31 @@ public final class StowawayGameTest implements FabricGameTest {
             round.ticks(state, repaint + 2_000, 2);
             test.assertEquals(99, state.heartbeat(), "one point lost in two ticks outside range");
             test.assertFalse(state.exposed(), "exposure clears below 100");
+        }
+        test.complete();
+    }
+
+    /**
+     * The selection check asks only the selection vetoes, not every player-affect policy: an active Wraith (the
+     * Guardian Angel's caster), which the Wraith isolation policy refuses for every action, still selects others.
+     * 选择检查只询问选择否决，不询问全部玩家影响策略：冤魂隔离策略对所有行为都拒绝的激活冤魂（守护天使的施法者）仍能选中他人。
+     */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void selectionVetoLeavesOtherTargetsAlone(TestContext test) {
+        try (Round round = new Round(test)) {
+            var wraith = round.join(WatheRoles.CIVILIAN, "wraith");
+            var target = round.join(WatheRoles.CIVILIAN, "target");
+            var wraithState = WraithPlayerComponent.KEY.get(wraith);
+            wraithState.activate(WraithState.Alignment.GOOD);
+            try {
+                var action = dev.caecorthus.sparkdlc.SparkDLC.id("test_unclassified_skill");
+                test.assertFalse(SparkFactionApi.canAffectPlayer(wraith, target, action, round.game),
+                        "the Wraith isolation still refuses the policy check");
+                test.assertTrue(DirectSkillTargeting.allows(wraith, target),
+                        "an unrelated policy does not leak into the selection check");
+            } finally {
+                wraithState.clear();
+            }
         }
         test.complete();
     }

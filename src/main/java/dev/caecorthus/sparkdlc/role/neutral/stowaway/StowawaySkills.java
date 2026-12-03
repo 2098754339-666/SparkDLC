@@ -9,6 +9,7 @@ import dev.caecorthus.sparkdlc.role.civilian.knight.KnightDuelSkillLock;
 import dev.caecorthus.sparkdlc.role.killer.ninja.NinjaGrappleService;
 import dev.caecorthus.sparkdlc.role.witch.grandwitch.GrandWitchFearService;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.trait.api.TraitIds;
 import dev.doctor4t.wathe.api.event.BuildShopEntries;
@@ -37,6 +38,11 @@ public final class StowawaySkills {
     public static void register() {
         SparkTraitsApi.registerRoleExcludedTraits(StowawayRules::isStowaway, Set.of(TraitIds.PIG));
         SparkTraitsApi.registerSecondStrikeShield(player -> StowawayPlayerComponent.KEY.get(player).shieldLayers());
+        // Camouflage keeps the Stowaway out of individual skill selection: the selection veto answers the callers of
+        // DirectSkillTargeting, the policy answers actions classified as direct skills (SparkFactionApi.directPlayerSkill).
+        // 变色使偷渡客无法被单体技能选中：选择否决回答 DirectSkillTargeting 的调用方，策略回答被归类为单体技能的行为
+        // （SparkFactionApi.directPlayerSkill）。
+        DirectSkillTargeting.registerSelectionVeto((caster, target) -> isCamouflaged(target));
         SparkFactionApi.registerPlayerAffectPolicy((actor, target, action, game) ->
                 actor == target || !SparkFactionApi.isDirectPlayerSkill(action) || !isCamouflaged(target));
         BuildShopEntries.EVENT.register((player, context) -> {
