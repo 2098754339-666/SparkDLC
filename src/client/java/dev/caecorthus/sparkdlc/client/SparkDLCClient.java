@@ -423,6 +423,7 @@ public final class SparkDLCClient implements ClientModInitializer {
         MorphlingClientHooks.register();
         PartyBalloonClientHooks.register();
         PathogenClientHooks.register();
+        dev.caecorthus.sparkdlc.client.round.RevivalOfferClient.register();
         PerfumerClientHooks.register();
         ProfessorSerumClientHooks.register();
         RoleEconomyClientHooks.register();
