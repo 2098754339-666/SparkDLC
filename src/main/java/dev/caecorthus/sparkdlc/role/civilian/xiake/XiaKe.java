@@ -13,6 +13,7 @@ import dev.caecorthus.sparkdlc.role.civilian.usec.UsecRifleFireService;
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
 import dev.caecorthus.sparkdlc.util.ServerDisconnectCleanup;
+import dev.caecorthus.sparkdlc.util.ChargedMeleeKnockback;
 import dev.doctor4t.wathe.api.Faction;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheRoles;
@@ -130,6 +131,7 @@ public final class XiaKe {
         Strike previous = STRIKES.remove(attacker.getUuid());
         if (SparkTraitsApi.shouldCancelMeleeAttack(attacker, target, sword)) return;
         GameRecordManager.recordItemUse(attacker, BLADE, target, null);
+        ChargedMeleeKnockback.apply(attacker, target);
         if (previous == null || !previous.target().equals(target.getUuid()) || now > previous.until()) {
             STRIKES.put(attacker.getUuid(), new Strike(target.getUuid(), now + 100));
             target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 60, 0));

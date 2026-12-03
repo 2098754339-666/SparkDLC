@@ -5,6 +5,8 @@ import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.SparkDlcSounds;
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.util.ChargedMeleeKnockback;
+import dev.caecorthus.sparkdlc.util.ExactItemCooldowns;
 import dev.doctor4t.wathe.api.event.BuildShopEntries;
 import dev.doctor4t.wathe.api.event.GameEvents;
 import dev.doctor4t.wathe.api.event.ResetPlayer;
@@ -59,9 +61,11 @@ public final class DreamRole {
     public static final Identifier ARROW_DEATH = SparkDLC.id("poison_arrow");
     public static final Identifier BREW = SparkDLC.id("dream_brew");
     private static final String MASK_MARKER = "sparkdlc:dream_mask";
+    private static final int OPENING_WEAPON_COOLDOWN_TICKS = 45 * 20;
     private static final Map<UUID, State> STATES = new HashMap<>();
 
     private static final class State {
+        long openingWeaponsUntil;
         final Map<UUID, Long> axeHits = new HashMap<>();
         final ArrayDeque<Long> axeKills = new ArrayDeque<>();
         long maskUntil;
@@ -89,7 +93,22 @@ public final class DreamRole {
                 }
             }
         });
+        GameEvents.ON_FINISH_INITIALIZE.register((world, game) -> {
+            if (world instanceof ServerWorld server) {
+                for (ServerPlayerEntity player : server.getPlayers()) {
+                    if (!isDream(player)) continue;
+                    State state = STATES.computeIfAbsent(player.getUuid(), ignored -> new State());
+                    state.openingWeaponsUntil = server.getTime() + OPENING_WEAPON_COOLDOWN_TICKS;
+                    applyOpeningWeaponCooldowns(player, state);
+                }
+            }
+        });
         ResetPlayer.EVENT.register(DreamRole::reset);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayerEntity player = handler.player;
+            State state = STATES.get(player.getUuid());
+            if (state != null && isDream(player)) applyOpeningWeaponCooldowns(player, state);
+        });
         // Only the mask ends, before vanilla saves the leaver, so the mask head never comes back on the next login; the
         // rest of the state stays for the round. / 只结束面具，且在原版保存离开者之前，使面具头颅不会在下次登录时回来；
         // 其余状态在本回合内保留。
@@ -154,6 +173,14 @@ public final class DreamRole {
         STATES.computeIfAbsent(player.getUuid(), ignored -> new State()).strengthUntil = player.getWorld().getTime() + 600;
     }
 
+    private static void applyOpeningWeaponCooldowns(ServerPlayerEntity player, State state) {
+        int remaining = (int) Math.clamp(state.openingWeaponsUntil - player.getWorld().getTime(),
+                0L, OPENING_WEAPON_COOLDOWN_TICKS);
+        if (remaining == 0) return;
+        ExactItemCooldowns.setPastModifiers(player, SparkDlcItems.dreamAxe(), remaining);
+        ExactItemCooldowns.setPastModifiers(player, SparkDlcItems.dreamBow(), remaining);
+    }
+
     private static ItemStack createMask() {
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
         head.set(DataComponentTypes.PROFILE, new ProfileComponent(Optional.of("Dream"), Optional.empty(), new PropertyMap()));
@@ -186,8 +213,10 @@ public final class DreamRole {
         state.maskKills = 0;
         state.axeHits.clear();
         state.axeKills.clear();
-        player.getItemCooldownManager().remove(SparkDlcItems.dreamAxe());
-        player.getItemCooldownManager().remove(SparkDlcItems.dreamBow());
+        if (player.getWorld().getTime() >= state.openingWeaponsUntil) {
+            player.getItemCooldownManager().remove(SparkDlcItems.dreamAxe());
+            player.getItemCooldownManager().remove(SparkDlcItems.dreamBow());
+        }
         player.getItemCooldownManager().remove(SparkDlcItems.dreamPearl());
         for (ServerPlayerEntity recipient : player.getServerWorld().getPlayers()) {
             recipient.networkHandler.sendPacket(new PlaySoundFromEntityS2CPacket(
@@ -228,10 +257,8 @@ public final class DreamRole {
 
     public static void arrowHit(ServerPlayerEntity shooter, ServerPlayerEntity victim) {
         if (!isActive(shooter) || !GameFunctions.isPlayerPlayingAndAlive(victim) || shooter == victim) return;
-        if (!masked(shooter)) {
-            if (shooter.getItemCooldownManager().isCoolingDown(SparkDlcItems.dreamBow())) return;
-            shooter.getItemCooldownManager().set(SparkDlcItems.dreamBow(), 300);
-        }
+        if (shooter.getItemCooldownManager().isCoolingDown(SparkDlcItems.dreamBow())) return;
+        if (!masked(shooter)) shooter.getItemCooldownManager().set(SparkDlcItems.dreamBow(), 15 * 20);
         kill(shooter, victim, ARROW_DEATH);
     }
 
@@ -239,7 +266,8 @@ public final class DreamRole {
         if (!isActive(shooter) || shooter == victim || !GameFunctions.isPlayerPlayingAndAlive(victim)
                 || !canDamage(shooter, victim, AXE_DEATH)) return false;
         State state = STATES.computeIfAbsent(shooter.getUuid(), ignored -> new State());
-        if (!masked(shooter) && shooter.getItemCooldownManager().isCoolingDown(SparkDlcItems.dreamAxe())) return false;
+        if (shooter.getItemCooldownManager().isCoolingDown(SparkDlcItems.dreamAxe())) return false;
+        ChargedMeleeKnockback.apply(shooter, victim);
         long now = shooter.getWorld().getTime();
         Long first = state.axeHits.remove(victim.getUuid());
         if (!masked(shooter) && (first == null || now - first > 600)) {
