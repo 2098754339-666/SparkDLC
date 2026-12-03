@@ -16,6 +16,7 @@ import dev.doctor4t.wathe.cca.PlayerMoodComponent;
 import dev.doctor4t.wathe.cca.PlayerShopComponent;
 import dev.doctor4t.wathe.game.GameFunctions;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -80,9 +81,19 @@ public abstract class GameFunctionsConfirmedRoleKillMixin {
         if (commanderDeathCaptured.get()) {
             CommanderRole.confirmedDeath(victim, actor, reason, traitor.get(), needle.get());
         }
-        if (bellRinger.get() != null) BellRingerBuffs.reward(bellRinger.get());
-        if (recipient.get() != null) {
-            PlayerShopComponent.KEY.get(recipient.get()).addToBalance(SpecterRules.LOW_SANITY_KILL_BOUNTY);
+        ServerPlayerEntity ringer = bellRinger.get();
+        if (ringer != null) {
+            PlayerShopComponent shop = PlayerShopComponent.KEY.get(ringer);
+            int previousBalance = shop.getBalance();
+            BellRingerBuffs.reward(ringer);
+            int bonus = shop.getBalance() - previousBalance;
+            if (bonus > 0) ringer.sendMessage(Text.translatable("message.sparkdlc.low_sanity_kill_bonus", bonus), true);
+        }
+        ServerPlayerEntity specter = recipient.get();
+        if (specter != null) {
+            int bonus = SpecterRules.LOW_SANITY_KILL_BOUNTY;
+            PlayerShopComponent.KEY.get(specter).addToBalance(bonus);
+            specter.sendMessage(Text.translatable("message.sparkdlc.low_sanity_kill_bonus", bonus), true);
         }
     }
 }
