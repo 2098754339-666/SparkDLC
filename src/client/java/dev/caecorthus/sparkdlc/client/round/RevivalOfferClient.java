@@ -9,6 +9,11 @@ import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
+/**
+ * The dead player's half of a revival offer: a confirm screen that sends one reply and returns to the screen it
+ * replaced (Escape declines), closed again when the server withdraws that offer.
+ * 复活邀请的死者一侧：确认界面只发送一次答复并回到被它替换的界面（Esc 即拒绝）；服务端撤回该邀请时再次关闭。
+ */
 public final class RevivalOfferClient {
     private RevivalOfferClient() {}
 

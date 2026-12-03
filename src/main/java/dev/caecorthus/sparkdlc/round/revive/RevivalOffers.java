@@ -16,7 +16,24 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import org.jetbrains.annotations.Nullable;
 
-/** Owns one pending decision per dead player on the server thread. / 服务端主线程上每名死者只保留一份待答复邀请。 */
+/**
+ * Owns one pending decision per dead player on the server thread: the core's contract for asking a dead round player
+ * whether they want to come back (the T-Virus, the Charon's Soul Moment). It names no role: a role calls
+ * {@link #offer} and does its own revival in the callback after re-checking its own state there.
+ * 服务端主线程上每名死者只保留一份待答复邀请：这是核心向本局死者询问是否愿意复活的契约（T病毒、卡戎的亡魂时刻）。它不引用
+ * 任何职业：职业调用 {@link #offer}，并在回调中重新核对自身状态后自行完成复活。
+ *
+ * <p>Only the offered player can answer, once, with the token the offer sent, while the round is ACTIVE, they are
+ * still a dead spectator of it in the same world and the 15 s have not run out; an acceptance that fails those checks
+ * counts as a refusal. The callback runs exactly once with {@code false} on a refusal, a timeout, a disconnect, a
+ * revival by other means (checked every tick) or {@link #cancel}. A round boundary ({@code ON_FINISH_INITIALIZE} /
+ * {@code ON_FINISH_FINALIZE}) or a server stop closes the screen WITHOUT calling back; nothing is spent before the
+ * callback, so the caller loses nothing.
+ * 只有被邀请的玩家能答复，且只能答复一次，须带上邀请发出的令牌，并且对局仍为 ACTIVE、他仍是该局同一世界中的死亡旁观者、15 秒
+ * 未到；不满足这些条件的“接受”按拒绝处理。拒绝、超时、断线、被其他方式复活（每刻检查）或 {@link #cancel} 时，回调以
+ * {@code false} 恰好执行一次。回合边界（{@code ON_FINISH_INITIALIZE} / {@code ON_FINISH_FINALIZE}）或停服只关闭界面、不回调；
+ * 回调之前什么都不消耗，因此调用方不会有损失。</p>
+ */
 public final class RevivalOffers {
     private static final int TIMEOUT_TICKS = 15 * 20;
     private static final Map<ServerPlayerEntity, Pending> OFFERS = new HashMap<>();
@@ -46,6 +63,13 @@ public final class RevivalOffers {
         });
     }
 
+    /**
+     * Opens the confirm screen on a dead participant's client. Returns the token, or {@code null} (no callback) when
+     * the player cannot answer now: not a dead spectator of an ACTIVE round, already holding an offer, or unable to
+     * receive the payload.
+     * 在本局死亡参与者的客户端打开确认界面。返回令牌；玩家当前无法答复时返回 {@code null}（不回调）：不是 ACTIVE 对局中的死亡
+     * 旁观者、已有一份邀请，或无法接收该数据包。
+     */
     public static @Nullable UUID offer(ServerPlayerEntity player, Consumer<Boolean> answer) {
         if (!canAnswer(player) || OFFERS.containsKey(player)
                 || !ServerPlayNetworking.canSend(player, RevivalOfferPackets.Offer.ID)) return null;
@@ -56,6 +80,8 @@ public final class RevivalOffers {
         return token;
     }
 
+    /** Withdraws the offer with this token, if it is still open; its callback runs with {@code false}.
+     * 撤回仍未答复的该令牌邀请；其回调以 {@code false} 执行。 */
     public static void cancel(ServerPlayerEntity player, UUID token) {
         Pending pending = OFFERS.get(player);
         if (pending != null && pending.token().equals(token)) finish(player, false);

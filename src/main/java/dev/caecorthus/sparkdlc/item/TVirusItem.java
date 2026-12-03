@@ -15,9 +15,11 @@ import net.minecraft.util.Hand;
 import java.util.List;
 
 /**
- * The Pathogen's T-Virus (T病毒): right-click a corpse to revive that player as a converted Pathogen. All rules live in
- * {@link PathogenReviveService}; it is consumed only when the revive happened.
- * 病原体的 T病毒：右键尸体使其复活为转化病原体。规则全部位于 {@link PathogenReviveService}；只有复活成功时才消耗。
+ * The Pathogen's T-Virus (T病毒): right-click a corpse to offer its dead player a revival as a converted Pathogen
+ * ({@code RevivalOffers}); they come back only if they accept. All rules live in {@link PathogenReviveService}; the
+ * dose is consumed only when the revive happened, never when the offer is sent.
+ * 病原体的 T病毒：右键尸体向其死者发出复活为转化病原体的邀请（{@code RevivalOffers}），对方接受才会复活。规则全部位于
+ * {@link PathogenReviveService}；只有复活成功时才消耗，发出邀请时不消耗。
  */
 public final class TVirusItem extends Item {
     public TVirusItem(Settings settings) {
