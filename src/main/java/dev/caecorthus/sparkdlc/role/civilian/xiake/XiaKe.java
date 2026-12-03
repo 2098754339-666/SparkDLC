@@ -108,7 +108,9 @@ public final class XiaKe {
             GameWorldComponent game = GameWorldComponent.KEY.get(world);
             if (hand != Hand.MAIN_HAND || !(entity instanceof PlayerEntity)
                     || !sword.isOf(SparkDlcItems.bladeOfJustice()) || !game.isRunning()) return ActionResult.PASS;
-            if (isRole(game.getRole(player)) && GameFunctions.isPlayerPlayingAndAlive(player)
+            // The swing itself reads no role (items are never role-bound); strike's canAct keeps the server rules.
+            // 挥击本身不读取职业（物品永不绑定职业）；服务端规则仍由 strike 的 canAct 判定。
+            if (GameFunctions.isPlayerPlayingAndAlive(player)
                     && !player.getItemCooldownManager().isCoolingDown(sword.getItem())) {
                 boolean charged = player.getAttackCooldownProgress(0.5F) >= 1.0F;
                 player.resetLastAttackedTicks();

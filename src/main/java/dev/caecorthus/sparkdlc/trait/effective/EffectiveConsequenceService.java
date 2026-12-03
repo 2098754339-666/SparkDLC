@@ -82,11 +82,13 @@ public final class EffectiveConsequenceService {
         return EffectiveEconomyRules.impostorKillReward(victimRole, victimTraits, canAccessShop);
     }
 
-    /** Applies weapon-specific payout rules to both real and intercepted kills.
-     * 对真实击杀和被拦截的击杀统一应用武器专属的金币规则。 */
+    /** Applies weapon-specific payout rules to both real and intercepted kills: a Detective-bow arrow pays no Impostor
+     * reward (the shot already costs 50). Keyed on the weapon alone, never the killer's role (items are not role-bound).
+     * 对真实击杀和被拦截的击杀统一应用武器专属的金币规则：侦探弓的箭不发内鬼奖励（这一箭本身扣 50）。只看武器，
+     * 不读击杀者的职业（物品不绑定职业）。 */
     public static int impostorKillReward(ServerPlayerEntity killer, Role victimRole,
                                          Collection<Identifier> victimTraits, Identifier deathReason) {
-        if (DetectiveCombat.ARROW.equals(deathReason) && DetectiveCombat.isDetective(killer)) {
+        if (DetectiveCombat.ARROW.equals(deathReason)) {
             return 0;
         }
         return impostorKillReward(victimRole, victimTraits, ShopUtils.canAccessShop(killer));
