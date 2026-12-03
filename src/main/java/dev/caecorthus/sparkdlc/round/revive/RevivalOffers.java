@@ -26,11 +26,13 @@ import org.jetbrains.annotations.Nullable;
  * <p>Only the offered player can answer, once, with the token the offer sent, while the round is ACTIVE, they are
  * still a dead spectator of it in the same world and the 15 s have not run out; an acceptance that fails those checks
  * counts as a refusal. The callback runs exactly once with {@code false} on a refusal, a timeout, a disconnect, a
- * revival by other means (checked every tick) or {@link #cancel}. A round boundary ({@code ON_FINISH_INITIALIZE} /
- * {@code ON_FINISH_FINALIZE}) or a server stop closes the screen WITHOUT calling back; nothing is spent before the
- * callback, so the caller loses nothing.
+ * revival by other means, the round leaving ACTIVE (both checked every tick; Wathe still counts STOPPING as playing,
+ * so a callback that acts on {@code false} must check the round itself) or {@link #cancel}. A round boundary
+ * ({@code ON_FINISH_INITIALIZE} / {@code ON_FINISH_FINALIZE}) or a server stop closes the screen WITHOUT calling back;
+ * nothing is spent before the callback, so the caller loses nothing.
  * 只有被邀请的玩家能答复，且只能答复一次，须带上邀请发出的令牌，并且对局仍为 ACTIVE、他仍是该局同一世界中的死亡旁观者、15 秒
- * 未到；不满足这些条件的“接受”按拒绝处理。拒绝、超时、断线、被其他方式复活（每刻检查）或 {@link #cancel} 时，回调以
+ * 未到；不满足这些条件的“接受”按拒绝处理。拒绝、超时、断线、被其他方式复活、对局离开 ACTIVE（二者每刻检查；Wathe 仍把
+ * STOPPING 视为进行中，因此在 {@code false} 时仍要行动的回调必须自行检查对局）或 {@link #cancel} 时，回调以
  * {@code false} 恰好执行一次。回合边界（{@code ON_FINISH_INITIALIZE} / {@code ON_FINISH_FINALIZE}）或停服只关闭界面、不回调；
  * 回调之前什么都不消耗，因此调用方不会有损失。</p>
  */

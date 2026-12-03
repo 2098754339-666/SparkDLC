@@ -127,9 +127,10 @@ This glossary describes the runtime contract vocabulary used by code and tests.
   confirm screen ("你感受到一股低语..." / "You sense a whisper...") that names nobody. One open offer per player;
   only that player answers, once, with the offer's token, within 15 s, while the round is ACTIVE and they are still
   a dead spectator in the same world. The role's callback runs once, `true` only for a valid acceptance, `false`
-  for a refusal, timeout, disconnect, revival by other means or `cancel`; a round boundary or server stop closes
-  the screen without a callback. Nothing is spent before the callback: the T-Virus dose and the Charon's Soul Moment
-  purchase are taken only after the role re-checks its own state there. `sparkdlc:revival_reply` is allowed in
+  for a refusal, timeout, disconnect, revival by other means, the round leaving ACTIVE or `cancel`; a round
+  boundary or server stop closes the screen without a callback. Nothing is spent before the callback: the T-Virus
+  dose and the Charon's Soul Moment purchase are taken only after the role re-checks its own state there (Wathe
+  still counts STOPPING as playing, so a callback that acts on `false` checks the round itself). `sparkdlc:revival_reply` is allowed in
   every locked-player profile.
 
 ## Stable Runtime Contracts
