@@ -21,6 +21,15 @@ import org.ladysnake.cca.api.v3.component.ComponentRegistry;
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 
+/**
+ * Per-player Stowaway state ({@code sparkdlc:stowaway_player}): the camouflage, both cooldowns (absolute world ticks,
+ * 0 = not opened this round), the heartbeat and exposure, and the earned shield layers a civilian killer of a
+ * camouflaged Stowaway holds. Saved with the player, so a player who leaves mid-round resumes; the recorded match id
+ * clears it once Wathe's match has changed. {@code ResetPlayer}, round end and a committed death clear it too.
+ * 每名玩家的偷渡客状态（{@code sparkdlc:stowaway_player}）：变色、两个冷却（世界绝对 tick，0 表示本局尚未开启）、心跳与暴露，
+ * 以及击杀已变色偷渡客的平民所获得的护盾层数。随玩家存档，因此中途离开的玩家回来后可继续；记录的对局 id 与 Wathe 当前对局
+ * 不同时清空。{@code ResetPlayer}、对局结束与确认死亡也会清空。
+ */
 public final class StowawayPlayerComponent implements AutoSyncedComponent, ServerTickingComponent {
     public static final ComponentKey<StowawayPlayerComponent> KEY =
             ComponentRegistry.getOrCreate(SparkDLC.id("stowaway_player"), StowawayPlayerComponent.class);

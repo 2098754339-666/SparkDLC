@@ -241,10 +241,12 @@ public final class SpecterRules {
      * Nearest {@link #isMarkable} player hit by the crosshair ray within {@link #MARK_RANGE} blocks, requiring line of
      * sight. Side-neutral: the HUD names exactly this player, and the server marks exactly this player after its own
      * faction-core check (a refused target is not skipped for the one behind it, so the HUD never names someone the
-     * server would not pick).
+     * server would not pick). The one exception is the side-neutral selection veto ({@code DirectSkillTargeting}, a
+     * camouflaged Stowaway): both sides skip such a player like an unmarkable one, so the HUD never names it.
      * 准星射线 {@link #MARK_RANGE} 格内最近的 {@link #isMarkable} 玩家，并要求视线可见。两端通用：HUD 点名的正是该玩家，
      * 服务端在自身的阵营核心检查后标记的也正是该玩家（被拒绝的目标不会让射线改选其身后的玩家，因此 HUD 不会点名服务端
-     * 不会选中的人）。
+     * 不会选中的人）。唯一的例外是两端通用的选择否决（{@code DirectSkillTargeting}，已变色的偷渡客）：两端都像跳过不可
+     * 标记者一样跳过该玩家，因此 HUD 从不点名它。
      */
     public static @Nullable PlayerEntity findMarkTarget(PlayerEntity caster) {
         Vec3d start = caster.getEyePos();

@@ -32,6 +32,15 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * Server rules of the Stowaway's camouflage (G), whistle (N) and heartbeat. A manual use ({@link #use}, from
+ * {@code sparkdlc:use_stowaway_skill}) honours every skill lock; the automatic whistle ({@link #tick}, at ten or more
+ * heartbeat) runs on the server tick and deliberately ignores them. Camouflage only keeps the Stowaway out of
+ * single-target picks (the {@code DirectSkillTargeting} veto and the policy for classified direct skills).
+ * 偷渡客变色（G）、吹哨（N）与心跳的服务端规则。手动使用（{@link #use}，来自 {@code sparkdlc:use_stowaway_skill}）遵守所有技能锁；
+ * 自动吹哨（{@link #tick}，心跳不低于 10 时）在服务端 tick 中执行，有意忽略这些锁。变色只让偷渡客无法被单体选取
+ * （{@code DirectSkillTargeting} 否决与针对已归类单体技能的策略）。
+ */
 public final class StowawaySkills {
     private StowawaySkills() {}
 

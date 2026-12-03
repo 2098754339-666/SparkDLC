@@ -1589,9 +1589,11 @@ Current build baseline:
     as the present partner (SparkFactionAPI already counts it toward the faction cap), so `MAX_MEMBERS = 2` holds and
     the draw only adds the Corrupt Cop.
 - `role/neutral/stowaway/`: Stowaway (`sparkdlc:stowaway`) rules, the opening loadout (`StowawayLoadoutService`),
-  the settlement exclusion and round-end row rule (`StowawaySettlement`, `StowawayWinScope`), and the kill reward
-  (`StowawayKillRewardService`). Its mixins live in `mixin/role/neutral/stowaway/`; client presentation (senses, the Survival
-  Master instinct rule, the round-start "不欢迎登车" line) lives in `client/role/neutral/stowaway/` and `client/mixin/role/neutral/stowaway/`.
+  the settlement exclusion and round-end row rule (`StowawaySettlement`, `StowawayWinScope`), camouflage, whistle and
+  heartbeat (`StowawaySkills`, `StowawayPlayerComponent`, `StowawaySkillC2SPacket`), and the kill reward and earned
+  shield (`StowawayKillRewardService`). Its mixins live in `mixin/role/neutral/stowaway/`; client presentation (senses,
+  the Survival Master instinct rule and the camouflage outline override, the camouflage skin, the skill HUD, the
+  round-start "不欢迎登车" line) lives in `client/role/neutral/stowaway/` and `client/mixin/role/neutral/stowaway/`.
 - `role/neutral/cat/`: Schrödinger's Cat (`sparkdlc:schrodingers_cat`) rules (`SchrodingersCatRules`: the killer's
   side and the transform gate), the spectre and transformation (`SchrodingersCatService`) and the settlement exclusion
   (`SchrodingersCatSettlement`). Its mixins live in `mixin/role/neutral/cat/`; the trait swap asks
@@ -4521,12 +4523,14 @@ the Raven on top of the host's own alive test:
   showdown) read that registry; SparkWitch's own seams never do. The same registry also holds the Charon as a
   conditional role (`registerConditionalRole`, see the Charon's settlement exclusion).
 
-Stowaway rules (owner spec 2026-11-02, PR #178). Profile: Wathe-native neutral, FAKE mood with tasks (tasks pay
-nothing), infinite stamina (`maxSprintTime(-1)`), no round clock, no appearance condition; registered right before
-the Insider and guessed right after it, 狮身豪 (which follows the Insider since 2026-11-17) and the Sniper (which follows
-狮身豪 since PR #245), before the promotion tail.
+Stowaway rules (owner spec 2026-11-02, PR #178; camouflage, whistle, heartbeat and the new kill reward from PR #31).
+Profile: Wathe-native neutral, FAKE mood with tasks (tasks pay nothing), infinite stamina (`maxSprintTime(-1)`), no
+round clock, no appearance condition; registered right before the Insider and guessed right after it, 狮身豪 (which
+follows the Insider since 2026-11-17) and the Sniper (which follows 狮身豪 since PR #245), before the promotion tail.
 - Loadout: a SparkWitch `ON_FINISH_INITIALIZE` phase after the default one strips every room key and role letter
-  (crafting grid included). The Stowaway can buy a lockpick for 200 coins and cannot draw Pig.
+  (crafting grid included) and opens the round's state (`StowawayPlayerComponent.open`: both cooldowns at 60 s). A
+  `BuildShopEntries` listener adds a lockpick for 200 coins to the Stowaway's shop; `CanSeeMoney` lets a living
+  Stowaway see its coins. The Pig trait is excluded for the role (`SparkTraitsApi.registerRoleExcludedTraits`).
 - Settlement: the Stowaway never counts as alive for any win, block or moment. Every `CheckWinCondition` listener
   runs inside `StowawayWinScope` (`mixin/role/neutral/stowaway/MurderGameModeStowawayWinScopeMixin` wraps Wathe's single dispatch),
   where `GameFunctions.isPlayerPlayingAndAlive` answers false for a raw Stowaway
@@ -4542,18 +4546,64 @@ the Insider and guessed right after it, 狮身豪 (which follows the Insider sin
   "first winning row" neutral title never names the Stowaway. A Stowaway row answers `didWin` with its own flag;
   SparkFactionAPI custom faction wins also collect a living Stowaway
   (`StowawaySettlement.register()` registers it as a `FactionCoWinnerRule`).
-- Camouflage: after a 60 s opening cooldown, the primary skill copies the aimed face of a full block. The client
-  renders it as the player's texture, replaces transparency with white, and halves the model depth while keeping
-  the hitbox. The effect lasts until death or round end, and using the skill again changes the texture. While
-  camouflaged, individual skill selection and Instinct are blocked. Otherwise the Survival Master's behind-cover
-  Instinct rule applies.
+- State: `sparkdlc:stowaway_player` (`StowawayPlayerComponent`, every player, `NEVER_COPY`, saved). The camouflage
+  (block state and face) and the exposure flag sync to everyone; the two cooldowns, the heartbeat and the earned
+  shield layers sync to the owner only. It is cleared by `ResetPlayer` (every ready player at round start and every
+  player at round end), by `ON_FINISH_FINALIZE`, on a committed death (`StowawayKillRewardService.afterConfirmedDeath`)
+  and on its next server tick when the recorded match id no longer matches Wathe's current match (a player who left
+  mid-round and comes back after it).
+- Skills: one payload, `sparkdlc:use_stowaway_skill` (a boolean: whistle or camouflage), sent by the shared ability
+  key (G, camouflage) and Role Skill 2 (N, whistle, `SecondaryAbilityRegistry`). The server re-checks the role, the
+  round, life, the cooldown and every skill lock (Knight duel, Control Expert and Engineer stuns, Ninja grapple,
+  swallow, silence, `SparkTraitsApi.isRoleSkillBlocked`, Fear) and raycasts the block itself; its payload-policy row
+  denies it in SAFE_TIME, STUN, SEEKER, RIFT, FEAR, DUEL_PRIMARY and DAZE, so a dueling Stowaway cannot whistle by
+  hand either (N included; the automatic whistle still runs).
+- Camouflage: after a 60 s opening cooldown, the primary skill copies the aimed face of a full-cube block within
+  interaction range; a failed aim spends nothing. The client renders that face as the player's skin
+  (`StowawayCamouflageTextures`, built from the resource-pack sprite with transparency over white, animated frames
+  and block tint included; `PlayerEntityRenderer` `getTexture` / `renderArm`), hides the outer skin layer and halves
+  the model depth; the hitbox does not change. The effect lasts until death or round end, and using the skill again
+  (60 s cooldown) changes the texture.
+- Selection veto: a camouflaged Stowaway cannot be picked by another player's individual skill.
+  `skill.api.DirectSkillTargeting.allows` asks only the selection vetoes registered there (the Stowaway's is
+  `isCamouflaged(target)`), never the player-affect policy list, so for every other target each caller keeps its
+  old answer; `canAffect` is the caller's own `canAffectPlayer` plus the veto. Callers: Commander, Natsume, Specter
+  (mark and shriek), Dominator, Judge, Guardian Angel, Orthopedist, Planner, Professor, Reporter, Medium, Noisemaker,
+  狮身豪, Control Expert taser, Knight duel (server and screen), Time Stealer clock and gift
+  watch, Mini Wither target pick (its burst and skull hits do not ask), Magician pick,
+  Morphling, Phantom backpack, the Pathogen virus, witch skills (`WitchSkillUseService`), Grand Witch targeting, the
+  Taotie swallow (`TaotieSwallowBodyguardMixin`) and NoellesRoles' Swapper, Morphling and Assassin packets
+  (`mixin/role/neutral/stowaway/NoellesStowawayTargetingMixin`). An action id classified with
+  `SparkFactionApi.directPlayerSkill` (today the Party Animal's balloon) is refused on a camouflaged Stowaway by the
+  Stowaway's player-affect policy. Knives, guns, area effects and an attack already under way still land.
+- Instinct ("同生存大师"): `StowawaySensesClient` registers a `GetInstinctHighlight` listener that returns `skip()`
+  (priority 100, the Survival Master's) when a living viewer has no line of sight to a living Stowaway. Impostor
+  viewers (owner 2026-11-03): `ImpostorKillerView` routes a living Impostor holding the instinct key through this
+  event as a plain killer, so the same skip hides the Stowaway from it. On top of that,
+  `client/mixin/role/neutral/stowaway/StowawayInstinctMixin` wraps `WatheClient.getInstinctHighlight` at priority
+  2900 (outside every wrapper except the Black Raven veto at 3000; Hanna's and 狮身豪's vetoes share 2900 and are
+  listed after it, so they wrap it): for a living viewer it returns -1 for a camouflaged Stowaway and the exposure
+  colour for an exposed one in line of sight, before any inner veto or role answer runs.
+- Senses: while a living Stowaway has another living role holder within 8 blocks, a local heartbeat (pitched bass
+  drum) plays at 160 rpm at 0 blocks down to 80 rpm at 8, and the action bar shows "你感到一阵不安" only while the action
+  bar is free or already shows that line (`client/mixin/role/neutral/stowaway/StowawayInGameHudOverlayAccessor`).
 - Whistle and heartbeat: a living player within eight blocks adds one heartbeat per second. Alone, the Stowaway
-  loses one heartbeat every two ticks. Reaching 100 outlines the Stowaway in light red to viewers with line of sight.
-  The whistle has a 60 s opening cooldown and a 30 s reuse cooldown, sounds within 12 blocks, and pays 50 coins.
-  At ten or more heartbeat, the whistle fires when ready even while the player is unable to use skills manually.
-- Kill reward: when a camouflaged Stowaway dies, the committed responsible player (or the killer) gains one lasting
-  psycho shield as a civilian, 50 coins as a killer or a Jiahao, or 50 coins and 50 mana as a witch. The shield
-  does not activate Psycho Mode.
+  loses one heartbeat every two ticks. Reaching 100 outlines the Stowaway in light red (`0xFF9C9C`) to living viewers
+  with line of sight. The whistle has a 60 s opening cooldown and a 30 s reuse cooldown, sounds within 12 blocks
+  (`sparkdlc:player.stowaway_whistle`, fixed range), and pays 50 coins. At ten or more heartbeat, the whistle fires
+  on the server tick when ready, even while the player is unable to use skills manually, and keeps the heartbeat.
+- Kill reward: when a camouflaged Stowaway's death commits (`mixin/role/neutral/stowaway/GameFunctionsStowawayRewardMixin`
+  reads the camouflage at the HEAD of Wathe's `killPlayer` and pays at its TAIL, only when the victim is recorded dead
+  and Last Stand did not intercept), the committed responsible player (`JudgeKillAttribution.committedResponsible`,
+  else the killer) gains, by effective faction: one earned shield layer as a civilian, 50 coins as a killer or a
+  Jiahao, or 50 coins and 50 mana as a witch. Other neutrals gain nothing.
+- Earned shield: kept on the holder's `StowawayPlayerComponent` until spent or the round ends, shown on the holder's
+  HUD. The same mixin spends one layer at Wathe's first `getPsychoTicks()` call in `killPlayer` (after every
+  `KillPlayer.BEFORE` listener, the force flag and `ShouldPiercePsychoArmour`, like the Specter, curtain and Bell
+  Ringer shields; it is listed before them, so it is spent first) and cancels the kill, with Wathe's psycho-armour
+  sound and a `shield_blocked` record (`sparkdlc:stowaway_earned_shield`). It never starts Psycho Mode. A USEC shot
+  pierces it through `UsecShieldPierce.tryPierce` (the layer is spent and the kill goes on). Second Strike counts it
+  through `SparkTraitsApi.registerSecondStrikeShield`.
 
 Schrödinger's Cat rules (owner 2026-11-03/04, PR #182). Profile: Wathe-native neutral, REAL mood with tasks (+25
 coins per task), passenger stamina, no round clock, no appearance condition; registered after the Stowaway and before
