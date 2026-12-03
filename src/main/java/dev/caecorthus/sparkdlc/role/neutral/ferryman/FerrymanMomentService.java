@@ -403,7 +403,6 @@ public final class FerrymanMomentService {
         long now = server.getOverworld().getTime();
         for (ServerWorld world : server.getWorlds()) {
             FerrymanMomentWorldComponent moment = FerrymanMomentWorldComponent.get(world);
-            FerrymanCarriageLights.tick(world);
             Invitation invite = INVITATIONS.get(world);
             if (invite != null && (player(server, invite.owner.getUuid()) != invite.owner
                     || !FerrymanParticipation.isActiveFerryman(invite.owner))) cancelInvitations(world);
@@ -488,7 +487,6 @@ public final class FerrymanMomentService {
     /** Ends the moment without killing anyone (round boundary, server stop). / 结束时刻且不击杀任何人（回合边界、停服）。 */
     public static void end(ServerWorld world) {
         cancelInvitations(world);
-        FerrymanCarriageLights.end(world);
         clearMoment(world, FerrymanMomentWorldComponent.get(world));
     }
 
