@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.SparkDlcItems;
 import dev.caecorthus.sparkdlc.client.SparkDLCClient;
+import dev.caecorthus.sparkdlc.client.role.neutral.fiend.FiendDashHudRules;
 import dev.caecorthus.sparkdlc.net.version.SparkDlcServerConnection;
 import dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKe;
 import dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKePackets;
@@ -61,9 +62,13 @@ public final class XiaKeClient {
                 || !GameFunctions.isPlayerPlayingAndAlive(player)) return;
         Text hint = Text.translatable("hud.sparkdlc.xia_ke.inquest", SparkDLCClient.abilityKeyText());
         var renderer = client.textRenderer;
-        context.drawTextWithShadow(renderer, hint,
-                Math.max(2, context.getScaledWindowWidth() - renderer.getWidth(hint) - 8),
-                context.getScaledWindowHeight() - 20, role.color());
+        // The shared bottom-right row (Fiend Dash layout): lifted above the hotbar when it would reach it.
+        // 共享的右下角行（魔人疾驰布局）：会伸入快捷栏时抬升到其上方。
+        int width = context.getScaledWindowWidth();
+        int textWidth = renderer.getWidth(hint);
+        context.drawTextWithShadow(renderer, hint, FiendDashHudRules.rowX(width, textWidth),
+                FiendDashHudRules.rowY(width, context.getScaledWindowHeight(), textWidth, renderer.fontHeight, false),
+                role.color());
     }
 
     public static void request() {

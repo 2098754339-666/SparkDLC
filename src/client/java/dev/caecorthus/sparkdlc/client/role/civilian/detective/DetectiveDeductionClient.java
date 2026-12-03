@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.client.role.civilian.detective;
 
 import dev.caecorthus.sparkdlc.client.role.civilian.knight.KnightDuelPlayerButton;
+import dev.caecorthus.sparkdlc.client.role.neutral.fiend.FiendDashHudRules;
 import dev.caecorthus.sparkdlc.net.version.SparkDlcServerConnection;
 import dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveCombat;
 import dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveDeductionPackets;
@@ -56,9 +57,13 @@ public final class DetectiveDeductionClient {
         }
         Text hint = Text.translatable("hud.sparkdlc.detective.deduction", client.options.useKey.getBoundKeyLocalizedText());
         var renderer = client.textRenderer;
-        context.drawTextWithShadow(renderer, hint,
-                Math.max(2, context.getScaledWindowWidth() - renderer.getWidth(hint) - 8),
-                context.getScaledWindowHeight() - 20, 0xFFE45B86);
+        // The shared bottom-right row (Fiend Dash layout): lifted above the hotbar when it would reach it.
+        // 共享的右下角行（魔人疾驰布局）：会伸入快捷栏时抬升到其上方。
+        int width = context.getScaledWindowWidth();
+        int textWidth = renderer.getWidth(hint);
+        context.drawTextWithShadow(renderer, hint, FiendDashHudRules.rowX(width, textWidth),
+                FiendDashHudRules.rowY(width, context.getScaledWindowHeight(), textWidth, renderer.fontHeight, false),
+                0xFFE45B86);
     }
 
     private static final class DeductionScreen extends Screen {
