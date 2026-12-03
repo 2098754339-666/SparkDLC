@@ -1,10 +1,16 @@
 package dev.caecorthus.sparkdlc.client.role.civilian.detective;
 
+import dev.caecorthus.sparkdlc.client.role.civilian.knight.KnightDuelPlayerButton;
+import dev.caecorthus.sparkdlc.net.version.SparkDlcServerConnection;
 import dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveCombat;
 import dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveDeductionPackets;
 import dev.doctor4t.wathe.api.event.GetInstinctHighlight;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.client.WatheClient;
+import dev.doctor4t.wathe.game.GameFunctions;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -27,6 +33,7 @@ public final class DetectiveDeductionClient {
         ClientPlayNetworking.registerGlobalReceiver(DetectiveDeductionPackets.Marks.ID, (packet, ctx) ->
                 marks = Set.copyOf(packet.targets()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> marks = Set.of());
+        HudRenderCallback.EVENT.register((context, ticks) -> drawHint(context));
         GetInstinctHighlight.EVENT.register(target -> {
             var viewer = MinecraftClient.getInstance().player;
             return viewer != null && DetectiveCombat.isDetective(viewer) && marks.contains(target.getUuid())
@@ -36,7 +43,26 @@ public final class DetectiveDeductionClient {
         });
     }
 
+    private static void drawHint(DrawContext context) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        var player = client.player;
+        if (!SparkDlcServerConnection.isConfirmedServer() || player == null || player.isSpectator()
+                || client.currentScreen != null || client.options.hudHidden
+                || WatheClient.trainComponent == null || !WatheClient.trainComponent.hasHud()
+                || !player.getMainHandStack().isEmpty() || !DetectiveCombat.isDetective(player)
+                || !GameFunctions.isPlayerPlayingAndAlive(player)
+                || GameWorldComponent.KEY.get(player.getWorld()).getGameStatus() != GameWorldComponent.GameStatus.ACTIVE) {
+            return;
+        }
+        Text hint = Text.translatable("hud.sparkdlc.detective.deduction", client.options.useKey.getBoundKeyLocalizedText());
+        var renderer = client.textRenderer;
+        context.drawTextWithShadow(renderer, hint,
+                Math.max(2, context.getScaledWindowWidth() - renderer.getWidth(hint) - 8),
+                context.getScaledWindowHeight() - 20, 0xFFE45B86);
+    }
+
     private static final class DeductionScreen extends Screen {
+        private static final int CELL = KnightDuelPlayerButton.SIZE + 6;
         private final UUID token;
         private final List<Candidate> candidates;
         private int page;
@@ -54,27 +80,39 @@ public final class DetectiveDeductionClient {
 
         @Override
         protected void init() {
-            int rows = Math.max(1, (height - 85) / 23);
-            int maxPage = Math.max(0, (candidates.size() - 1) / rows);
+            int columns = Math.clamp((width - 16) / CELL, 1, 6);
+            int rows = Math.max(1, (height - 82) / CELL);
+            int pageSize = columns * rows;
+            int maxPage = Math.max(0, (candidates.size() - 1) / pageSize);
             page = Math.clamp(page, 0, maxPage);
-            int x = (width - 180) / 2;
-            for (int index = page * rows; index < Math.min((page + 1) * rows, candidates.size()); index++) {
-                Candidate candidate = candidates.get(index);
-                addDrawableChild(ButtonWidget.builder(Text.literal((candidate.equals(selected) ? "✓ " : "") + candidate.name()), button -> {
+            int first = page * pageSize;
+            int count = Math.min(pageSize, candidates.size() - first);
+            int gridWidth = Math.min(columns, count) * CELL - 6;
+            int left = (width - gridWidth) / 2;
+            for (int index = 0; index < count; index++) {
+                Candidate candidate = candidates.get(first + index);
+                var avatar = new KnightDuelPlayerButton(left + index % columns * CELL,
+                        30 + index / columns * CELL, candidate.id(), candidate.name(), button -> {
                     selected = candidate;
                     clearAndInit();
-                }).dimensions(x, 30 + index % rows * 23, 180, 20).build());
+                });
+                avatar.setSelected(candidate.equals(selected));
+                addDrawableChild(avatar);
             }
-            addDrawableChild(ButtonWidget.builder(Text.literal("<"), button -> { page--; clearAndInit(); })
-                    .dimensions(x, height - 48, 30, 20).build()).active = page > 0;
-            addDrawableChild(ButtonWidget.builder(Text.literal(">"), button -> { page++; clearAndInit(); })
-                    .dimensions(x + 150, height - 48, 30, 20).build()).active = page < maxPage;
+            int confirmWidth = Math.min(180, width - 16);
+            int x = (width - confirmWidth) / 2;
+            if (maxPage > 0) {
+                addDrawableChild(ButtonWidget.builder(Text.literal("<"), button -> { page--; clearAndInit(); })
+                        .dimensions(x, height - 48, 30, 20).build()).active = page > 0;
+                addDrawableChild(ButtonWidget.builder(Text.literal(">"), button -> { page++; clearAndInit(); })
+                        .dimensions(x + confirmWidth - 30, height - 48, 30, 20).build()).active = page < maxPage;
+            }
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.sparkdlc.detective.confirm"), button -> {
                 if (selected != null) {
                     ClientPlayNetworking.send(new DetectiveDeductionPackets.Submit(token, selected.id()));
                     close();
                 }
-            }).dimensions(x, height - 24, 180, 20).build()).active = selected != null;
+            }).dimensions(x, height - 24, confirmWidth, 20).build()).active = selected != null;
         }
 
         @Override

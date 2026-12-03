@@ -1,5 +1,6 @@
 package dev.caecorthus.sparkdlc.trait.effective;
 
+import dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveCombat;
 import dev.caecorthus.sparkdlc.trait.component.TraitPlayerComponent;
 import dev.caecorthus.sparkdlc.trait.effective.death.EffectiveDeathConsequenceRules;
 import dev.caecorthus.sparkdlc.trait.effective.economy.EffectiveEconomyRules;
@@ -81,6 +82,16 @@ public final class EffectiveConsequenceService {
         return EffectiveEconomyRules.impostorKillReward(victimRole, victimTraits, canAccessShop);
     }
 
+    /** Applies weapon-specific payout rules to both real and intercepted kills.
+     * 对真实击杀和被拦截的击杀统一应用武器专属的金币规则。 */
+    public static int impostorKillReward(ServerPlayerEntity killer, Role victimRole,
+                                         Collection<Identifier> victimTraits, Identifier deathReason) {
+        if (DetectiveCombat.ARROW.equals(deathReason) && DetectiveCombat.isDetective(killer)) {
+            return 0;
+        }
+        return impostorKillReward(victimRole, victimTraits, ShopUtils.canAccessShop(killer));
+    }
+
     /**
      * Keeps NoellesRoles Jester Moment tied to unflipped original innocents.
      * 让 NoellesRoles 的小丑时刻只由未被内鬼翻阵营的原始好人触发。
@@ -146,7 +157,7 @@ public final class EffectiveConsequenceService {
                 }
             }
         } else if (EffectiveTraitService.hasImpostor(killer)) {
-            int reward = impostorKillReward(victimRole, victimTraits, ShopUtils.canAccessShop(killer));
+            int reward = impostorKillReward(killer, victimRole, victimTraits, deathReason);
             if (reward > 0) {
                 PlayerShopComponent.KEY.get(killer).addToBalance(reward);
             }

@@ -258,6 +258,7 @@ public final class SparkDlcPackets {
         MagicianPackets.register();
         NatsumePackets.register();
         dev.caecorthus.sparkdlc.role.killer.commander.CommanderPackets.register();
+        dev.caecorthus.sparkdlc.role.killer.dream.DreamMaskMusicS2CPacket.register();
         PartygoerPackets.register();
         SaboteurNetworking.register();
         SpecterPackets.register();

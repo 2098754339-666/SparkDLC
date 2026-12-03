@@ -572,6 +572,7 @@ public final class SparkDLCClient implements ClientModInitializer {
         dev.caecorthus.sparkdlc.client.role.killer.dominator.DominatorClientModule.register();
         // 夏目安安: the hypnosis target-and-task menu receiver. / 夏目安安：催眠目标与任务选择器。
         dev.caecorthus.sparkdlc.client.role.killer.natsume.NatsumeClientModule.register();
+        dev.caecorthus.sparkdlc.client.role.killer.ninja.NinjaFocusHud.register();
         SaviorClient.register();
         ProphetClientModule.register();
         ControlExpertStunClient.register();
@@ -637,6 +638,8 @@ public final class SparkDLCClient implements ClientModInitializer {
         // PR #21，追加在 M16A4 之后，所有更早的客户端监听器位置不变：双面怜人、侦探推理界面、忍者在“职业技能 2”键上的
         // 第二技能、指挥官与侠客。
         DualFacedClient.register();
+        dev.caecorthus.sparkdlc.client.role.killer.dream.DreamBowModels.register();
+        dev.caecorthus.sparkdlc.client.role.killer.dream.DreamMaskMusicClient.register();
         dev.caecorthus.sparkdlc.client.role.civilian.detective.DetectiveDeductionClient.register();
         dev.caecorthus.sparkdlc.client.skill.SecondaryAbilityRegistry.register(
                 dev.caecorthus.sparkdlc.role.killer.ninja.NinjaRules.ROLE_ID,

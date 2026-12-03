@@ -17,9 +17,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.play.ClearTitleS2CPacket;
-import net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket;
-import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
+import dev.caecorthus.sparkdlc.util.MomentTitle;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -146,7 +144,13 @@ public final class FerrymanMomentService {
             return false;
         }
         moment.start(ferryman.getUuid(), revived);
-        broadcast(world, Text.translatable(START_KEY, revived.size()));
+        Text message = Text.translatable(START_KEY, revived.size());
+        broadcast(world, message);
+        Text title = Text.translatable("title.sparkdlc.ferryman.moment").formatted(Formatting.DARK_AQUA, Formatting.BOLD);
+        Text order = Text.translatable(TITLE_KEY).formatted(Formatting.RED);
+        for (ServerPlayerEntity player : world.getPlayers()) {
+            MomentTitle.show(player, title, revived.contains(player.getUuid()) ? order : message);
+        }
         return true;
     }
 
@@ -248,15 +252,6 @@ public final class FerrymanMomentService {
                     soul.getGameProfile().getName(), exception);
         }
         soul.sendMessage(Text.translatable(SOUL_KEY), false);
-        // Two layers of the same order: a big centred line at the moment of revival, then the kill order that the
-        // client keeps pinned beside the sanity bar for as long as the role lasts.
-        // 同一道命令的两层呈现：复活瞬间屏幕中央的大字，以及角色存续期间固定在理智条旁的那句杀令。
-        // Drop a title or subtitle another moment may still be showing, so no stale subtitle sits under the order.
-        // 先清除其他时刻可能仍在显示的标题与副标题，避免旧副标题留在这句命令下面。
-        soul.networkHandler.sendPacket(new ClearTitleS2CPacket(false));
-        soul.networkHandler.sendPacket(new TitleFadeS2CPacket(5, 60, 15));
-        soul.networkHandler.sendPacket(new TitleS2CPacket(
-                Text.translatable(TITLE_KEY).formatted(Formatting.RED, Formatting.BOLD)));
         return true;
     }
 

@@ -21,6 +21,7 @@ import dev.doctor4t.wathe.api.event.ResetPlayer;
 import dev.doctor4t.wathe.api.event.RoleAssigned;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.cca.PlayerMoodComponent;
+import dev.doctor4t.wathe.cca.PlayerPsychoComponent;
 import dev.doctor4t.wathe.game.GameConstants;
 import dev.doctor4t.wathe.game.GameFunctions;
 import dev.doctor4t.wathe.record.GameRecordManager;
@@ -96,6 +97,8 @@ public final class NatsumeService {
         NatsumeComponent state = NatsumeComponent.KEY.get(player);
         clearPurple(player, state);
         if (state.maniaUntil > 0) {
+            PlayerPsychoComponent psycho = PlayerPsychoComponent.KEY.get(player);
+            if (psycho.getPsychoTicks() > 0) psycho.reset();
             dev.caecorthus.sparkdlc.role.witch.grandwitch.factor.WitchFactorService.concealRoleColor(player);
         }
         state.clear();
