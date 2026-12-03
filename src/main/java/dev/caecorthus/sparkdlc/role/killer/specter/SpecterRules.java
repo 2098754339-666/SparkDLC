@@ -31,6 +31,9 @@ public final class SpecterRules {
     public static final Identifier ROLE_ID = SparkDLC.id("specter");
     // Dried blood: dark red with reduced saturation. / 干涸血迹：低饱和暗红。
     public static final int COLOR = 0x6B2F2F;
+    // Sanity-band outline colours: low band deep purple #51217A (PR #30; it was the owner's 25.png blue #485FAD),
+    // mid band #05AC99 from the owner's 50.png.
+    // 理智区间描边颜色：低理智为深紫色 #51217A（PR #30；此前为所有者 25.png 的蓝色 #485FAD），中间区间 #05AC99 取自所有者的 50.png。
     public static final float LOW_SANITY_THRESHOLD = 35.0F;
     public static final float MID_SANITY_THRESHOLD = 50.0F;
     public static final float KILL_BOUNTY_SANITY_THRESHOLD = 50.0F;
