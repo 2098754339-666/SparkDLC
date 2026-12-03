@@ -34,7 +34,8 @@
       "dev.caecorthus.sparkdlc.role.civilian.detective.DetectiveGameTest",
       "dev.caecorthus.sparkdlc.role.killer.natsume.NatsumeSavedDataGameTest",
       "dev.caecorthus.sparkdlc.trait.assignment.RoleRequiredTraitsGameTest",
-      "dev.caecorthus.sparkdlc.gametest.MagicianPuppetBodyGameTest"
+      "dev.caecorthus.sparkdlc.gametest.MagicianPuppetBodyGameTest",
+      "dev.caecorthus.sparkdlc.gamemode.dualselect.DualSelectGameTest"
     ],
     "client": [
       "dev.caecorthus.sparkdlc.gametest.SparkDlcClientAudit",

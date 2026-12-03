@@ -172,7 +172,8 @@
       "sparkdlc:stowaway_player",
       "sparkdlc:body_health",
       "sparkdlc:health_mode",
-      "sparkdlc:placed_bells"
+      "sparkdlc:placed_bells",
+      "sparkdlc:dual_role_selection"
     ],
     "sparkdlc:native_wathe_factions": {
       "sparkdlc:jiahao": "JIAHAO",

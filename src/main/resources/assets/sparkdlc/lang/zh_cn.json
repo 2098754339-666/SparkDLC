@@ -5099,5 +5099,12 @@
   "entity.sparkdlc.banana_peel": "香蕉皮",
   "shop.sparkdlc.fruit_vendor.random_fruit": "随机水果",
   "shop.sparkdlc.fruit_vendor.random_fruit.description": "随机获得一种水果：苹果、甜浆果、西瓜片或发光浆果。每分钟限购一次。",
-  "message.sparkdlc.fruit_vendor.slipped": "你踩到了香蕉皮！"
+  "message.sparkdlc.fruit_vendor.slipped": "你踩到了香蕉皮！",
+  "gamemode.sparkdlc.dual_role_murder": "双选模式",
+  "screen.sparkdlc.dual_role.title": "身份抉择",
+  "screen.sparkdlc.dual_role.countdown": "%s 秒后开始",
+  "screen.sparkdlc.dual_role.prompt": "点选要用的身份，倒计时结束前可以改选；不选则保留当前身份。",
+  "screen.sparkdlc.dual_role.keep_prefix": "【保留】",
+  "screen.sparkdlc.dual_role.switch_prefix": "【换成】",
+  "screen.sparkdlc.dual_role.hold": "你的身份是 %s"
 }

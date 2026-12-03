@@ -582,7 +582,11 @@
     "role.killer.dream.EnderPearlEntityDreamMixin",
     "role.killer.dream.GameFunctionsDreamStrengthMixin",
     "role.GameFunctionsConfirmedRoleKillMixin",
-    "role.killer.commander.CommanderThreatKnifeMixin"
+    "role.killer.commander.CommanderThreatKnifeMixin",
+    "wathe.GameFunctionsAccessor",
+    "wathe.MurderGameModeAccessor",
+    "gamemode.dualselect.GameFunctionsDualSelectHoldMixin",
+    "gamemode.dualselect.MurderGameModeDualSelectMixin"
   ],
   "injectors": {
     "defaultRequire": 1

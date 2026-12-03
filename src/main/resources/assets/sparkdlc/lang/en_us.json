@@ -5099,5 +5099,12 @@
   "entity.sparkdlc.banana_peel": "Banana Peel",
   "shop.sparkdlc.fruit_vendor.random_fruit": "Random Fruit",
   "shop.sparkdlc.fruit_vendor.random_fruit.description": "A random fruit: an apple, sweet berries, a melon slice or glow berries. One per minute.",
-  "message.sparkdlc.fruit_vendor.slipped": "You slipped on a banana peel!"
+  "message.sparkdlc.fruit_vendor.slipped": "You slipped on a banana peel!",
+  "gamemode.sparkdlc.dual_role_murder": "Dual Select",
+  "screen.sparkdlc.dual_role.title": "Choose Your Role",
+  "screen.sparkdlc.dual_role.countdown": "Starts in %s s",
+  "screen.sparkdlc.dual_role.prompt": "Click the role you want. You can change it until the countdown ends; without a pick you keep your current role.",
+  "screen.sparkdlc.dual_role.keep_prefix": "[Keep]",
+  "screen.sparkdlc.dual_role.switch_prefix": "[Switch to]",
+  "screen.sparkdlc.dual_role.hold": "Your role: %s"
 }

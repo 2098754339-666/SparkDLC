@@ -599,6 +599,11 @@ public final class SparkDlcComponents
                 AntiFastRoundComponent::new
         );
         registry.registerScoreboardComponent(LobbyMapResetComponent.KEY, LobbyMapResetComponent::new);
+        // The dual-select mode's opening pick (offers, picks, the countdown); not saved.
+        // 双选模式的开局抉择（选项、选择、倒计时）；不写入存档。
+        registry.registerScoreboardComponent(
+                dev.caecorthus.sparkdlc.gamemode.dualselect.DualRoleSelectionComponent.KEY,
+                dev.caecorthus.sparkdlc.gamemode.dualselect.DualRoleSelectionComponent::new);
         registry.registerScoreboardComponent(
                 ThirdFactionComponent.KEY,
                 ThirdFactionComponent::new

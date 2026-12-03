@@ -287,6 +287,9 @@ public final class SparkDLCClient implements ClientModInitializer {
         registerSharedAbilityKey();
         registerWitchCohortAndPoisonVision();
         registerLateRoleHubs();
+        // The dual-select pick sheet (PR #7), appended last so every earlier client listener keeps its place.
+        // 双选模式的抉择页（PR #7），追加在最后，所有更早的客户端监听器位置不变。
+        dev.caecorthus.sparkdlc.client.gamemode.dualselect.DualSelectClient.register();
     }
 
     /**
