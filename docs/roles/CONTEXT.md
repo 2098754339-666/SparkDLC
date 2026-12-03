@@ -81,8 +81,8 @@ back beside the Charon as a Lost Soul (`sparkdlc:lost_soul`, 迷失的灵魂, ne
 empty derringer (reloads on a kill), a crowbar and a knife. The moment blocks every faction win until no player outside
 it is alive, the Charon and the souls die together, and a round whose train clock runs out settles normally.
 It also adds the Insider, a Team Jiahao member dealt beside the NoellesRoles Corrupt Cop when Team Jiahao is the
-round's third faction and its member cap is at least 2 (since 2026-11-17 that second seat is the Insider or 狮身豪,
-50/50); the Corrupt Cop and that partner form Team Jiahao (嘉豪阵营, `sparkdlc:jiahao`) and win together.
+round's third faction and its member cap is at least 2 (the second seat is drawn uniformly from the enabled Insider,
+狮身豪 and Sniper); the Corrupt Cop and that partner form Team Jiahao (嘉豪阵营, `sparkdlc:jiahao`) and win together.
 It also adds 狮身豪 Sphinx Hao (`sparkdlc:sphinx_hao`, owner spec 2026-11-17), the other Team Jiahao partner: it
 wins, co-wins and blocks wins exactly as the Insider does, has fake tasks and no coins, and pays and earns only 豪度值
 (hao). It starts with a neutral master key and an empty "手"枪 (spring-fist hand gun); its shared ability key (G)
@@ -93,8 +93,8 @@ every instinct, while 《Fade》 plays for every client; it earns (infected craw
 every infection. Its shop sells 拳头子弹 for 10 hao; a loaded gun fires one fist 25 blocks whose hit is an ordinary
 kill (a kill gives 3 s Glowing and 10 s Speed I; anything else +5 hao and 3 s Speed III).
 It also adds the Sniper (`sparkdlc:sniper`, 狙击手, contributed in PR #245 and reworked in review), a further Team
-Jiahao member that wins, co-wins and blocks wins as the Insider does but is never drawn (admins force it for now; a
-forced Sniper fills the team's partner seat, so the draw adds only the Corrupt Cop). It starts with 0 coins, earns 50
+Jiahao member that wins, co-wins and blocks wins as the Insider does. A drawn or forced Sniper occupies the team's
+partner seat beside the Corrupt Cop. It starts with 0 coins, earns 50
 per task, sells .30-06 rounds (25, unlimited) and a crowbar (25, one per round), gets SparkStrength's police tablet,
 and carries the M1903A4: a five-round bolt-action rifle (60 s opening cooldown, 10 s after a shot) whose release fires
 one server-authoritative 50-block hitscan with Wathe's gunshot death reason.
@@ -1887,7 +1887,8 @@ Current build baseline:
   M1903A4 rifle; numbers and ids in `SniperRules` and `M1903A4Rules`. Client presentation in `client/item/m1903a4/` and
   `client/mixin/item/m1903a4/`.
   - Registration: right before the Insider (which stays last) and guessed right after 狮身豪; JIAHAO faction, Corrupt
-    Cop profile, `appearanceCondition` false (never drawn), and `PoliceRoles.register(SNIPER_ID)` like the Insider (D4:
+    Cop profile, `appearanceCondition` false for Wathe draws (the Jiahao lineup deals him),
+    and `PoliceRoles.register(SNIPER_ID)` like the Insider (D4:
     SparkStrength police channel, chat, elector and identity reveal; it never takes a cop slot and is not innocent,
     so SparkTraits police traits never apply). Never a Witch-skill role.
   - Hub: `SniperFeatureService` is the only Sniper line in `RoleEvents` (after 狮身豪's hub, before USEC, which
@@ -4409,11 +4410,10 @@ pure lineups by method reference:
   consulted: the draw's own minimum replaced `minPlayers(18)`.
 - Team Jiahao (`role/jiahao/insider/JiahaoThirdFactionLineup`, rules in `JiahaoThirdFactionLineupRules`): the Corrupt
   Cop, found by exact id in `WatheRoles.ROLES` (empty without NoellesRoles or when it is disabled), plus one partner
-  when a second slot is free: the Insider or 狮身豪, 50/50 (owner Q1 2026-11-17; the coin is the draw world's
-  `getRandom()::nextBoolean`, flipped at most once and only when a partner seat is dealt with both enabled, so the
-  draw sequence is otherwise unchanged; with only one of them enabled, that one); a forced member gets the missing
-  seat, and a present Insider or 狮身豪 counts as the partner, so a round never gets both from the draw; never more
-  than two members (`MAX_MEMBERS`), and no killer-count condition.
+  when a second slot is free: one of the enabled Insider, 狮身豪 or Sniper, selected uniformly with the draw world's
+  `getRandom()::nextInt`. With one eligible candidate, it is dealt directly. A forced member fills the corresponding
+  seat, so the draw fills only the missing seat. The draw deals at most two members (`MAX_MEMBERS`) and has no
+  killer-count condition.
 Admins set the minimum with `/sparkdlc:thirdFactionMinRequirement <players>` (`command/ThirdFactionSettingsCommand`,
 permission `sparkdlc.command.thirdfactionminrequirement`, op level 2, `0` = no minimum; it writes
 `SparkFactionApi.setThirdFactionMinPlayers` and applies next round, like the Wraith settings) and the dividend with
