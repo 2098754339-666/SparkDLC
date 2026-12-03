@@ -128,6 +128,7 @@ public final class SparkDlcPackets {
 
     /** Items and systems that belong to no single role. / 不属于任何单个职业的物品与系统。 */
     private static void registerItemsAndSystems() {
+        dev.caecorthus.sparkdlc.round.revive.RevivalOfferPackets.register();
         M67Packets.register();
         TabletPackets.register();
         SabotagePackets.register();
