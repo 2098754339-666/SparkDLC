@@ -7,6 +7,8 @@ import net.minecraft.util.Identifier;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -18,6 +20,17 @@ public final class PlayerAffectRules {
     // snapshot and a policy registered mid-check neither throws nor joins that check.
     // 持有玩家影响策略注册，但不赋予任何策略优先级。写时复制，检查遍历快照，检查中途注册的策略既不抛异常也不加入本次检查。
     private static final List<PlayerAffectPolicy> POLICIES = new CopyOnWriteArrayList<>();
+
+    private static final Set<Identifier> DIRECT_SKILLS = ConcurrentHashMap.newKeySet();
+
+    public static Identifier directSkill(Identifier action) {
+        DIRECT_SKILLS.add(action);
+        return action;
+    }
+
+    public static boolean isDirectSkill(Identifier action) {
+        return action != null && DIRECT_SKILLS.contains(action);
+    }
 
     private PlayerAffectRules() {
     }

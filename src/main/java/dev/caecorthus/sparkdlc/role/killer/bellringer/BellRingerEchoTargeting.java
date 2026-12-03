@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.role.killer.bellringer;
 
+import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
+
 import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
 import dev.caecorthus.sparkdlc.util.RoundParticipants;
 import dev.doctor4t.wathe.api.Role;
@@ -65,7 +67,7 @@ public final class BellRingerEchoTargeting {
                 true,
                 role == null ? null : role.getMoodType(),
                 SparkFactionApi.resolveEffectiveFaction(player, game),
-                SparkFactionApi.canAffectPlayer(ringer, player, BellRingerRules.ECHO_SKILL_ID, game)
+                DirectSkillTargeting.canAffect(ringer, player, BellRingerRules.ECHO_SKILL_ID, game)
         );
     }
 }

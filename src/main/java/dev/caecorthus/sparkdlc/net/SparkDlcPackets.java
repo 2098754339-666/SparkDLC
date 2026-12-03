@@ -316,6 +316,7 @@ public final class SparkDlcPackets {
 
     /** Neutral roles. / 中立职业。 */
     private static void registerNeutralRoles() {
+        dev.caecorthus.sparkdlc.role.neutral.stowaway.StowawaySkillC2SPacket.register();
         CriminalReasonerPackets.register();
         dev.caecorthus.sparkdlc.role.neutral.dualfaced.DualFacedAbilityC2SPacket.register();
         dev.caecorthus.sparkdlc.role.civilian.xiake.XiaKePackets.register();

@@ -47,6 +47,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 
 /**
  * Stable, null-safe trait queries: the mod's public contract toward its other features and third-party add-ons.
@@ -264,6 +265,12 @@ public final class SparkTraitsApi {
     public static boolean isRoleSkillBlocked(PlayerEntity player) {
         return player != null && (isKillerInteractionBlocked(player)
                 || dev.caecorthus.sparkdlc.trait.compat.noellesroles.SilencedKillerRestrictionService.isRestricted(player));
+    }
+
+    /** Includes an extra shield in Second Strike's before-and-after snapshot.
+     * 把额外的护盾加入「二次打击」的攻击前后快照。 */
+    public static void registerSecondStrikeShield(ToIntFunction<ServerPlayerEntity> layers) {
+        KillerTraitService.registerSecondStrikeShield(layers);
     }
 
     private SparkTraitsApi() {

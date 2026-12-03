@@ -1,6 +1,7 @@
 package dev.caecorthus.sparkdlc.role.civilian.controlexpert;
 
-import dev.caecorthus.sparkdlc.faction.api.SparkFactionApi;
+import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
+
 import dev.caecorthus.sparkdlc.trait.api.SparkTraitsApi;
 import dev.caecorthus.sparkdlc.role.civilian.vendetta.VendettaInteractionService;
 import dev.caecorthus.sparkdlc.util.RoundParticipants;
@@ -48,7 +49,7 @@ public final class ControlExpertTargeting {
         return affects(
                 isSamePlayer(ce, target),
                 () -> isParticipant(target),
-                () -> SparkFactionApi.canAffectPlayer(ce, target, actionId, game),
+                () -> DirectSkillTargeting.canAffect(ce, target, actionId, game),
                 () -> SparkTraitsApi.isLastEscapeActive(target),
                 () -> vendettaAllows(ce, target));
     }

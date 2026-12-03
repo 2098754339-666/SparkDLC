@@ -106,8 +106,8 @@ Since 2026-11-16 they form SparkFactionAPI's `third_faction` category: at most o
 Wathe's neutral pass and dealt from SparkWitch's lineups (the Murderous Witch stays a Wathe neutral). See
 "Third-faction draw" under Runtime Invariants.
 It also adds the Stowaway (`sparkdlc:stowaway`, 偷渡客, contributed in PR #178), a neutral drawn at any player count
-that starts with only a lockpick, never counts as alive for any win, joins the winning side if it is alive at round
-end, senses players within 10 blocks, and hides from instinct behind cover like NoellesRoles' Survival Master.
+that can buy a lockpick, disguise itself with a block texture, and whistle for coins. It never counts as alive
+for a win and joins the winning side if it is alive at round end.
 It also adds Schrödinger's Cat (`sparkdlc:schrodingers_cat`, 薛定谔之猫, contributed in PR #182), a neutral drawn at
 any player count that never wins or blocks a win; the first death that really commits on it (after every protection)
 turns it, 3 s later and where it fell, into its killer's side: Bewitched, Insider, plain killer or a random police role.
@@ -4492,7 +4492,7 @@ nothing), infinite stamina (`maxSprintTime(-1)`), no round clock, no appearance 
 the Insider and guessed right after it, 狮身豪 (which follows the Insider since 2026-11-17) and the Sniper (which follows
 狮身豪 since PR #245), before the promotion tail.
 - Loadout: a SparkWitch `ON_FINISH_INITIALIZE` phase after the default one strips every room key and role letter
-  (crafting grid included) and grants one lockpick.
+  (crafting grid included). The Stowaway can buy a lockpick for 200 coins and cannot draw Pig.
 - Settlement: the Stowaway never counts as alive for any win, block or moment. Every `CheckWinCondition` listener
   runs inside `StowawayWinScope` (`mixin/role/neutral/stowaway/MurderGameModeStowawayWinScopeMixin` wraps Wathe's single dispatch),
   where `GameFunctions.isPlayerPlayingAndAlive` answers false for a raw Stowaway
@@ -4508,20 +4508,18 @@ the Insider and guessed right after it, 狮身豪 (which follows the Insider sin
   "first winning row" neutral title never names the Stowaway. A Stowaway row answers `didWin` with its own flag;
   SparkFactionAPI custom faction wins also collect a living Stowaway
   (`StowawaySettlement.register()` registers it as a `FactionCoWinnerRule`).
-- Instinct ("同生存大师"): `StowawaySensesClient` registers a `GetInstinctHighlight` listener that returns `skip()`
-  (priority 100, the Survival Master's) when a living viewer has no line of sight to a living Stowaway. Nothing else is
-  vetoed: spectators, vanilla Glowing and answers that outrank the skip behave as for a hidden Survival Master.
-  Impostor viewers (owner 2026-11-03): SparkTraits routes a living Impostor holding the instinct key through this
-  event as a plain killer (Caecorthus/SparkTraits#66, `ImpostorKillerView`), so the same skip hides the Stowaway from
-  it with no SparkWitch whitelist. A SparkTraits build without that change answers Impostors before the event, and an
-  Impostor then sees the Stowaway through walls.
-- Senses: while a living Stowaway has another living role holder within 10 blocks, a local heartbeat (pitched bass drum)
-  plays at 160 rpm at 0 blocks down to 80 rpm at 10, and the action bar shows "你感到一阵不安" only while the action
-  bar is free or already shows that line (`client/mixin/role/neutral/stowaway/StowawayInGameHudOverlayAccessor`).
-- Kill reward: when the committed responsible player (`JudgeKillAttribution.committedResponsible`, else the killer) is
-  effective CIVILIAN, it gets 75 extra coins and the nearest living effective-civilian player who holds no revolver
-  and is not gun-banned by a Wathe misfire gets one revolver through `giveItemStack`, falling through to the next
-  nearest when a role guard or a full inventory refuses it.
+- Camouflage: after a 60 s opening cooldown, the primary skill copies the aimed face of a full block. The client
+  renders it as the player's texture, replaces transparency with white, and halves the model depth while keeping
+  the hitbox. The effect lasts until death or round end, and using the skill again changes the texture. While
+  camouflaged, individual skill selection and Instinct are blocked. Otherwise the Survival Master's behind-cover
+  Instinct rule applies.
+- Whistle and heartbeat: a living player within eight blocks adds one heartbeat per second. Alone, the Stowaway
+  loses one heartbeat every two ticks. Reaching 100 outlines the Stowaway in light red to viewers with line of sight.
+  The whistle has a 60 s opening cooldown and a 30 s reuse cooldown, sounds within 12 blocks, and pays 50 coins.
+  At ten or more heartbeat, the whistle fires when ready even while the player is unable to use skills manually.
+- Kill reward: when a camouflaged Stowaway dies, the committed responsible player (or the killer) gains one lasting
+  psycho shield as a civilian, 50 coins as a killer or a Jiahao, or 50 coins and 50 mana as a witch. The shield
+  does not activate Psycho Mode.
 
 Schrödinger's Cat rules (owner 2026-11-03/04, PR #182). Profile: Wathe-native neutral, REAL mood with tasks (+25
 coins per task), passenger stamina, no round clock, no appearance condition; registered after the Stowaway and before

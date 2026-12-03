@@ -1,5 +1,7 @@
 package dev.caecorthus.sparkdlc.role.killer.commander;
 
+import dev.caecorthus.sparkdlc.skill.api.DirectSkillTargeting;
+
 import dev.caecorthus.sparkdlc.SparkDLC;
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesSilenceBridge;
 import dev.caecorthus.sparkdlc.compat.noellesroles.NoellesTaotieSeekerBridge;
@@ -332,7 +334,7 @@ public final class CommanderRole {
      */
     static boolean isMarkable(ServerPlayerEntity commander, ServerPlayerEntity target, GameWorldComponent game) {
         return target != commander && alive(target) && target.getWorld() == commander.getWorld()
-                && !isEffectiveKiller(target, game);
+                && !isEffectiveKiller(target, game) && DirectSkillTargeting.allows(commander, target);
     }
 
     static boolean mark(ServerPlayerEntity player, ServerPlayerEntity target) {
